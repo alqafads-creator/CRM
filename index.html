@@ -956,7 +956,7 @@ function applyRole(){
 async function doLogin(pin){
   PIN = pin; const j = await api('login');
   ROLE = j.role; mcp = {};
-  try { localStorage.setItem('qafpin', pin); } catch (_) {}
+  try { sessionStorage.setItem('qafpin', pin); } catch (_) {}
   $('login').hidden = true; applyRole(); setUnlocked(ROLE === 'admin');
   clLoaded = false; dbLoaded = false; route();
 }
@@ -966,13 +966,13 @@ $('loginF').addEventListener('submit', async (ev) => {
   try { await doLogin(pin); } catch (e) { $('loginMsg').textContent = (e && e.message) || 'صار خطأ'; $('loginPin').value = ''; }
   finally { $('loginBtn').disabled = false; }
 });
-$('logout').addEventListener('click', (e) => { e.preventDefault(); try { localStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
+$('logout').addEventListener('click', (e) => { e.preventDefault(); try { sessionStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
 window.addEventListener('hashchange', route); route();
 $('print').addEventListener('click', () => window.print());
 renderItems(); update();
 (async () => {
-  let saved = ''; try { saved = localStorage.getItem('qafpin') || ''; } catch (_) {}
-  if (saved) { try { await doLogin(saved); return; } catch (_) { try { localStorage.removeItem('qafpin'); } catch (__) {} } }
+  let saved = ''; try { saved = sessionStorage.getItem('qafpin') || ''; } catch (_) {}
+  if (saved) { try { await doLogin(saved); return; } catch (_) { try { sessionStorage.removeItem('qafpin'); } catch (__) {} } }
   $('login').hidden = false; setTimeout(() => $('loginPin').focus(), 50);
 })();
 }
