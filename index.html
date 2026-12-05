@@ -971,6 +971,7 @@ window.addEventListener('hashchange', route); route();
 $('print').addEventListener('click', () => window.print());
 renderItems(); update();
 (async () => {
+  try { localStorage.removeItem('qafpin'); } catch (_) {}
   let saved = ''; try { saved = sessionStorage.getItem('qafpin') || ''; } catch (_) {}
   if (saved) { try { await doLogin(saved); return; } catch (_) { try { sessionStorage.removeItem('qafpin'); } catch (__) {} } }
   $('login').hidden = false; setTimeout(() => $('loginPin').focus(), 50);
