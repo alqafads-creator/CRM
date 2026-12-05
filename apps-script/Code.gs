@@ -152,3 +152,113 @@ function saveReceipt_(d) {
     return { no: no, done: done };
   } finally { lock.releaseLock(); }
 }
+
+// =====================================================================
+// مكالمة الوارد اليومية – كل يوم الساعة 8 مساءً (توقيت بغداد)
+//
+// الإعداد مرة وحدة:
+// 1) سوّ حساب Twilio واشترِ رقم يكدر يتصل (Voice)، وفعّل الاتصال بالعراق من
+//    Voice ← Settings ← Geo permissions ← Iraq.
+// 2) بـ Apps Script: Project Settings ← Script properties، ضيف:
+//      TWILIO_SID    = Account SID
+//      TWILIO_TOKEN  = Auth Token
+//      TWILIO_FROM   = رقم Twilio مثل +12025550123
+//      CALL_TO       = رقمك مثل +9647XXXXXXXXX
+//    (الرموز تنحفظ هناك بس، مو بـ GitHub.)
+// 3) شغّل testCall مرة حتى توافق على الصلاحيات وتسمع المكالمة.
+// 4) شغّل setupDailyCall مرة وحدة: يسوّي المؤقت اليومي الساعة 8 مساءً.
+// =====================================================================
+const CALL_TZ = 'Asia/Baghdad';
+
+function setupDailyCall() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'dailyCall').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('dailyCall').timeBased().everyDays(1).atHour(20).nearMinute(0).inTimezone(CALL_TZ).create();
+  return 'تمام: المكالمة كل يوم الساعة 8 مساءً';
+}
+
+function testCall() { return dailyCall(); }
+
+function dailyCall() {
+  const r = dayIncome_(new Date());
+  return twilioCall_(r.speech);
+}
+
+// يحسب وارد اليوم ومجموع الشهر من تبويب «شهر N» بملف خاص جدا (المبالغ بالألف)
+function dayIncome_(now) {
+  const m = Number(Utilities.formatDate(now, CALL_TZ, 'M'));
+  const d = Number(Utilities.formatDate(now, CALL_TZ, 'd'));
+  const ss = SpreadsheetApp.openById(MONEY_ID);
+  const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + m);
+  const names = { zayouna: 'فرع زيونة', mansour: 'فرع المنصور', online: 'التحويلات أونلاين' };
+  const day = {}, cnt = {}, month = {};
+  Object.keys(BLOCKS).forEach(k => { day[k] = 0; cnt[k] = 0; month[k] = 0; });
+  if (tab) {
+    const last = tab.getLastRow();
+    const rows = last >= 3 ? tab.getRange(3, 1, last - 2, 16).getValues() : [];
+    const disp = last >= 3 ? tab.getRange(3, 1, last - 2, 16).getDisplayValues() : [];
+    for (let i = 0; i < rows.length; i++) {
+      if (String(disp[i][1]).trim() === 'المجموع الكلي') break;
+      Object.keys(BLOCKS).forEach(k => {
+        const c = BLOCKS[k].col - 1; // اسم، تاريخ، مبلغ
+        const amt = num_(rows[i][c + 2]);
+        if (!amt) return;
+        month[k] += amt;
+        const md = mdOf_(rows[i][c + 1], disp[i][c + 1]);
+        if (md && md[0] === m && md[1] === d) { day[k] += amt; cnt[k]++; }
+      });
+    }
+  }
+  const total = Object.values(day).reduce((a, b) => a + b, 0);
+  const mTotal = Object.values(month).reduce((a, b) => a + b, 0);
+  const n = Object.values(cnt).reduce((a, b) => a + b, 0);
+  const parts = ['مساء الخير. هذا تقرير وارد شركة قاف ليوم ' + d + ' شهر ' + m + '.'];
+  if (!tab) parts.push('ما لكيت تبويب شهر ' + m + ' بملف خاص جدا.');
+  else if (!n) parts.push('ما انسجل أي وصل اليوم.');
+  else {
+    parts.push('مجموع وارد اليوم ' + say_(total) + '، من ' + n + ' وصل.');
+    Object.keys(BLOCKS).forEach(k => { if (cnt[k]) parts.push(names[k] + ': ' + say_(day[k]) + '، ' + cnt[k] + ' وصل.'); });
+  }
+  if (tab) parts.push('ومجموع وارد الشهر لحد الآن ' + say_(mTotal) + '.');
+  return { day, cnt, month, total, mTotal, speech: parts.join(' ') };
+}
+
+function num_(v) {
+  if (typeof v === 'number') return v;
+  const n = parseFloat(String(v || '').replace(/[٬,]/g, '').replace(/[^\d.]/g, ''));
+  return isNaN(n) ? 0 : n;
+}
+
+// يرجّع [الشهر، اليوم] من خلية التاريخ (تاريخ حقيقي أو نص مثل 12/5)
+function mdOf_(v, shown) {
+  if (v instanceof Date) return [Number(Utilities.formatDate(v, CALL_TZ, 'M')), Number(Utilities.formatDate(v, CALL_TZ, 'd'))];
+  const p = String(shown || v || '').split(/[\/\\\-]/).map(Number);
+  return p.length >= 2 && p[0] && p[1] ? [p[0], p[1]] : null;
+}
+
+// المبلغ بالألف ← جملة تنقرا: 1250 ← «مليون و 250 ألف دينار»
+function say_(k) {
+  const dinar = Math.round(k * 1000);
+  const mil = Math.floor(dinar / 1000000), th = Math.round((dinar % 1000000) / 1000);
+  const out = [];
+  if (mil) out.push(mil === 1 ? 'مليون' : mil === 2 ? 'مليونين' : mil + ' مليون');
+  if (th) out.push(th + ' ألف');
+  return (out.length ? out.join(' و ') : 'صفر') + ' دينار';
+}
+
+function twilioCall_(speech) {
+  const P = PropertiesService.getScriptProperties();
+  const sid = P.getProperty('TWILIO_SID'), token = P.getProperty('TWILIO_TOKEN');
+  const from = P.getProperty('TWILIO_FROM'), to = P.getProperty('CALL_TO');
+  if (!sid || !token || !from || !to) throw new Error('ناقص إعداد Twilio بـ Script properties');
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const say = '<Say voice="Polly.Zeina" language="arb">' + esc(speech) + '</Say>';
+  const twiml = '<Response>' + say + '<Pause length="2"/><Say voice="Polly.Zeina" language="arb">أعيد التقرير.</Say>' + say + '</Response>';
+  const res = UrlFetchApp.fetch('https://api.twilio.com/2010-04-01/Accounts/' + sid + '/Calls.json', {
+    method: 'post',
+    headers: { Authorization: 'Basic ' + Utilities.base64Encode(sid + ':' + token) },
+    payload: { To: to, From: from, Twiml: twiml },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() >= 300) throw new Error('Twilio: ' + res.getContentText());
+  return speech;
+}
