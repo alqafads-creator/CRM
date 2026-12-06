@@ -331,6 +331,21 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 </style>
 <main class="wrap">
 <form class="form" id="f" novalidate>
+<style>
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:12px;background:var(--field);border:1px solid var(--line)}
+.seg button{min-height:44px;border:none;border-radius:9px;background:transparent;font-weight:600;font-size:15px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.pick{position:relative}.hits{position:absolute;inset-inline:0;top:100%;margin-top:4px;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.hit{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;cursor:pointer;border-top:1px solid var(--line);font-size:15px}.hit:first-child{border-top:0}.hit:hover,.hit:focus-visible{background:var(--field)}
+.hit small{display:block;color:var(--mute);font-size:13px}
+.picked{font-size:14px;color:#17663F;background:light-dark(#E7F6EE,#173126);padding:8px 12px;border-radius:10px}
+</style>
+<div class="seg" role="group" aria-label="نوع العميل"><button type="button" id="cNew" aria-pressed="true">عميل جديد</button><button type="button" id="cOld" aria-pressed="false">عميل مشترك</button></div>
+<div class="pick" id="pickW" hidden>
+<label class="f">ابحث عن العميل<input class="in" id="pickQ" type="search" autocomplete="off" placeholder="اسم الشركة، العميل أو الرقم"></label>
+<div class="hits" id="hits" hidden></div>
+</div>
+<div class="picked" id="picked" hidden></div>
 <div class="grid">
 <label class="f">اسم العميل<input class="in" id="client" autocomplete="off" placeholder="مثلاً علاء صفاء"></label>
 <label class="f">اسم الشركة / الصفحة<input class="in" id="company" autocomplete="off" placeholder="مثلاً معرض تفاحة"></label>
@@ -513,6 +528,7 @@ function update(){
 ['client','company','date','transfer','staff','paid'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
 $('reset').addEventListener('click', () => {
+  setTimeout(() => setCtype('new'), 0);
   $('f').reset(); items = [blank()];
   $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
   $('pNo').textContent = 'يُحدد عند الحفظ'; showMsg('', ''); renderItems(); update();
@@ -547,6 +563,37 @@ const call = async (tool, input) => {
 };
 const serial = (iso) => { const [y,m,d] = iso.split('-').map(Number); return Math.round((Date.UTC(y, m-1, d) - Date.UTC(1899, 11, 30)) / 864e5); };
 
+
+// ---------- عميل جديد / مشترك ----------
+let ctype = 'new', pickedC = null;
+function setCtype(t){
+  ctype = t; $('cNew').setAttribute('aria-pressed', String(t === 'new')); $('cOld').setAttribute('aria-pressed', String(t === 'old'));
+  $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true;
+  $('toFollow').checked = t === 'new';
+  if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); setTimeout(() => $('pickQ').focus(), 50); }
+}
+$('cNew').addEventListener('click', () => setCtype('new'));
+$('cOld').addEventListener('click', () => setCtype('old'));
+$('pickQ').addEventListener('input', () => {
+  const q = $('pickQ').value.trim(), box = $('hits'); box.textContent = '';
+  if (!q) { box.hidden = true; return; }
+  if (!clients.length) { box.hidden = false; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: clLoaded ? 'جاري تحميل العملاء…' : 'ماكو عملاء.'})); return; }
+  const seen = new Set();
+  const list = clients.filter(c => (c.co + ' ' + c.cl + ' ' + c.ph).includes(q)).filter(c => { const k = c.co + '|' + c.ph; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
+  box.hidden = false;
+  if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ما لكيت عميل بهالاسم.'}));
+  list.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hit';
+    b.textContent = c.co || c.cl; const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.br, c.sec || c.staff].filter(Boolean).join(' · '); b.append(sm);
+    b.addEventListener('click', () => pickClient(c)); box.append(b); });
+});
+function pickClient(c){
+  pickedC = c; $('hits').hidden = true; $('pickQ').value = c.co || c.cl;
+  $('client').value = c.cl; $('company').value = c.co; $('phone').value = c.ph ? '0' + c.ph.replace(/^0/, '') : '';
+  const tr = c.br === 'منصور' ? 'mansour' : c.br === 'اونلاين' ? 'online' : 'zayouna'; $('transfer').value = tr;
+  const st = c.staff || c.sec; if ([...$('staff').options].some(o => o.value === st)) $('staff').value = st;
+  $('picked').hidden = false; $('picked').textContent = '✓ ' + (c.co || c.cl) + ' – آخر اشتراك: ' + (c.work || '—') + (c.date ? ' (' + c.date + ')' : '');
+  update();
+}
 $('f').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (busy) return;
@@ -562,7 +609,13 @@ $('f').addEventListener('submit', async (ev) => {
     const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ايام' : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
       staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: $('toFollow').checked, rest});
-    $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false; clLoaded = false;
+    $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
+    if (ctype === 'old' && pickedC) {
+      const t = todayD();
+      if (t.m === 12) { try { await api('saveNote', {row: pickedC.row, co: pickedC.co, ph: pickedC.ph, day: t.d, note: 'تجديد اشتراك' + (work ? ' / ' + work : '')}); done.push('المتابعة ← «تجديد اشتراك» بسطر العميل، يوم 12-' + t.d); }
+        catch (e2) { done.push('ما انكتب التجديد بسطر العميل: ' + ((e2 && e2.message) || '')); } }
+    }
+    clLoaded = false;
     showMsg('ok', 'انحفظ الوصل رقم ' + $('pNo').textContent + ':\n' + done.join('\n'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();
   } catch (e) {
