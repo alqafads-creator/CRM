@@ -565,12 +565,17 @@ function update(){
 
 ['client','company','date','transfer','staff','paid'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
-$('reset').addEventListener('click', () => {
-  setTimeout(() => setCtype('new'), 0);
-  $('f').reset(); items = [blank()];
+function resetReceipt(){
+  HTMLFormElement.prototype.reset.call($('f')); items = [blank()];
+  ['client', 'company', 'phone', 'paid', 'pickQ'].forEach(id => { $(id).value = ''; });
+  $('transfer').selectedIndex = 0; $('staff').selectedIndex = 0;
   $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
-  $('pNo').textContent = 'يُحدد عند الحفظ'; showMsg('', ''); renderItems(); update();
-});
+  setCtype('new'); $('hits').hidden = true; $('owe').hidden = true; $('picked').hidden = true;
+  $('pNo').textContent = 'يُحدد عند الحفظ'; showMsg('', ''); $('msg').style.whiteSpace = '';
+  renderItems(); update(); window.scrollTo(0, 0);
+}
+$('reset').addEventListener('click', resetReceipt);
+$('n-receipt').addEventListener('click', () => { if (!busy) setTimeout(resetReceipt, 0); });
 
 function setConn(state, text){ const c = $('conn'); c.querySelector('.dot').className = 'dot' + (state ? ' ' + state : ''); c.lastElementChild.textContent = text; }
 function showMsg(kind, text){ const m = $('msg'); m.className = 'msg' + (kind ? ' ' + kind : ''); m.textContent = text; }
