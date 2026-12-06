@@ -358,7 +358,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <label class="chk"><input type="checkbox" id="toFollow" checked>إضافة سطر بشيت المتابعة تحت قسم الموظفة</label>
 <div style="display:flex;flex-wrap:wrap;gap:10px">
 <button class="btn" id="save" type="submit">حفظ الوصل بالشيتات</button>
-<button class="btn ghost" id="print" type="button">طباعة / PDF</button>
+<button class="btn ghost" id="pdf" type="button">حفظ PDF</button>
+<button class="btn ghost" id="print" type="button">طباعة</button>
 <button class="btn ghost" id="reset" type="button">وصل جديد</button>
 </div>
 <div class="msg" id="msg" role="status"></div>
@@ -969,6 +970,22 @@ $('loginF').addEventListener('submit', async (ev) => {
 $('logout').addEventListener('click', (e) => { e.preventDefault(); try { sessionStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
 window.addEventListener('hashchange', route); route();
 $('print').addEventListener('click', () => window.print());
+const loadJs = (src) => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
+$('pdf').addEventListener('click', async () => {
+  const b = $('pdf'); if (b.disabled) return; b.disabled = true; b.textContent = 'جاري التجهيز…';
+  try {
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const paper = document.querySelector('.paper');
+    const canvas = await window.html2canvas(paper, {scale: 3, backgroundColor: '#ffffff', useCORS: true});
+    const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'});
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+    const no = $('pNo').textContent.trim(); const who = ($('client').value.trim() || $('company').value.trim() || 'عميل').replace(/[\\/:*?"<>|]/g, '');
+    pdf.save('وصل قاف - ' + (/^[^ ]+-\d+$/.test(no) ? no + ' - ' : '') + who + '.pdf');
+  } catch (e) { showMsg('err', 'ما كدرت أسوي ملف PDF. جرّب زر الطباعة واختار «حفظ كـ PDF».'); }
+  finally { b.disabled = false; b.textContent = 'حفظ PDF'; }
+});
 renderItems(); update();
 (async () => {
   try { localStorage.removeItem('qafpin'); } catch (_) {}
