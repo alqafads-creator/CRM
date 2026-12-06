@@ -117,7 +117,7 @@ button,input,select{font:inherit;color:inherit}
 </div>
 <div id="homeBody" hidden style="display:contents">
 <div class="hhead">
-<div><h1 id="hello">هلا</h1><p id="hsub">إحصائيات تبويب «شهر 12» بشيت خاص جدا – المبالغ بالألف د.ع</p></div>
+<div><h1 id="hello">هلا</h1><p id="hsub">إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع</p></div>
 <div class="acts"><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
 </div>
 <div class="kpis">
@@ -474,7 +474,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <script>
 {
 const SRV = 'Google Sheets';
-const MONEY = {id:'1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY', tab:'شهر 12'};
+const periodMonth = (dt) => { const d = dt || new Date(); let m = d.getMonth() + 1; if (d.getDate() >= 28) m = m % 12 + 1; return m; }; // شهر الخاص جدا من 28 إلى 28
+const MONEY = {id:'1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY', tab:'شهر ' + periodMonth()};
 const FOLLOW = {id:'183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c', tab:'متابعة', sheetId:821631803};
 const BLOCKS = {zayouna:{cols:['B','C','D'], short:'زيونة', label:'مبيعات فرع زيونة', pre:'ز'},
                 mansour:{cols:['H','I','J'], short:'منصور', label:'مبيعات فرع المنصور', pre:'م'},
@@ -1007,7 +1008,7 @@ async function budgetGate(){
   if (!on || location.hash !== '#budget') return;
   try {
     const ts = await monthTabs(); const sel = $('bgM');
-    if (!sel.options.length) { ts.forEach(x => sel.append(new Option(x.t, x.t))); const cur = ts.find(x => x.m === todayD().m) || ts[ts.length - 1]; sel.value = cur.t; sel.addEventListener('input', renderBudget); }
+    if (!sel.options.length) { ts.forEach(x => sel.append(new Option(x.t, x.t))); const cur = ts.find(x => x.m === periodMonth()) || ts[ts.length - 1]; sel.value = cur.t; sel.addEventListener('input', renderBudget); }
     renderBudget(); if (!bgYearDone) loadYear();
   } catch (e) { txt($('bgYear'), ''); $('bgYear').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }

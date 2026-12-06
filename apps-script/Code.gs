@@ -11,6 +11,9 @@ const ADMIN_PIN = 'غير_هذا_الرمز';   // رمز الإدارة: يفت
 const STAFF_PIN = 'غير_هذا_الرمز_2'; // رمز الموظفين: الوصل والمتابعة والمديونية
 
 const MONEY_ID  = '1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY'; // خاص جدا 2026
+const MONEY_YEAR = 2026;
+const MONEY_NEXT_ID = ''; // خاص جدا 2027: حط رابطه هنا قبل 28 كانون الأول
+// شهر الخاص جدا يبدي من 28 بالشهر: من يوم 28 وطالع الوصل ينزل بتبويب الشهر الجاي
 const FOLLOW_ID = '183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c'; // 12- 2026
 const FOLLOW_TAB = 'متابعة';
 const DEBT_ID   = '1rIOkKiKDk2j-VGKRHW6G-6LX5COs_Lr348uWw8t7y2s'; // ادارة مهام
@@ -73,7 +76,8 @@ function get_(role, id, range) {
   else if (id !== FOLLOW_ID && id !== DEBT_ID) throw new Error('شيت غير مسموح');
   const m = String(range || '').match(/^'?(.+?)'?!([A-Z]+\d+:[A-Z]+\d+)$/);
   if (!m) throw new Error('نطاق غير صحيح');
-  const sh = SpreadsheetApp.openById(id).getSheetByName(m[1]);
+  const ssx = SpreadsheetApp.openById(id);
+  const sh = ssx.getSheetByName(m[1]) || ssx.getSheets().find(x => x.getName().replace(/\s/g, '') === m[1].replace(/\s/g, ''));
   if (!sh) throw new Error('ما لكيت تبويب «' + m[1] + '»');
   const r = sh.getRange(m[2]);
   const last = sh.getLastRow();
@@ -122,9 +126,13 @@ function saveReceipt_(d) {
     }
 
     // 1) خاص جدا ← تبويب الشهر
-    const ss = SpreadsheetApp.openById(MONEY_ID);
-    const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + month);
-    if (!tab) throw new Error('ما لكيت تبويب «شهر ' + month + '» بملف خاص جدا');
+    let pm = month, py = parts[0];
+    if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
+    const moneyId = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? MONEY_NEXT_ID : '');
+    if (!moneyId) throw new Error('ملف خاص جدا لسنة ' + py + ' مو مضبوط بالخادم. ما انحفظ شي.');
+    const ss = SpreadsheetApp.openById(moneyId);
+    const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
+    if (!tab) throw new Error('ما لكيت تبويب «شهر ' + pm + '» بملف خاص جدا');
     const first = 3, count = tab.getMaxRows() - first + 1;
     const block = tab.getRange(first, b.col, count, 3).getDisplayValues();
     const seqs = tab.getRange(first, 1, count, 1).getDisplayValues();
