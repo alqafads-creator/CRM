@@ -135,6 +135,12 @@ function saveReceipt_(d) {
     const no = b.pre + '-' + (String(seqs[i][0]).trim() || (i + 1));
     done.push('خاص جدا ← ' + tab.getName() + '، سطر ' + rowNo);
 
+    // تسديد مديونية: ننقص من شيت ادارة مهام، ونلوّن، وننهي
+    if (d.pay && d.pay.rows && d.pay.rows.length) {
+      done.push.apply(done, payDebt_(d));
+      return { no: no, done: done };
+    }
+
     // 2-أ) عميل مشترك ← تحديث سطره بالمتابعة
     if (d.followRow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
@@ -242,4 +248,33 @@ function archiveClient_(id) {
     receipts: rec.reverse().map(r => { let x = {}; try { x = JSON.parse(r[14] || '{}'); } catch (e) {}
       return { no: r[0], date: r[1], co: r[3], cl: r[4], ph: r[5], br: r[6], staff: r[7], work: r[8], total: r[9], paid: r[10], rest: r[11], kind: r[12], items: x.items || [], transfer: x.transfer || '' }; })
   };
+}
+
+
+// ---------- تسديد المديونية ----------
+function payDebt_(d) {
+  const out = [], ds = SpreadsheetApp.openById(DEBT_ID).getSheetByName(DEBT_TAB);
+  let left = Math.round(Number(d.paid) || 0), remainAll = 0;
+  d.pay.rows.forEach(r => {
+    const row = Number(r.row);
+    const cur = ds.getRange(row, 1, 1, 4).getDisplayValues()[0];
+    if (cur[0].trim() !== String(r.co || '').trim() || cur[2].trim() !== String(r.cl || '').trim()) { out.push('سطر المديونية ' + row + ' تحرّك، ما انلمس'); remainAll += Number(r.iqd) || 0; return; }
+    const owed = Math.round(Number(r.iqd) || 0);
+    const pay = Math.min(left, owed); left -= pay;
+    const rem = owed - pay; remainAll += rem;
+    if (rem <= 0) {
+      ds.getRange(row, 4).setValue('0');
+      ds.getRange(row, 1, 1, 5).setBackground(COLOR_EXPIRED);
+      out.push('المديونية ← سطر ' + row + ' تصفّر');
+    } else if (pay > 0) {
+      ds.getRange(row, 4).setValue(rem.toLocaleString('en-US').replace(/,/g, '.'));
+      out.push('المديونية ← سطر ' + row + ' بقى عليه ' + rem.toLocaleString('en-US') + ' د.ع');
+    }
+  });
+  if (d.followRow) {
+    const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+    fs.getRange(Number(d.followRow), 1, 1, FOLLOW_COLS).setBackground(remainAll > 0 ? COLOR_OWE : COLOR_OK);
+    out.push('المتابعة ← سطر العميل صار ' + (remainAll > 0 ? 'أصفر (بقى عليه ' + remainAll.toLocaleString('en-US') + ')' : 'أبيض'));
+  }
+  return out;
 }

@@ -378,13 +378,14 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <option>زينب</option><option>زهراء محمد</option><option>نور كريم</option><option>هدير</option><option>برمجة</option><option>تصميم</option></select></label>
 </div>
 
-<div style="display:flex;flex-direction:column;gap:8px">
+<div class="msg ok" id="payBar" hidden style="display:block"></div>
+<div id="itemsW" style="display:flex;flex-direction:column;gap:8px">
 <div class="items-h"><span>ت</span><span>الخدمة</span><span>عدد الأيام</span><span>السعر (د.ع)</span><span></span></div>
 <div id="items" style="display:flex;flex-direction:column;gap:8px"></div>
 <button type="button" class="add" id="addRow">+ إضافة سطر</button>
 </div>
 
-<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+<div class="grid" id="discW" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
 <label class="f">الخصم<input class="in" id="disc" type="number" inputmode="numeric" min="0" placeholder="0"></label>
 <label class="f">نوع الخصم<select class="in" id="discT"><option value="iqd">دينار</option><option value="pct">نسبة %</option></select></label>
 </div>
@@ -580,6 +581,7 @@ function update(){
 ['client','company','date','transfer','staff','paid','disc','discT'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
 function resetReceipt(){
+  payMode = false; oweHits = []; oweIqd = 0; $('itemsW').hidden = false; $('discW').hidden = false; $('payBar').hidden = true;
   HTMLFormElement.prototype.reset.call($('f')); items = [blank()];
   ['client', 'company', 'phone', 'paid', 'pickQ', 'disc'].forEach(id => { $(id).value = ''; }); $('discT').selectedIndex = 0;
   $('transfer').selectedIndex = 0; $('staff').selectedIndex = 0;
@@ -654,10 +656,31 @@ async function checkOwe(c){
     const iqd = hits.reduce((a, d) => a + d.iqd, 0), usd = hits.reduce((a, d) => a + d.usd, 0);
     box.textContent = '⚠️ هذا العميل مطلوب فلوس: ' + [iqd ? iqd.toLocaleString('en-US') + ' د.ع' : '', usd ? '$' + usd.toLocaleString('en-US') : ''].filter(Boolean).join(' + ')
       + (hits.length > 1 ? ' (من ' + hits.length + ' سطور بالمديونية)' : '') + (hits.find(d => d.note) ? ' – ' + hits.find(d => d.note).note : '');
+    oweHits = hits.filter(d => d.iqd > 0); oweIqd = oweHits.reduce((a, d) => a + d.iqd, 0);
+    if (oweIqd > 0) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-top:8px;display:block;min-height:40px;font-size:14px;background:#B42318';
+      b.textContent = 'تسديد المديونية'; b.addEventListener('click', () => setPay(true)); box.append(b);
+      if (usd) box.append(Object.assign(document.createElement('div'), {textContent: 'مبالغ الدولار تتسدد يدوياً بالشيت.', style: 'font-weight:400;font-size:13px;margin-top:6px'})); }
     box.hidden = false;
   } catch (_) {}
 }
+let payMode = false, oweHits = [], oweIqd = 0;
+function setPay(on){
+  payMode = !!on && oweIqd > 0;
+  $('itemsW').hidden = payMode; $('discW').hidden = payMode; $('payBar').hidden = !payMode;
+  if ($('toFollow').closest('label')) $('toFollow').closest('label').hidden = payMode || ctype !== 'new';
+  if (payMode) {
+    items = [{svc: '', plat: '', work: 'تسديد مبلغ', qty: '', price: String(oweIqd)}]; $('disc').value = '';
+    $('payBar').textContent = '';
+    $('payBar').append('وضع التسديد: المديونية ' + oweIqd.toLocaleString('en-US') + ' د.ع. اكتب المبلغ المدفوع بخانة «الواصل». ');
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost'; x.style.cssText = 'min-height:36px;font-size:13px;margin-inline-start:8px'; x.textContent = 'إلغاء التسديد';
+    x.addEventListener('click', () => { setPay(false); items = [blank()]; renderItems(); update(); }); $('payBar').append(x);
+    setTimeout(() => $('paid').focus(), 50);
+  }
+  renderItems(); update();
+}
 function pickClient(c){
+  if (payMode) { setPay(false); items = [blank()]; }
+  oweHits = []; oweIqd = 0;
   pickedC = c; $('hits').hidden = true; $('pickQ').value = c.co || c.cl;
   $('client').value = c.cl; $('company').value = c.co; $('phone').value = c.ph ? '0' + c.ph.replace(/^0/, '') : '';
   const tr = c.br === 'منصور' ? 'mansour' : c.br === 'اونلاين' ? 'online' : 'zayouna'; $('transfer').value = tr;
@@ -683,6 +706,7 @@ $('f').addEventListener('submit', async (ev) => {
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
       staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
       items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, price: num(r.price)})), total: totals().t, paid: p,
+      pay: payMode ? {rows: oweHits.map(d => ({row: d.row, co: d.co, cl: d.cl, iqd: d.iqd}))} : null,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
     clLoaded = false;
@@ -917,7 +941,7 @@ async function loadDebts(){
   try {
     const rows = values(await call('get_values', {spreadsheetId: DEBT.id, range: `'${DEBT.tab}'!A2:E1000`}));
     debts = [];
-    rows.forEach((r, i) => { const co = String(r[0] || '').trim(), cl = String(r[2] || '').trim(), raw = String(r[3] || '').trim(); if (!co && !cl) return; const a = parseAmt(raw); if (!a) return;
+    rows.forEach((r, i) => { const co = String(r[0] || '').trim(), cl = String(r[2] || '').trim(), raw = String(r[3] || '').trim(); if (!co && !cl) return; const a = parseAmt(raw); if (!a || !(a.iqd || a.usd)) return;
       debts.push({row: i + 2, co, cl, br: nbr(r[1]), raw, note: String(r[4] || '').trim(), iqd: a.iqd || 0, usd: a.usd || 0}); });
     const tI = debts.reduce((a, d) => a + d.iqd, 0), tU = debts.reduce((a, d) => a + d.usd, 0);
     txt($('db-iqd'), fIQD(tI)); txt($('db-iqdc'), debts.filter(d => d.iqd).length + ' عميل');
