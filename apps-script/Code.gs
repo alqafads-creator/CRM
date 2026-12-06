@@ -16,6 +16,10 @@ const FOLLOW_TAB = 'متابعة';
 const DEBT_ID   = '1rIOkKiKDk2j-VGKRHW6G-6LX5COs_Lr348uWw8t7y2s'; // ادارة مهام
 const DEBT_TAB  = 'نسخة من الورقة1';
 
+// ألوان شيت المتابعة: أصفر مطلوب فلوس، أبيض غير مطلوب، أحمر منتهي اشتراكه
+const COLOR_OWE = '#ffff00', COLOR_OK = '#ffffff', COLOR_EXPIRED = '#ff0000';
+const FOLLOW_COLS = 40; // A إلى AN
+
 const BLOCKS = {
   zayouna: { col: 2,  short: 'زيونة',   pre: 'ز' }, // B:D
   mansour: { col: 8,  short: 'منصور',   pre: 'م' }, // H:J
@@ -135,7 +139,11 @@ function saveReceipt_(d) {
     if (d.followRow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
       const row = Number(d.followRow);
-      fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, d.work, month + '\\' + parts[2], d.staff]]);
+      const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
+      const newWork = String(d.work || '').trim();
+      const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
+      fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, month + '\\' + parts[2], d.staff]]);
+      fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
       let note = '';
       if (/ترويج/.test(String(d.work || ''))) {
         const cell = fs.getRange(row, 8 + parts[2]);
@@ -159,6 +167,7 @@ function saveReceipt_(d) {
       const newRow = last + 2;
       fs.insertRowAfter(last + 1);
       fs.getRange(newRow, 1, 1, 7).setValues([[d.company || d.client, b.short, d.client, d.phone, d.work, month + '\\' + parts[2], d.staff]]);
+      fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
       done.push('المتابعة ← قسم ' + d.staff + '، سطر ' + newRow);
     }
 

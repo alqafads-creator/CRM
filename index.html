@@ -783,7 +783,8 @@ async function loadColors(){
     Object.entries(groups).sort((a, b) => b[1].n - a[1].n).forEach(([name, g]) => {
       const b = document.createElement('div'); b.className = 'cbtn'; b.style.cursor = 'default';
       const sw = document.createElement('i'); sw.style.background = 'rgb(' + g.rgb.map(x => Math.round(x * 255)).join(',') + ')';
-      const t = document.createElement('span'); t.textContent = name; const n = document.createElement('b'); n.textContent = g.n;
+      const MEAN = {'أصفر': 'مطلوب فلوس', 'أبيض': 'غير مطلوب', 'أحمر': 'منتهي اشتراكه'};
+      const t = document.createElement('span'); t.textContent = MEAN[name] ? MEAN[name] + ' (' + name + ')' : name; const n = document.createElement('b'); n.textContent = g.n;
       b.append(sw, t, n);
       box.append(b);
     });
