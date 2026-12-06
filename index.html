@@ -117,7 +117,7 @@ button,input,select{font:inherit;color:inherit}
 </div>
 <div id="homeBody" hidden style="display:contents">
 <div class="hhead">
-<div><h1 id="hello">هلا</h1><p id="hsub">إحصائيات شهر 12 فقط (من 12/1) – المبالغ بالألف د.ع</p></div>
+<div><h1 id="hello">هلا</h1><p id="hsub">إحصائيات تبويب «شهر 12» بشيت خاص جدا – المبالغ بالألف د.ع</p></div>
 <div class="acts"><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
 </div>
 <div class="kpis">
@@ -734,7 +734,7 @@ async function loadHome(){
         const c = BLOCKS[k].cols.map(x => x.charCodeAt(0) - 65);
         const name = String(r[c[0]] || '').trim(), amt = pnum(r[c[2]]);
         const dm = String(r[c[1]] || '').split('/').map(Number);
-        if (name && amt && dm[0] === 12) { sums[k] += amt; counts[k]++; const d = String(r[c[1]] || '').split('/').map(Number); list.push({k, name, date: String(r[c[1]] || ''), amt, ord: (d[0] || 0) * 100 + (d[1] || 0), i}); }
+        if (name && amt) { sums[k] += amt; counts[k]++; const d = String(r[c[1]] || '').split('/').map(Number); list.push({k, name, date: String(r[c[1]] || ''), amt, ord: (d[0] || 0) * 100 + (d[1] || 0), i}); }
       }
       exp += pnum(r[5]) + pnum(r[11]);
     });
