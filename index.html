@@ -306,7 +306,7 @@ button,input,select{font:inherit;color:inherit}
 <div class="dl" id="arHits"><div class="empty">اكتب اسم أو رقم حتى تبحث.</div></div>
 <div class="cf" id="arFile" hidden></div>
 </div>
-<div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
+<div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arSend" type="button" style="background:var(--card)">إرسال</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
 </section>
 <section class="view" id="v-receipt" hidden>
 <style>
@@ -396,6 +396,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div style="display:flex;flex-wrap:wrap;gap:10px">
 <button class="btn" id="save" type="submit">حفظ الوصل بالشيتات</button>
 <button class="btn ghost" id="pdf" type="button">حفظ PDF</button>
+<button class="btn ghost" id="send" type="button">إرسال</button>
 <button class="btn ghost" id="print" type="button">طباعة</button>
 <button class="btn ghost" id="reset" type="button">وصل جديد</button>
 </div>
@@ -446,6 +447,22 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 </div>
 </div>
 
+<style>
+.shov{position:fixed;inset:0;z-index:60;background:rgba(20,16,28,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.shbox{width:min(440px,100%);background:var(--card);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.shbox h3{margin:0 0 4px;font-size:18px;text-align:center}
+.sho{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-size:16px;font-weight:600;cursor:pointer;color:var(--ink);text-align:start}
+.sho i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:16px;flex:none}
+.shbox p{margin:0;font-size:13px;color:var(--mute);text-align:center}
+</style>
+<div class="shov" id="shOv" hidden><div class="shbox" role="dialog" aria-modal="true" aria-labelledby="shT">
+<h3 id="shT">إرسال الوصل</h3>
+<button class="sho" id="shWa" type="button"><i style="background:#25D366">W</i>واتساب</button>
+<button class="sho" id="shTg" type="button"><i style="background:#229ED9">T</i>تليكرام</button>
+<button class="sho" id="shAny" type="button"><i style="background:#6B4FA0">⇪</i>تطبيق ثاني…</button>
+<p id="shNote"></p>
+<button class="btn ghost" id="shX" type="button">إلغاء</button>
+</div></div>
 <script>
 {
 const SRV = 'Google Sheets';
@@ -1059,7 +1076,7 @@ $('logout').addEventListener('click', (e) => { e.preventDefault(); try { session
 window.addEventListener('hashchange', route); route();
 $('print').addEventListener('click', () => window.print());
 const loadJs = (src) => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
-async function makePdf(b, paper, fname){
+async function makePdf(b, paper, fname, asBlob){
   if (b.disabled) return; b.disabled = true; b.textContent = 'جاري التجهيز…';
   try {
     await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
@@ -1068,6 +1085,7 @@ async function makePdf(b, paper, fname){
     const canvas = await window.html2canvas(paper, {scale: 3, backgroundColor: '#ffffff', useCORS: true});
     const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'});
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+    if (asBlob) return pdf.output('blob');
     pdf.save(fname);
   } catch (e) { alert('ما كدرت أسوي ملف PDF. جرّب زر الطباعة واختار «حفظ كـ PDF».'); }
   finally { b.disabled = false; b.textContent = 'حفظ PDF'; }
@@ -1134,6 +1152,48 @@ document.body.append($('arOv'));
 $('arClose').addEventListener('click', () => { $('arOv').hidden = true; });
 $('arPrint').addEventListener('click', () => { document.body.classList.add('parch'); window.print(); setTimeout(() => document.body.classList.remove('parch'), 500); });
 $('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, 'وصل قاف - ' + arRec.no + ' - ' + safeName(arRec.cl || arRec.co) + '.pdf'); });
+
+// ---------- إرسال الوصل ----------
+let shCtx = null;
+const intlPh = (p) => { let t = String(p || '').replace(/\D/g, ''); if (t.startsWith('964')) t = t.slice(3); t = t.replace(/^0+/, ''); return t ? '964' + t : ''; };
+function openShare(ctx){
+  shCtx = ctx; const ph = intlPh(ctx.phone);
+  $('shNote').textContent = ph ? 'رقم العميل: 0' + ph.slice(3) : 'ماكو رقم للعميل بالوصل، راح تختار المحادثة بنفسك.';
+  $('shAny').hidden = !(navigator.canShare && navigator.share);
+  $('shOv').hidden = false;
+}
+$('shX').addEventListener('click', () => { $('shOv').hidden = true; });
+$('shOv').addEventListener('click', (e) => { if (e.target === $('shOv')) $('shOv').hidden = true; });
+async function shareTo(app, btn){
+  const c = shCtx; if (!c) return;
+  const old = btn.innerHTML; btn.disabled = true;
+  const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const tryShare = (app === 'any' || isMobile) && !!(navigator.canShare && navigator.share);
+  const win = (!tryShare && app !== 'any') ? window.open('', '_blank') : null;
+  try {
+    const blob = await makePdf({disabled: false, textContent: ''}, c.paper, c.fname, true); if (!blob) throw 0;
+    const file = new File([blob], c.fname, {type: 'application/pdf'});
+    const msg = 'وصل قاف' + (c.no ? ' رقم ' + c.no : '') + (c.who ? ' – ' + c.who : '');
+    if (tryShare && navigator.canShare({files: [file]})) {
+      try { await navigator.share({files: [file], title: c.fname, text: msg}); $('shOv').hidden = true; return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = c.fname; document.body.append(a); a.click(); a.remove();
+    const ph = intlPh(c.phone);
+    const url = app === 'tg' ? (ph ? 'https://t.me/+' + ph : 'https://t.me/') : 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg);
+    if (win) win.location.href = url; else window.open(url, '_blank');
+    $('shNote').textContent = 'نزل ملف الـ PDF، وانفتحت المحادثة. اسحب الملف للمحادثة أو اضغط 📎 واختاره من التنزيلات.';
+  } catch (_) { if (win) win.close(); $('shNote').textContent = 'ما كدرت أجهّز الملف. جرّب مرة ثانية.'; }
+  finally { btn.disabled = false; btn.innerHTML = old; }
+}
+$('shWa').addEventListener('click', () => shareTo('wa', $('shWa')));
+$('shTg').addEventListener('click', () => shareTo('tg', $('shTg')));
+$('shAny').addEventListener('click', () => shareTo('any', $('shAny')));
+$('send').addEventListener('click', () => {
+  const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
+  openShare({paper: document.querySelector('#v-receipt .paper'), fname: 'وصل قاف - ' + (/^[^ ]+-\d+$/.test(no) ? no + ' - ' : '') + who + '.pdf', phone: $('phone').value, no: /^[^ ]+-\d+$/.test(no) ? no : '', who});
+});
+$('arSend').addEventListener('click', () => { if (!arRec) return;
+  openShare({paper: $('archPaper').firstElementChild, fname: 'وصل قاف - ' + arRec.no + ' - ' + safeName(arRec.cl || arRec.co) + '.pdf', phone: arRec.ph, no: arRec.no, who: arRec.cl || arRec.co}); });
 renderItems(); update();
 (async () => {
   try { localStorage.removeItem('qafpin'); } catch (_) {}
