@@ -185,6 +185,7 @@ function saveReceipt_(d) {
       const dr = lastD + 1;
       const restTxt = Math.round(Number(d.rest)).toLocaleString('en-US').replace(/,/g, '.');
       ds.getRange(dr, 1, 1, 5).setValues([[d.company, b.short, d.client, restTxt, ['وصل ' + no, month + '/' + parts[2], d.work, d.staff].filter(String).join(' · ')]]);
+      ds.getRange(dr, 1, 1, 5).setBackground(COLOR_OWE);
       done.push('المديونية ← سطر ' + dr);
     }
     return { no: no, done: done };
@@ -268,6 +269,7 @@ function payDebt_(d) {
       out.push('المديونية ← سطر ' + row + ' تصفّر');
     } else if (pay > 0) {
       ds.getRange(row, 4).setValue(rem.toLocaleString('en-US').replace(/,/g, '.'));
+      ds.getRange(row, 1, 1, 5).setBackground(COLOR_OWE);
       out.push('المديونية ← سطر ' + row + ' بقى عليه ' + rem.toLocaleString('en-US') + ' د.ع');
     }
   });
