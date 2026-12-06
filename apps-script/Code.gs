@@ -172,9 +172,6 @@ function saveReceipt_(d) {
       ds.getRange(dr, 1, 1, 5).setValues([[d.company, b.short, d.client, restTxt, ['وصل ' + no, month + '/' + parts[2], d.work, d.staff].filter(String).join(' · ')]]);
       done.push('المديونية ← سطر ' + dr);
     }
-    // 4) أرشفة الوصولات ← ملف العميل + سطر الوصل
-    try { const cid = archiveSave_(d, no, date); done.push('أرشفة الوصولات ← ملف العميل ' + cid); }
-    catch (e) { done.push('ما انحفظ بالأرشيف: ' + (e && e.message || e)); }
     return { no: no, done: done };
   } finally { lock.releaseLock(); }
 }

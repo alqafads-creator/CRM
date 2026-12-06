@@ -79,7 +79,6 @@ button,input,select{font:inherit;color:inherit}
 <a href="#receipt" id="n-receipt">وصل قبض جديد</a>
 <a href="#clients" id="n-clients">متابعة العملاء</a>
 <a href="#debts" id="n-debts">مديونية العملاء</a>
-<a href="#archive" id="n-archive">أرشفة الوصولات</a>
 <span>أشرطة الرواتب <em>قريباً</em></span>
 <a href="#" id="logout" style="margin-top:12px">تسجيل خروج</a>
 <a href="#budget" id="n-budget">ميزانية الشركة</a>
@@ -1040,8 +1039,8 @@ async function loadYear(){
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#archive':'archive'})[location.hash] || 'home';
-  ['home','receipt','clients','debts','budget','archive'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget'})[location.hash] || 'home';
+  ['home','receipt','clients','debts','budget'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
