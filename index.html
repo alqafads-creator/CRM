@@ -361,7 +361,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 .hit small{display:block;color:var(--mute);font-size:13px}
 .picked{font-size:14px;color:#17663F;background:light-dark(#E7F6EE,#173126);padding:8px 12px;border-radius:10px}
 </style>
-<div class="seg" role="group" aria-label="نوع العميل"><button type="button" id="cNew" aria-pressed="true">عميل جديد</button><button type="button" id="cOld" aria-pressed="false">عميل مشترك</button></div>
+<div class="seg" role="group" aria-label="نوع العميل"><button type="button" id="cNew" aria-pressed="true">عميل جديد</button><button type="button" id="cOld" aria-pressed="false">عميل قديم</button></div>
 <div class="pick" id="pickW" hidden>
 <label class="f">ابحث عن العميل<input class="in" id="pickQ" type="search" autocomplete="off" placeholder="اسم الشركة، العميل أو الرقم"></label>
 <div class="hits" id="hits" hidden></div>
@@ -624,7 +624,7 @@ $('f').addEventListener('submit', async (ev) => {
   if (!iso) return showMsg('err', 'اختار التاريخ.');
   if (p <= 0) return showMsg('err', 'اكتب المبلغ الواصل.');
   if (!mcp) return showMsg('err', 'سجّل دخول أول.');
-  if (ctype === 'old' && !pickedC) return showMsg('err', 'اختار العميل المشترك من البحث أول.');
+  if (ctype === 'old' && !pickedC) return showMsg('err', 'اختار العميل القديم من البحث أول.');
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');
   const done = [];
   try {
