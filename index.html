@@ -374,8 +374,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <label class="f">التاريخ<input class="in" id="date" type="date"></label>
 <label class="f">نوع التحويل<select class="in" id="transfer">
 <option value="zayouna">مبيعات فرع زيونة</option><option value="mansour">مبيعات فرع المنصور</option><option value="online">مبيعات اونلاين</option></select></label>
-<div style="grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;color:var(--mute)">موظفة الترويج (تكدر تختار أكثر من وحدة)<div class="chips" id="staffBox" role="group" aria-label="موظفة الترويج"></div>
-<span style="font-size:12px;color:var(--mute);font-weight:400">خدمات البرمجة تروح لقسم البرمجة، والتصاميم لقسم التصميم، وحدها.</span></div>
+<label class="f">الموظفة<select class="in" id="staff">
+<option>زينب</option><option>زهراء محمد</option><option>نور كريم</option><option>هدير</option><option>برمجة</option><option>تصميم</option></select></label>
 </div>
 
 <div style="display:flex;flex-direction:column;gap:8px">
@@ -489,24 +489,6 @@ const today = new Date();
 $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
 
 const P3 = ['فيسبوك', 'انستغرام', 'تيك توك'];
-const PROMO_STAFF = ['زينب', 'زهراء محمد', 'نور كريم', 'هدير'];
-let selStaff = [];
-function setStaff(list){ selStaff = list.slice(); [...$('staffBox').children].forEach(b => b.setAttribute('aria-pressed', String(selStaff.includes(b.textContent)))); if (typeof update === 'function') update(); }
-function staffLabel(){
-  const cats = new Set(items.filter(r => r.work.trim() || num(r.price)).map(itemCat));
-  const parts = cats.has('promo') || !cats.size ? selStaff.slice() : [];
-  if (cats.has('prog')) parts.push('برمجة'); if (cats.has('design')) parts.push('تصميم');
-  return parts.join(' + ');
-}
-const CAT = {p1: 'promo', p2: 'promo', px: 'promo', yt: 'promo', pixel: 'prog', web: 'prog', discl: 'prog', brand: 'prog', d50: 'design', logo: 'design', ident: 'design', ext: 'design', studio: 'design'};
-function itemCat(r){ if (CAT[r.svc]) return CAT[r.svc]; const w = String(r.work || ''); return /ترويج|اعلان ممول|حملة/.test(w) ? 'promo' : /تصميم|شعار|هوية|ستوديو|ستديو|فيديو/.test(w) ? 'design' : 'prog'; }
-function buildGroups(){
-  const g = {};
-  items.filter(r => r.work.trim()).forEach(r => { const c = itemCat(r); (g[c] = g[c] || []).push(r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ايام' : '')); });
-  return Object.keys(g).map(c => ({cat: c, work: g[c].join(' + '), staff: c === 'promo' ? selStaff.slice() : []}));
-}
-PROMO_STAFF.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = n; b.setAttribute('aria-pressed', 'false');
-  b.addEventListener('click', () => { setStaff(selStaff.includes(n) ? selStaff.filter(x => x !== n) : [...selStaff, n]); }); $('staffBox').append(b); });
 const SVCS = [
   ['إدارة الإعلانات', [
     ['p1', 'ترويج منصة واحدة', 0, 7500, P3, '', {15: 100000}],
@@ -581,7 +563,7 @@ function update(){
   $('pClient').textContent = $('client').value.trim() || '……………';
   $('pCompany').textContent = $('company').value.trim() || '……………';
   const d = $('date').value.split('-'); $('pDate').textContent = d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : '';
-  $('pStaff').textContent = staffLabel();
+  $('pStaff').textContent = $('staff').value;
   $('pTransfer').textContent = BLOCKS[$('transfer').value].label;
   $('pTotal').textContent = fmt(t); $('pPaid').textContent = fmt(p); $('pRest').textContent = fmt(r);
   const tt = totals(); $('pSubW').hidden = $('pDiscW').hidden = !tt.disc;
@@ -595,12 +577,12 @@ function update(){
   }
 }
 
-['client','company','date','transfer','paid','disc','discT'].forEach(id => $(id).addEventListener('input', update));
+['client','company','date','transfer','staff','paid','disc','discT'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
 function resetReceipt(){
   HTMLFormElement.prototype.reset.call($('f')); items = [blank()];
   ['client', 'company', 'phone', 'paid', 'pickQ', 'disc'].forEach(id => { $(id).value = ''; }); $('discT').selectedIndex = 0;
-  $('transfer').selectedIndex = 0; setStaff([]);
+  $('transfer').selectedIndex = 0; $('staff').selectedIndex = 0;
   $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
   setCtype('new'); $('hits').hidden = true; $('owe').hidden = true; $('picked').hidden = true;
   $('pNo').textContent = 'يُحدد عند الحفظ'; showMsg('', ''); $('msg').style.whiteSpace = '';
@@ -679,7 +661,7 @@ function pickClient(c){
   pickedC = c; $('hits').hidden = true; $('pickQ').value = c.co || c.cl;
   $('client').value = c.cl; $('company').value = c.co; $('phone').value = c.ph ? '0' + c.ph.replace(/^0/, '') : '';
   const tr = c.br === 'منصور' ? 'mansour' : c.br === 'اونلاين' ? 'online' : 'zayouna'; $('transfer').value = tr;
-  const st = String(c.staff || c.sec || '').split(/\s*\+\s*/).filter(n => PROMO_STAFF.includes(n)); setStaff(st);
+  const st = c.staff || c.sec; if ([...$('staff').options].some(o => o.value === st)) $('staff').value = st;
   checkOwe(c);
   $('picked').hidden = false; $('picked').textContent = '✓ ' + (c.co || c.cl) + ' – آخر اشتراك: ' + (c.work || '—') + (c.date ? ' (' + c.date + ')' : '');
   update();
@@ -694,13 +676,12 @@ $('f').addEventListener('submit', async (ev) => {
   if (p <= 0) return showMsg('err', 'اكتب المبلغ الواصل.');
   if (!mcp) return showMsg('err', 'سجّل دخول أول.');
   if (ctype === 'old' && !pickedC) return showMsg('err', 'اختار العميل القديم من البحث أول.');
-  if (buildGroups().some(g => g.cat === 'promo') && !selStaff.length) return showMsg('err', 'اختار موظفة الترويج.');
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');
   const done = [];
   try {
     const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ايام' : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
-      staff: staffLabel(), groups: (ctype === 'old' || $('toFollow').checked) ? buildGroups() : [], paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
+      staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
       items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, price: num(r.price)})), total: totals().t, paid: p,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;

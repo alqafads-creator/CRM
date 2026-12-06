@@ -135,45 +135,40 @@ function saveReceipt_(d) {
     const no = b.pre + '-' + (String(seqs[i][0]).trim() || (i + 1));
     done.push('خاص جدا ← ' + tab.getName() + '، سطر ' + rowNo);
 
-    // 2) المتابعة: كل قسم بسطره (ترويج ← الموظفة، برمجة ← قسم البرمجة، تصميم ← قسم التصميم)
-    if (d.groups && d.groups.length) {
-      done.push.apply(done, followGroups_(d, b, month, parts[2]));
-    } else {
-      // 2-أ) عميل مشترك ← تحديث سطره بالمتابعة
-      if (d.followRow) {
-        const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
-        const row = Number(d.followRow);
-        const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
-        const newWork = String(d.work || '').trim();
-        const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
-        fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, month + '\\' + parts[2], d.staff]]);
-        fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
-        let note = '';
-        if (/ترويج/.test(String(d.work || ''))) {
-          const cell = fs.getRange(row, 8 + parts[2]);
-          const old = String(cell.getDisplayValue() || '').trim();
-          cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك');
-          note = ' + «تجديد اشتراك» بيوم ' + month + '-' + parts[2];
-        }
-        done.push('المتابعة ← تحديث سطر العميل ' + row + note);
+    // 2-أ) عميل مشترك ← تحديث سطره بالمتابعة
+    if (d.followRow) {
+      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      const row = Number(d.followRow);
+      const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
+      const newWork = String(d.work || '').trim();
+      const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
+      fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, month + '\\' + parts[2], d.staff]]);
+      fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
+      let note = '';
+      if (/ترويج/.test(String(d.work || ''))) {
+        const cell = fs.getRange(row, 8 + parts[2]);
+        const old = String(cell.getDisplayValue() || '').trim();
+        cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك');
+        note = ' + «تجديد اشتراك» بيوم ' + month + '-' + parts[2];
       }
+      done.push('المتابعة ← تحديث سطر العميل ' + row + note);
+    }
 
-      // 2) المتابعة ← آخر قسم الموظفة
-      if (d.toFollow && !d.followRow) {
-        const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
-        const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
-        const isHdr = r => !r[0].trim() && !r[2].trim() && r[4].trim();
-        const prog = d.staff === 'برمجة' || d.staff === 'تصميم';
-        const h = rows.findIndex(r => isHdr(r) && (prog ? r[4].includes('البرمجة') : (r[4].includes(d.staff) && r[4].includes('ترويج'))));
-        if (h < 0) throw new Error('ما لكيت قسم «' + d.staff + '» بشيت المتابعة');
-        let last = h;
-        for (let k = h + 1; k < rows.length; k++) { if (isHdr(rows[k])) break; if (rows[k].slice(0, 7).some(v => v.trim())) last = k; }
-        const newRow = last + 2;
-        fs.insertRowAfter(last + 1);
-        fs.getRange(newRow, 1, 1, 7).setValues([[d.company || d.client, b.short, d.client, d.phone, d.work, month + '\\' + parts[2], d.staff]]);
-        fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
-        done.push('المتابعة ← قسم ' + d.staff + '، سطر ' + newRow);
-      }
+    // 2) المتابعة ← آخر قسم الموظفة
+    if (d.toFollow && !d.followRow) {
+      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
+      const isHdr = r => !r[0].trim() && !r[2].trim() && r[4].trim();
+      const prog = d.staff === 'برمجة' || d.staff === 'تصميم';
+      const h = rows.findIndex(r => isHdr(r) && (prog ? r[4].includes('البرمجة') : (r[4].includes(d.staff) && r[4].includes('ترويج'))));
+      if (h < 0) throw new Error('ما لكيت قسم «' + d.staff + '» بشيت المتابعة');
+      let last = h;
+      for (let k = h + 1; k < rows.length; k++) { if (isHdr(rows[k])) break; if (rows[k].slice(0, 7).some(v => v.trim())) last = k; }
+      const newRow = last + 2;
+      fs.insertRowAfter(last + 1);
+      fs.getRange(newRow, 1, 1, 7).setValues([[d.company || d.client, b.short, d.client, d.phone, d.work, month + '\\' + parts[2], d.staff]]);
+      fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
+      done.push('المتابعة ← قسم ' + d.staff + '، سطر ' + newRow);
     }
 
     // 3) المديونية ← إذا أكو متبقي
@@ -247,66 +242,4 @@ function archiveClient_(id) {
     receipts: rec.reverse().map(r => { let x = {}; try { x = JSON.parse(r[14] || '{}'); } catch (e) {}
       return { no: r[0], date: r[1], co: r[3], cl: r[4], ph: r[5], br: r[6], staff: r[7], work: r[8], total: r[9], paid: r[10], rest: r[11], kind: r[12], items: x.items || [], transfer: x.transfer || '' }; })
   };
-}
-
-
-// ---------- المتابعة حسب الأقسام ----------
-function isHdr_(r) { return !String(r[0]).trim() && !String(r[2]).trim() && String(r[4]).trim(); }
-function sectionOf_(rows, rowIdx) { for (let k = rowIdx; k >= 0; k--) if (isHdr_(rows[k])) return k; return -1; }
-function findSection_(rows, cat, name) {
-  return rows.findIndex(r => isHdr_(r) && (cat === 'prog' ? r[4].includes('البرمجة') : cat === 'design' ? r[4].includes('التصميم') : (r[4].includes(name) && r[4].includes('ترويج'))));
-}
-function ensureDesign_(fs) {
-  let rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
-  if (findSection_(rows, 'design') >= 0) return;
-  const anyHdr = rows.findIndex(r => isHdr_(r));
-  let last = 0; rows.forEach((r, k) => { if (r.some(v => String(v).trim())) last = k + 1; });
-  const at = last + 2; // سطر فارغ وبعده العنوان
-  if (fs.getMaxRows() < at) fs.insertRowsAfter(fs.getMaxRows(), at - fs.getMaxRows());
-  if (anyHdr >= 0) fs.getRange(anyHdr + 1, 1, 1, FOLLOW_COLS).copyFormatToRange(fs, 1, FOLLOW_COLS, at, at);
-  fs.getRange(at, 5).setValue('التصميم');
-}
-function followGroups_(d, b, month, day) {
-  const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
-  const out = [], color = Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK, date = month + '\\' + day;
-  if (d.groups.some(g => g.cat === 'design')) ensureDesign_(fs);
-  // الأهداف: سطر لكل (قسم، موظفة)
-  const targets = [];
-  d.groups.forEach(g => {
-    if (g.cat === 'promo') (g.staff || []).forEach(n => targets.push({ cat: 'promo', name: n, work: g.work, label: n }));
-    else targets.push({ cat: g.cat, name: '', work: g.work, label: g.cat === 'prog' ? 'برمجة' : 'تصميم' });
-  });
-  // عميل قديم: نحدّث سطره إذا القسم نفسه
-  let usedOld = false;
-  if (d.followRow) {
-    const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
-    const sec = sectionOf_(rows, Number(d.followRow) - 1);
-    const t = targets.find(t => findSection_(rows, t.cat, t.name) === sec);
-    if (t) {
-      const row = Number(d.followRow);
-      const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
-      const work = oldWork ? oldWork + ' + ' + t.work : t.work;
-      fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, date, t.label]]);
-      fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(color);
-      let note = '';
-      if (t.cat === 'promo') {
-        const cell = fs.getRange(row, 8 + day); const old = String(cell.getDisplayValue() || '').trim();
-        cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك'); note = ' + تجديد اشتراك';
-      }
-      out.push('المتابعة ← تحديث سطر العميل ' + row + note); t.done = true; usedOld = true;
-    }
-  }
-  targets.filter(t => !t.done).forEach(t => {
-    const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
-    const h = findSection_(rows, t.cat, t.name);
-    if (h < 0) { out.push('ما لكيت قسم «' + (t.name || t.label) + '» بالمتابعة'); return; }
-    let last = h;
-    for (let k = h + 1; k < rows.length; k++) { if (isHdr_(rows[k])) break; if (rows[k].slice(0, 7).some(v => String(v).trim())) last = k; }
-    const newRow = last + 2;
-    fs.insertRowAfter(last + 1);
-    fs.getRange(newRow, 1, 1, 7).setValues([[d.company || d.client, b.short, d.client, d.phone, t.work, date, t.label]]);
-    fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(color);
-    out.push('المتابعة ← قسم ' + (t.cat === 'promo' ? t.name : t.label) + '، سطر ' + newRow);
-  });
-  return out;
 }
