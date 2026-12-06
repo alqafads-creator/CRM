@@ -730,7 +730,7 @@ function txt(el, t){ el.textContent = t; }
 async function loadHome(){
   if (!mcp) { txt($('last'), ''); $('last').append(Object.assign(document.createElement('div'), {className:'empty', textContent:'سجّل دخول برمز الإدارة.'})); return; }
   try {
-    const rows = ledger(values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${MONEY.tab}'!A3:P194`})));
+    const rows = ledger(values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${MONEY.tab}'!A3:P400`})));
     const sums = {}, counts = {}, list = []; let exp = 0;
     for (const k in BLOCKS) { sums[k] = 0; counts[k] = 0; }
     rows.forEach((r, i) => {
@@ -758,7 +758,7 @@ async function loadHome(){
     });
   } catch (e) { txt($('last'), ''); $('last').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
   try {
-    const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:H1500`}));
+    const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:H3000`}));
     const isHdr = (r) => r && !String(r[0] || '').trim() && !String(r[2] || '').trim() && String(r[4] || '').trim();
     const sec = []; let cur = null;
     rows.forEach(r => { if (isHdr(r)) { cur = {name: String(r[4]).replace('ترويج', '').replace('البرمجة+الحسابات', 'البرمجة والحسابات').trim(), n: 0}; sec.push(cur); } else if (cur && r && String(r[0] || '').trim() && Number(String(r[5] || '').split(/[\\/]/)[0]) === 12) cur.n++; });
@@ -783,7 +783,7 @@ async function loadClients(){
   if (!mcp) return;
   clLoaded = true; $('clList').textContent = ''; $('clList').append(Object.assign(document.createElement('div'), {className:'empty', textContent:'جاري التحميل…'}));
   try {
-    const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:AN1500`}));
+    const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:AN3000`}));
     const isHdr = (r) => r && !String(r[0] || '').trim() && !String(r[2] || '').trim() && String(r[4] || '').trim();
     let sec = ''; clients = [];
     rows.forEach((r, i) => {
@@ -943,7 +943,7 @@ const fIQD = (n) => n >= 1e6 ? (Math.round(n / 1e4) / 100).toLocaleString('en-US
 async function loadDebts(){
   if (!mcp) return; dbLoaded = true;
   try {
-    const rows = values(await call('get_values', {spreadsheetId: DEBT.id, range: `'${DEBT.tab}'!A2:E1000`}));
+    const rows = values(await call('get_values', {spreadsheetId: DEBT.id, range: `'${DEBT.tab}'!A2:E3000`}));
     debts = [];
     rows.forEach((r, i) => { const co = String(r[0] || '').trim(), cl = String(r[2] || '').trim(), raw = String(r[3] || '').trim(); if (!co && !cl) return; const a = parseAmt(raw); if (!a || !(a.iqd || a.usd)) return;
       debts.push({row: i + 2, co, cl, br: nbr(r[1]), raw, note: String(r[4] || '').trim(), iqd: a.iqd || 0, usd: a.usd || 0}); });
@@ -992,7 +992,7 @@ async function monthTabs(){
 }
 async function monthData(t){
   if (bgCache[t]) return bgCache[t];
-  const all = values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${t}'!A1:P300`}));
+  const all = values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${t}'!A1:P400`}));
   const rows = ledger(all.slice(2));
   const inc = {zayouna: 0, mansour: 0, online: 0}, ex1 = [], ex2 = [], rec = {zayouna: [], mansour: [], online: []};
   let sec2 = '';
