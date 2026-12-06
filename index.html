@@ -1105,10 +1105,11 @@ async function makePdf(b, paper, fname, asBlob){
   } catch (e) { alert('ما كدرت أسوي ملف PDF. جرّب زر الطباعة واختار «حفظ كـ PDF».'); }
   finally { b.disabled = false; b.textContent = 'حفظ PDF'; }
 }
+const pdfName = (cl, co) => ([safeName(String(cl || '').trim()), safeName(String(co || '').trim())].filter(x => x && x !== 'عميل').join(' - ') || 'وصل قاف') + '.pdf';
 const safeName = (t) => String(t || 'عميل').replace(/[\\/:*?"<>|]/g, '');
 $('pdf').addEventListener('click', () => {
   const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
-  makePdf($('pdf'), document.querySelector('#v-receipt .paper'), 'وصل قاف - ' + (/^[^ ]+-\d+$/.test(no) ? no + ' - ' : '') + who + '.pdf');
+  makePdf($('pdf'), document.querySelector('#v-receipt .paper'), pdfName($('client').value, $('company').value));
 });
 // ---------- أرشفة الوصولات ----------
 let arT = 0, arCur = null;
@@ -1166,7 +1167,7 @@ function arShow(r){
 document.body.append($('arOv'));
 $('arClose').addEventListener('click', () => { $('arOv').hidden = true; });
 $('arPrint').addEventListener('click', () => { document.body.classList.add('parch'); window.print(); setTimeout(() => document.body.classList.remove('parch'), 500); });
-$('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, 'وصل قاف - ' + arRec.no + ' - ' + safeName(arRec.cl || arRec.co) + '.pdf'); });
+$('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, pdfName(arRec.cl, arRec.co)); });
 
 // ---------- إرسال الوصل ----------
 let shCtx = null;
@@ -1210,10 +1211,10 @@ $('shTg').addEventListener('click', () => shareTo('tg', $('shTg')));
 $('shAny').addEventListener('click', () => shareTo('any', $('shAny')));
 $('send').addEventListener('click', () => {
   const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
-  openShare({paper: document.querySelector('#v-receipt .paper'), fname: 'وصل قاف - ' + (/^[^ ]+-\d+$/.test(no) ? no + ' - ' : '') + who + '.pdf', phone: $('phone').value, no: /^[^ ]+-\d+$/.test(no) ? no : '', who});
+  openShare({paper: document.querySelector('#v-receipt .paper'), fname: pdfName($('client').value, $('company').value), phone: $('phone').value, no: /^[^ ]+-\d+$/.test(no) ? no : '', who});
 });
 $('arSend').addEventListener('click', () => { if (!arRec) return;
-  openShare({paper: $('archPaper').firstElementChild, fname: 'وصل قاف - ' + arRec.no + ' - ' + safeName(arRec.cl || arRec.co) + '.pdf', phone: arRec.ph, no: arRec.no, who: arRec.cl || arRec.co}); });
+  openShare({paper: $('archPaper').firstElementChild, fname: pdfName(arRec.cl, arRec.co), phone: arRec.ph, no: arRec.no, who: arRec.cl || arRec.co}); });
 renderItems(); update();
 (async () => {
   try { localStorage.removeItem('qafpin'); } catch (_) {}
