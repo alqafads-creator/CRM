@@ -24,5 +24,8 @@ function load_() {
 function doGet(e)  { return load_().doGet(e); }
 function doPost(e) { return load_().doPost(e); }
 
+// هذا السطر بس حتى Google تعطي صلاحية الشيتات
+function scopes_() { SpreadsheetApp.openById('x'); }
+
 // شغّل هذي مرة وحدة من الزر ▶ حتى توافق على الصلاحيات
 function test() { Logger.log(load_().doGet().getContent()); }
