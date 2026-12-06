@@ -569,7 +569,7 @@ let ctype = 'new', pickedC = null;
 function setCtype(t){
   ctype = t; $('cNew').setAttribute('aria-pressed', String(t === 'new')); $('cOld').setAttribute('aria-pressed', String(t === 'old'));
   $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true;
-  $('toFollow').checked = t === 'new';
+  $('toFollow').checked = t === 'new'; $('toFollow').closest('label').hidden = t !== 'new';
   if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); setTimeout(() => $('pickQ').focus(), 50); }
 }
 $('cNew').addEventListener('click', () => setCtype('new'));
@@ -603,18 +603,15 @@ $('f').addEventListener('submit', async (ev) => {
   if (!iso) return showMsg('err', 'اختار التاريخ.');
   if (p <= 0) return showMsg('err', 'اكتب المبلغ الواصل.');
   if (!mcp) return showMsg('err', 'سجّل دخول أول.');
+  if (ctype === 'old' && !pickedC) return showMsg('err', 'اختار العميل المشترك من البحث أول.');
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');
   const done = [];
   try {
     const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ايام' : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
-      staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: $('toFollow').checked, rest});
+      staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
+      followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
-    if (ctype === 'old' && pickedC) {
-      const t = todayD();
-      if (t.m === 12) { try { await api('saveNote', {row: pickedC.row, co: pickedC.co, ph: pickedC.ph, day: t.d, note: 'تجديد اشتراك' + (work ? ' / ' + work : '')}); done.push('المتابعة ← «تجديد اشتراك» بسطر العميل، يوم 12-' + t.d); }
-        catch (e2) { done.push('ما انكتب التجديد بسطر العميل: ' + ((e2 && e2.message) || '')); } }
-    }
     clLoaded = false;
     showMsg('ok', 'انحفظ الوصل رقم ' + $('pNo').textContent + ':\n' + done.join('\n'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();

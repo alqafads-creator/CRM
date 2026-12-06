@@ -109,6 +109,12 @@ function saveReceipt_(d) {
     const b = BLOCKS[d.transfer]; if (!b) throw new Error('نوع التحويل غير معروف');
     const done = [];
 
+    // تأكد من سطر العميل المشترك قبل ما نكتب أي شي
+    if (d.followRow) {
+      const cur = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB).getRange(Number(d.followRow), 1, 1, 4).getDisplayValues()[0];
+      if (cur[0].trim() !== String(d.followCo || '') || cur[3].trim() !== String(d.followPh || '')) throw new Error('سطر العميل بشيت المتابعة تحرّك. حدّث الصفحة واختار العميل مرة ثانية. ما انحفظ شي.');
+    }
+
     // 1) خاص جدا ← تبويب الشهر
     const ss = SpreadsheetApp.openById(MONEY_ID);
     const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + month);
@@ -123,8 +129,23 @@ function saveReceipt_(d) {
     const no = b.pre + '-' + (String(seqs[i][0]).trim() || (i + 1));
     done.push('خاص جدا ← ' + tab.getName() + '، سطر ' + rowNo);
 
+    // 2-أ) عميل مشترك ← تحديث سطره بالمتابعة
+    if (d.followRow) {
+      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      const row = Number(d.followRow);
+      fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, d.work, month + '\\' + parts[2], d.staff]]);
+      let note = '';
+      if (/ترويج/.test(String(d.work || ''))) {
+        const cell = fs.getRange(row, 8 + parts[2]);
+        const old = String(cell.getDisplayValue() || '').trim();
+        cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك');
+        note = ' + «تجديد اشتراك» بيوم ' + month + '-' + parts[2];
+      }
+      done.push('المتابعة ← تحديث سطر العميل ' + row + note);
+    }
+
     // 2) المتابعة ← آخر قسم الموظفة
-    if (d.toFollow) {
+    if (d.toFollow && !d.followRow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
       const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
       const isHdr = r => !r[0].trim() && !r[2].trim() && r[4].trim();
