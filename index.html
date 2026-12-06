@@ -423,9 +423,9 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 .tot{margin-top:8px;margin-right:auto;width:55%;font-size:11px;border:1px solid #4472C4}
 .tot div{display:flex;justify-content:space-between;padding:4px 8px}.tot div:nth-child(odd){background:#D9E2F3}
 .note{margin:10px 0 0;font-size:10px;font-weight:700}.note em{color:#C00000;font-style:normal}
-.depts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;border:1px solid #B4C7E7;border-radius:6px;overflow:hidden}
-.depts div{display:flex;flex-direction:column;text-align:center;border-inline-start:1px solid #B4C7E7}.depts div:first-child{border-inline-start:0}
-.depts span{font-size:9px;color:#fff;background:var(--navy);padding:3px 2px;font-weight:600}.depts b{font-size:10px;color:#1E1A28;font-weight:700;padding:5px 2px}
+.depts{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:4px;margin-top:14px}
+.depts div{display:flex;align-items:center;gap:3px;padding:3px 7px;border:1.5px solid var(--brown);border-radius:999px;font-size:8.5px;white-space:nowrap}
+.depts span{color:#5A6378}.depts b{color:#8C4A22;font-weight:700}
 .pill{margin:auto 0;align-self:center;display:flex;gap:8px;padding:7px 20px;border:1.5px solid var(--brown);border-radius:999px;font-size:13px}
 .foot{margin:0 -34px;background:var(--navy);color:#fff;padding:10px 34px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:9px;line-height:1.7}
 @media(max-width:600px){.paper{padding:20px 18px 0}.foot{margin:0 -18px;padding:8px 18px}.tot{width:100%}}
@@ -442,7 +442,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div class="tb"><div class="tr th"><span>ت</span><span>نوع العمل</span><span>المدة</span><span>السعر</span></div><div id="pRows"></div></div>
 <div class="tot"><div id="pSubW" hidden><span>المجموع قبل الخصم</span><b id="pSub"></b></div><div id="pDiscW" hidden><span>الخصم</span><b id="pDisc"></b></div><div><span>المجموع الكلي</span><b id="pTotal"></b></div><div><span>الواصل</span><b id="pPaid"></b></div><div><span>المتبقي</span><b id="pRest"></b></div></div>
 <p class="note">ملاحظة: لا يوجد استرجاع للمبلغ لأي ظرف كان بعد التسديد <em>* المبلغ غير شامل أجور الترويج</em></p>
-<div class="depts"><div><span>قسم التصميم</span><b dir="ltr">Qafads@</b></div><div><span>قسم البرمجة</span><b dir="ltr">07744478757</b></div><div><span>قسم الترويج</span><b dir="ltr">07744478767</b></div><div><span>قسم المبيعات</span><b dir="ltr">07718000037</b></div></div>
+<div class="depts"><div><span>قسم التصميم:</span><b dir="ltr">Qafads@</b></div><div><span>قسم البرمجة:</span><b dir="ltr">07744478757</b></div><div><span>قسم الترويج:</span><b dir="ltr">07744478767</b></div><div><span>قسم المبيعات:</span><b dir="ltr">07718000037</b></div></div>
 <div class="pill"><span style="color:#5A6378">نوع التحويل:</span><b style="color:#8C4A22" id="pTransfer"></b></div>
 <div class="foot"><div><div>الفرع الأول / زيونة شارع الربيعي مجاور جدار سنتر مجمع الليرة ط2</div><div>الفرع الثاني / المنصور تقاطع أبو جعفر المنصور باتجاه الجسر</div></div>
 <div dir="ltr" style="display:flex;flex-direction:column;align-items:flex-end;font-weight:600"><span>07718000037</span><span style="color:#E7A479">QAF-ADS</span></div></div>
