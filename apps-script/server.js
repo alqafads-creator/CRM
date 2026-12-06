@@ -1,15 +1,8 @@
 /**
- * لوحة إدارة قاف – الخادم (Google Apps Script)
- *
- * انسخ هذا الملف كامل إلى Apps Script بملف «خاص جدا»، وغيّر الرمزين تحت.
- * لا تحط الرموز الحقيقية بـ GitHub: هذا الملف بالمستودع بيه رموز وهمية بس.
- *
- * كل شهر جديد: غيّر FOLLOW_ID لرابط ملف المتابعة الجديد (الجزء بين /d/ و /edit)،
- * وبعدها Deploy ← Manage deployments ← Edit ← New version.
+ * QAF CRM – منطق الخادم. هذا الملف يُقرأ تلقائياً من GitHub عن طريق Loader.gs.
+ * لا تلصقه بـ Apps Script. أي تعديل هنا يشتغل خلال دقائق بدون نشر جديد.
+ * الرموز السرية (ADMIN_PIN و STAFF_PIN) تجي من Loader.gs، ولا تنكتب هنا أبداً.
  */
-const ADMIN_PIN = 'غير_هذا_الرمز';   // رمز الإدارة: يفتح كلشي
-const STAFF_PIN = 'غير_هذا_الرمز_2'; // رمز الموظفين: الوصل والمتابعة والمديونية
-
 const MONEY_ID  = '1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY'; // خاص جدا 2026
 const MONEY_YEAR = 2026;
 const MONEY_NEXT_ID = ''; // خاص جدا 2027: حط رابطه هنا قبل 28 كانون الأول
