@@ -37,6 +37,8 @@ function doPost(e) {
     if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p) });
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p) });
+    if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
+    if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
     throw new Error('طلب غير معروف');
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
@@ -170,6 +172,68 @@ function saveReceipt_(d) {
       ds.getRange(dr, 1, 1, 5).setValues([[d.company, b.short, d.client, restTxt, ['وصل ' + no, month + '/' + parts[2], d.work, d.staff].filter(String).join(' · ')]]);
       done.push('المديونية ← سطر ' + dr);
     }
+    // 4) أرشفة الوصولات ← ملف العميل + سطر الوصل
+    try { const cid = archiveSave_(d, no, date); done.push('أرشفة الوصولات ← ملف العميل ' + cid); }
+    catch (e) { done.push('ما انحفظ بالأرشيف: ' + (e && e.message || e)); }
     return { no: no, done: done };
   } finally { lock.releaseLock(); }
+}
+
+// ---------- أرشفة الوصولات (ملف جديد ينسوى وحده أول مرة) ----------
+const C_HEAD = ['رمز العميل', 'اسم الشركة', 'اسم العميل', 'رقم العميل', 'التحويل', 'أول وصل', 'آخر وصل', 'عدد الوصولات', 'مجموع المبالغ', 'مجموع الواصل', 'مجموع المتبقي', 'آخر موظفة'];
+const R_HEAD = ['رقم الوصل', 'التاريخ', 'رمز العميل', 'اسم الشركة', 'اسم العميل', 'رقم العميل', 'التحويل', 'الموظفة', 'الخدمات', 'المجموع', 'الواصل', 'المتبقي', 'نوع العميل', 'وقت التسجيل', 'تفاصيل (لا تعدلها)'];
+function archive_() {
+  const props = PropertiesService.getScriptProperties();
+  let id = props.getProperty('ARCH_ID'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('ارشفة الوصولات');
+    const c = ss.getSheets()[0]; c.setName('العملاء');
+    c.getRange(1, 1, 1, C_HEAD.length).setValues([C_HEAD]).setFontWeight('bold').setBackground('#2B2137').setFontColor('#ffffff');
+    c.setFrozenRows(1); c.setRightToLeft(true);
+    const r = ss.insertSheet('الوصولات');
+    r.getRange(1, 1, 1, R_HEAD.length).setValues([R_HEAD]).setFontWeight('bold').setBackground('#B05E2D').setFontColor('#ffffff');
+    r.setFrozenRows(1); r.setRightToLeft(true); r.hideColumns(15);
+    props.setProperty('ARCH_ID', ss.getId());
+  }
+  return ss;
+}
+function normPh_(p) { let t = String(p || '').replace(/\D/g, ''); if (t.indexOf('964') === 0) t = t.slice(3); return t.replace(/^0+/, ''); }
+function archiveSave_(d, no, date) {
+  const ss = archive_(), cs = ss.getSheetByName('العملاء'), rs = ss.getSheetByName('الوصولات');
+  const ph = normPh_(d.phone), key = (String(d.company || '') + '|' + String(d.client || '')).trim();
+  const data = cs.getLastRow() > 1 ? cs.getRange(2, 1, cs.getLastRow() - 1, C_HEAD.length).getValues() : [];
+  let idx = data.findIndex(r => (ph && normPh_(r[3]) === ph) || (!ph && (String(r[1]) + '|' + String(r[2])).trim() === key));
+  const total = Number(d.total) || 0, paid = Number(d.paid) || 0, rest = Number(d.rest) || 0;
+  let cid;
+  if (idx < 0) {
+    const n = data.length + 1; cid = 'C-' + ('000' + n).slice(-4);
+    cs.appendRow([cid, d.company, d.client, ph ? '0' + ph : '', BLOCKS[d.transfer].short, date, date, 1, total, paid, rest, d.staff]);
+  } else {
+    const r = data[idx]; cid = r[0];
+    cs.getRange(idx + 2, 2, 1, 11).setValues([[d.company || r[1], d.client || r[2], ph ? '0' + ph : r[3], BLOCKS[d.transfer].short, r[5] || date, date,
+      (Number(r[7]) || 0) + 1, (Number(r[8]) || 0) + total, (Number(r[9]) || 0) + paid, (Number(r[10]) || 0) + rest, d.staff]]);
+  }
+  rs.appendRow([no, date, cid, d.company, d.client, ph ? '0' + ph : '', BLOCKS[d.transfer].short, d.staff, d.work, total, paid, rest,
+    d.followRow ? 'مشترك' : 'جديد', new Date(), JSON.stringify({ items: d.items || [], transfer: d.transfer })]);
+  return cid;
+}
+function archiveSearch_(q) {
+  q = String(q || '').trim(); if (!q) return [];
+  const cs = archive_().getSheetByName('العملاء'); if (cs.getLastRow() < 2) return [];
+  const qp = normPh_(q);
+  return cs.getRange(2, 1, cs.getLastRow() - 1, C_HEAD.length).getDisplayValues()
+    .filter(r => r.slice(0, 4).join(' ').indexOf(q) >= 0 || (qp.length >= 4 && normPh_(r[3]).indexOf(qp) >= 0))
+    .slice(0, 30).map(r => ({ id: r[0], co: r[1], cl: r[2], ph: r[3], br: r[4], first: r[5], last: r[6], n: r[7], total: r[8], paid: r[9], rest: r[10], staff: r[11] }));
+}
+function archiveClient_(id) {
+  const ss = archive_(), cs = ss.getSheetByName('العملاء'), rs = ss.getSheetByName('الوصولات');
+  const c = cs.getLastRow() > 1 ? cs.getRange(2, 1, cs.getLastRow() - 1, C_HEAD.length).getDisplayValues().find(r => r[0] === id) : null;
+  if (!c) throw new Error('ما لكيت ملف العميل');
+  const rec = rs.getLastRow() > 1 ? rs.getRange(2, 1, rs.getLastRow() - 1, R_HEAD.length).getDisplayValues().filter(r => r[2] === id) : [];
+  return {
+    client: { id: c[0], co: c[1], cl: c[2], ph: c[3], br: c[4], first: c[5], last: c[6], n: c[7], total: c[8], paid: c[9], rest: c[10], staff: c[11] },
+    receipts: rec.reverse().map(r => { let x = {}; try { x = JSON.parse(r[14] || '{}'); } catch (e) {}
+      return { no: r[0], date: r[1], co: r[3], cl: r[4], ph: r[5], br: r[6], staff: r[7], work: r[8], total: r[9], paid: r[10], rest: r[11], kind: r[12], items: x.items || [], transfer: x.transfer || '' }; })
+  };
 }

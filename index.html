@@ -79,6 +79,7 @@ button,input,select{font:inherit;color:inherit}
 <a href="#receipt" id="n-receipt">وصل قبض جديد</a>
 <a href="#clients" id="n-clients">متابعة العملاء</a>
 <a href="#debts" id="n-debts">مديونية العملاء</a>
+<a href="#archive" id="n-archive">أرشفة الوصولات</a>
 <span>أشرطة الرواتب <em>قريباً</em></span>
 <a href="#" id="logout" style="margin-top:12px">تسجيل خروج</a>
 <a href="#budget" id="n-budget">ميزانية الشركة</a>
@@ -286,6 +287,26 @@ button,input,select{font:inherit;color:inherit}
 <div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div></div>
 </div>
 </div>
+</section>
+<section class="view" id="v-archive" hidden>
+<style>
+.cf{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.cf h2{margin:0;font-size:22px}.cfk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.cfk div{background:var(--field);border-radius:12px;padding:10px 12px}.cfk span{display:block;font-size:13px;color:var(--mute)}.cfk b{font-size:17px}
+.rl{display:flex;flex-direction:column}
+.rrow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:6em minmax(0,1fr) auto;gap:4px 12px;padding:12px 8px;border-top:1px solid var(--line);align-items:center}
+.rrow:hover,.rrow:focus-visible{background:var(--field)}.rrow small{grid-column:2/-1;color:var(--mute);font-size:13px}.rrow b{white-space:nowrap}
+.aov{position:fixed;inset:0;z-index:30;background:rgba(20,16,28,.6);overflow:auto;padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.aov .bar2{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media print{body.parch .shell,body.parch .login{display:none!important}body.parch .aov{position:static;background:none;padding:0}body.parch .aov .bar2{display:none!important}body.parch #archPaper .paper{max-width:none;width:210mm;height:297mm;box-shadow:none;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+<div class="cl">
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">أرشفة الوصولات</h1><p>ملف لكل عميل، ويا كل وصولاته</p></div></div>
+<label class="f">ابحث عن عميل<input class="in" id="arQ" type="search" placeholder="اسم الشركة، العميل أو الرقم"></label>
+<div class="dl" id="arHits"><div class="empty">اكتب اسم أو رقم حتى تبحث.</div></div>
+<div class="cf" id="arFile" hidden></div>
+</div>
+<div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
 </section>
 <section class="view" id="v-receipt" hidden>
 <style>
@@ -610,6 +631,7 @@ $('f').addEventListener('submit', async (ev) => {
     const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ايام' : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
       staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
+      items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, price: num(r.price)})), total: totals().t, paid: p,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
     clLoaded = false;
@@ -985,8 +1007,8 @@ async function loadYear(){
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget'})[location.hash] || 'home';
-  ['home','receipt','clients','debts','budget'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#archive':'archive'})[location.hash] || 'home';
+  ['home','receipt','clients','debts','budget','archive'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
@@ -1021,21 +1043,81 @@ $('logout').addEventListener('click', (e) => { e.preventDefault(); try { session
 window.addEventListener('hashchange', route); route();
 $('print').addEventListener('click', () => window.print());
 const loadJs = (src) => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
-$('pdf').addEventListener('click', async () => {
-  const b = $('pdf'); if (b.disabled) return; b.disabled = true; b.textContent = 'جاري التجهيز…';
+async function makePdf(b, paper, fname){
+  if (b.disabled) return; b.disabled = true; b.textContent = 'جاري التجهيز…';
   try {
     await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const paper = document.querySelector('.paper');
     const canvas = await window.html2canvas(paper, {scale: 3, backgroundColor: '#ffffff', useCORS: true});
     const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'});
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
-    const no = $('pNo').textContent.trim(); const who = ($('client').value.trim() || $('company').value.trim() || 'عميل').replace(/[\\/:*?"<>|]/g, '');
-    pdf.save('وصل قاف - ' + (/^[^ ]+-\d+$/.test(no) ? no + ' - ' : '') + who + '.pdf');
-  } catch (e) { showMsg('err', 'ما كدرت أسوي ملف PDF. جرّب زر الطباعة واختار «حفظ كـ PDF».'); }
+    pdf.save(fname);
+  } catch (e) { alert('ما كدرت أسوي ملف PDF. جرّب زر الطباعة واختار «حفظ كـ PDF».'); }
   finally { b.disabled = false; b.textContent = 'حفظ PDF'; }
+}
+const safeName = (t) => String(t || 'عميل').replace(/[\\/:*?"<>|]/g, '');
+$('pdf').addEventListener('click', () => {
+  const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
+  makePdf($('pdf'), document.querySelector('#v-receipt .paper'), 'وصل قاف - ' + (/^[^ ]+-\d+$/.test(no) ? no + ' - ' : '') + who + '.pdf');
 });
+// ---------- أرشفة الوصولات ----------
+let arT = 0, arCur = null;
+$('arQ').addEventListener('input', () => { clearTimeout(arT); arT = setTimeout(arSearch, 350); });
+async function arSearch(){
+  const q = $('arQ').value.trim(), box = $('arHits'); box.textContent = '';
+  if (!q) { box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'اكتب اسم أو رقم حتى تبحث.'})); return; }
+  box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'جاري البحث…'}));
+  try {
+    const list = (await api('archiveSearch', {q})).clients || []; box.textContent = '';
+    if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ما لكيت عميل بالأرشيف. الأرشيف يبدي من أول وصل ينحفظ بعد تشغيله.'}));
+    list.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow';
+      const a = document.createElement('span'); a.textContent = c.id; a.style.color = 'var(--mute)';
+      const n = document.createElement('b'); n.style.whiteSpace = 'normal'; n.textContent = c.co || c.cl;
+      const k = document.createElement('span'); k.className = 'tag'; k.textContent = c.n + ' وصل'; k.setAttribute('style', 'background:var(--field)');
+      const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph, c.br, 'آخر وصل ' + c.last].filter(Boolean).join(' · ');
+      b.append(a, n, k, sm); b.addEventListener('click', () => arOpen(c.id)); box.append(b); });
+  } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
+}
+const kIQD = (v) => { const n = pnum(v); return n.toLocaleString('en-US') + ' د.ع'; };
+async function arOpen(id){
+  const f = $('arFile'); f.hidden = false; f.textContent = ''; f.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'جاري فتح الملف…'}));
+  try {
+    const d = (await api('archiveClient', {id})).file; arCur = d; const c = d.client; f.textContent = '';
+    const h = document.createElement('h2'); h.textContent = (c.co || c.cl) + ' · ' + c.id; f.append(h);
+    const k = document.createElement('div'); k.className = 'cfk';
+    [['العميل', c.cl], ['الرقم', c.ph], ['التحويل', c.br], ['آخر موظفة', c.staff], ['أول وصل', c.first], ['آخر وصل', c.last], ['عدد الوصولات', c.n], ['مجموع المبالغ', kIQD(c.total)], ['مجموع الواصل', kIQD(c.paid)], ['مجموع المتبقي', kIQD(c.rest)]]
+      .forEach(([a, v]) => { const x = document.createElement('div'); const s1 = document.createElement('span'); s1.textContent = a; const b = document.createElement('b'); b.textContent = v || '—'; x.append(s1, b); k.append(x); });
+    f.append(k);
+    const t = document.createElement('h3'); t.textContent = 'الوصولات'; t.style.margin = '6px 0 0'; f.append(t);
+    const rl = document.createElement('div'); rl.className = 'rl';
+    d.receipts.forEach((r, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow';
+      const a = document.createElement('span'); a.textContent = r.no; a.style.fontWeight = '700';
+      const w = document.createElement('span'); w.textContent = r.work || '—';
+      const m = document.createElement('b'); m.textContent = kIQD(r.total);
+      const sm = document.createElement('small'); sm.textContent = [r.date, r.br, r.staff, 'الواصل ' + kIQD(r.paid), pnum(r.rest) ? 'المتبقي ' + kIQD(r.rest) : '', r.kind].filter(Boolean).join(' · ');
+      b.append(a, w, m, sm); b.addEventListener('click', () => arShow(r)); rl.append(b); });
+    f.append(rl); f.scrollIntoView({behavior: 'smooth', block: 'start'});
+  } catch (e) { f.textContent = ''; f.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
+}
+let arRec = null;
+function arShow(r){
+  arRec = r; const src = document.querySelector('#v-receipt .paper'); const pp = src.cloneNode(true);
+  const q = (id) => pp.querySelector('#' + id);
+  q('pClient').textContent = r.cl || '……………'; q('pCompany').textContent = r.co || '……………';
+  q('pDate').textContent = r.date; q('pNo').textContent = r.no; q('pStaff').textContent = r.staff;
+  const lbl = {zayouna: 'مبيعات فرع زيونة', mansour: 'مبيعات فرع المنصور', online: 'مبيعات اونلاين'}[r.transfer] || ('مبيعات ' + r.br);
+  q('pTransfer').textContent = lbl; q('pTotal').textContent = kIQD(r.total); q('pPaid').textContent = kIQD(r.paid); q('pRest').textContent = kIQD(r.rest);
+  const rows = q('pRows'); rows.textContent = ''; const its = r.items && r.items.length ? r.items : [{work: r.work, qty: '', price: pnum(r.total)}];
+  for (let i = 0; i < 8; i++) { const it = its[i] || {}; const row = document.createElement('div'); row.className = 'tr';
+    [i + 1, it.work || '', num(it.qty) ? days(num(it.qty)) : '', it.price ? Number(it.price).toLocaleString('en-US') : ''].forEach(v => { const sp = document.createElement('span'); sp.textContent = v; row.append(sp); }); rows.append(row); }
+  pp.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  $('archPaper').textContent = ''; $('archPaper').append(pp); $('arOv').hidden = false;
+}
+document.body.append($('arOv'));
+$('arClose').addEventListener('click', () => { $('arOv').hidden = true; });
+$('arPrint').addEventListener('click', () => { document.body.classList.add('parch'); window.print(); setTimeout(() => document.body.classList.remove('parch'), 500); });
+$('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, 'وصل قاف - ' + arRec.no + ' - ' + safeName(arRec.cl || arRec.co) + '.pdf'); });
 renderItems(); update();
 (async () => {
   try { localStorage.removeItem('qafpin'); } catch (_) {}
