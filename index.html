@@ -367,6 +367,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div class="hits" id="hits" hidden></div>
 </div>
 <div class="picked" id="picked" hidden></div>
+<div class="msg err" id="owe" hidden style="display:block;font-weight:600"></div>
 <div class="grid">
 <label class="f">اسم العميل<input class="in" id="client" autocomplete="off" placeholder="مثلاً علاء صفاء"></label>
 <label class="f">اسم الشركة / الصفحة<input class="in" id="company" autocomplete="off" placeholder="مثلاً معرض تفاحة"></label>
@@ -589,7 +590,7 @@ const serial = (iso) => { const [y,m,d] = iso.split('-').map(Number); return Mat
 let ctype = 'new', pickedC = null;
 function setCtype(t){
   ctype = t; $('cNew').setAttribute('aria-pressed', String(t === 'new')); $('cOld').setAttribute('aria-pressed', String(t === 'old'));
-  $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true;
+  $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true; $('owe').hidden = true;
   $('toFollow').checked = t === 'new'; $('toFollow').closest('label').hidden = t !== 'new';
   if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); setTimeout(() => $('pickQ').focus(), 50); }
 }
@@ -607,11 +608,26 @@ $('pickQ').addEventListener('input', () => {
     b.textContent = c.co || c.cl; const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.br, c.sec || c.staff].filter(Boolean).join(' · '); b.append(sm);
     b.addEventListener('click', () => pickClient(c)); box.append(b); });
 });
+const nAr = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').trim();
+async function checkOwe(c){
+  const box = $('owe'); box.hidden = true;
+  try {
+    if (!dbLoaded) await loadDebts();
+    const co = nAr(c.co), cl = nAr(c.cl), generic = /^(واتساب|بيكسلقاف)$/;
+    const hits = debts.filter(d => (cl && nAr(d.cl) === cl) || (co && !generic.test(co) && nAr(d.co) === co));
+    if (pickedC !== c || !hits.length) return;
+    const iqd = hits.reduce((a, d) => a + d.iqd, 0), usd = hits.reduce((a, d) => a + d.usd, 0);
+    box.textContent = '⚠️ هذا العميل مطلوب فلوس: ' + [iqd ? iqd.toLocaleString('en-US') + ' د.ع' : '', usd ? '$' + usd.toLocaleString('en-US') : ''].filter(Boolean).join(' + ')
+      + (hits.length > 1 ? ' (من ' + hits.length + ' سطور بالمديونية)' : '') + (hits.find(d => d.note) ? ' – ' + hits.find(d => d.note).note : '');
+    box.hidden = false;
+  } catch (_) {}
+}
 function pickClient(c){
   pickedC = c; $('hits').hidden = true; $('pickQ').value = c.co || c.cl;
   $('client').value = c.cl; $('company').value = c.co; $('phone').value = c.ph ? '0' + c.ph.replace(/^0/, '') : '';
   const tr = c.br === 'منصور' ? 'mansour' : c.br === 'اونلاين' ? 'online' : 'zayouna'; $('transfer').value = tr;
   const st = c.staff || c.sec; if ([...$('staff').options].some(o => o.value === st)) $('staff').value = st;
+  checkOwe(c);
   $('picked').hidden = false; $('picked').textContent = '✓ ' + (c.co || c.cl) + ' – آخر اشتراك: ' + (c.work || '—') + (c.date ? ' (' + c.date + ')' : '');
   update();
 }
