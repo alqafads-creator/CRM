@@ -1163,25 +1163,30 @@ function openShare(ctx){
 }
 $('shX').addEventListener('click', () => { $('shOv').hidden = true; });
 $('shOv').addEventListener('click', (e) => { if (e.target === $('shOv')) $('shOv').hidden = true; });
+function appUrl(app, ph, msg){
+  if (app === 'tg') return ph ? 'tg://resolve?phone=' + ph : 'tg://';
+  return 'whatsapp://send?' + (ph ? 'phone=' + ph + '&' : '') + 'text=' + encodeURIComponent(msg);
+}
+function launch(url){ const a = document.createElement('a'); a.href = url; a.style.display = 'none'; document.body.append(a); a.click(); a.remove(); }
 async function shareTo(app, btn){
   const c = shCtx; if (!c) return;
   const old = btn.innerHTML; btn.disabled = true;
   const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   const tryShare = (app === 'any' || isMobile) && !!(navigator.canShare && navigator.share);
-  const win = (!tryShare && app !== 'any') ? window.open('', '_blank') : null;
+  const ph = intlPh(c.phone);
+  const msg = 'وصل قاف' + (c.no ? ' رقم ' + c.no : '') + (c.who ? ' – ' + c.who : '');
+  // يفتح التطبيق مباشرة وقت الضغط (الحاسبة)، وبعدها يجهز الملف
+  if (!tryShare && app !== 'any') launch(appUrl(app, ph, msg));
   try {
     const blob = await makePdf({disabled: false, textContent: ''}, c.paper, c.fname, true); if (!blob) throw 0;
     const file = new File([blob], c.fname, {type: 'application/pdf'});
-    const msg = 'وصل قاف' + (c.no ? ' رقم ' + c.no : '') + (c.who ? ' – ' + c.who : '');
     if (tryShare && navigator.canShare({files: [file]})) {
       try { await navigator.share({files: [file], title: c.fname, text: msg}); $('shOv').hidden = true; return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      if (app !== 'any') launch(appUrl(app, ph, msg));
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = c.fname; document.body.append(a); a.click(); a.remove();
-    const ph = intlPh(c.phone);
-    const url = app === 'tg' ? (ph ? 'https://t.me/+' + ph : 'https://t.me/') : 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg);
-    if (win) win.location.href = url; else window.open(url, '_blank');
-    $('shNote').textContent = 'نزل ملف الـ PDF، وانفتحت المحادثة. اسحب الملف للمحادثة أو اضغط 📎 واختاره من التنزيلات.';
-  } catch (_) { if (win) win.close(); $('shNote').textContent = 'ما كدرت أجهّز الملف. جرّب مرة ثانية.'; }
+    $('shNote').textContent = 'نزل ملف الـ PDF، وانفتح تطبيق ' + (app === 'tg' ? 'التليكرام' : 'الواتساب') + '. اسحب الملف للمحادثة، أو اضغط 📎 واختاره من التنزيلات. إذا ما انفتح التطبيق، تأكد إنه منصّب على الحاسبة.';
+  } catch (_) { $('shNote').textContent = 'ما كدرت أجهّز الملف. جرّب مرة ثانية.'; }
   finally { btn.disabled = false; btn.innerHTML = old; }
 }
 $('shWa').addEventListener('click', () => shareTo('wa', $('shWa')));
