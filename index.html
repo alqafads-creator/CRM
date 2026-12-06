@@ -329,7 +329,7 @@ button,input,select{font:inherit;color:inherit}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;color:var(--mute)}
 .in{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--field);width:100%}
 .in:focus,.btn:focus-visible{outline:2px solid var(--brown);outline-offset:1px}
-.items-h,.item{display:grid;grid-template-columns:24px minmax(0,3fr) minmax(0,1fr) minmax(0,1.6fr) 36px;gap:8px;align-items:center}
+.items-h,.item{display:grid;grid-template-columns:24px minmax(0,2.4fr) minmax(0,.9fr) minmax(0,2fr) 36px;gap:8px;align-items:center}
 .items-h{font-size:12px;font-weight:600;color:var(--mute)}
 .item{align-items:start}.svc{display:flex;flex-direction:column;gap:6px}.dur{min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--mute)}
 .item .n{font-size:13px;color:var(--mute);text-align:center}
@@ -384,6 +384,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <button type="button" class="add" id="addRow">+ إضافة سطر</button>
 </div>
 
+<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+<label class="f">الخصم<input class="in" id="disc" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+<label class="f">نوع الخصم<select class="in" id="discT"><option value="iqd">دينار</option><option value="pct">نسبة %</option></select></label>
+</div>
 <div class="sums">
 <label class="f">المجموع الكلي<div class="box" id="total">0 د.ع</div></label>
 <label class="f">الواصل (د.ع)<input class="in" id="paid" type="number" inputmode="numeric" min="0" placeholder="0"></label>
@@ -433,7 +437,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div style="text-align:left"><div>التاريخ <b id="pDate"></b></div><div>رقم الوصل <b id="pNo">يُحدد عند الحفظ</b></div><div>الموظفة <b id="pStaff"></b></div></div>
 </div>
 <div class="tb"><div class="tr th"><span>ت</span><span>نوع العمل</span><span>المدة</span><span>السعر</span></div><div id="pRows"></div></div>
-<div class="tot"><div><span>المجموع الكلي</span><b id="pTotal"></b></div><div><span>الواصل</span><b id="pPaid"></b></div><div><span>المتبقي</span><b id="pRest"></b></div></div>
+<div class="tot"><div id="pSubW" hidden><span>المجموع قبل الخصم</span><b id="pSub"></b></div><div id="pDiscW" hidden><span>الخصم</span><b id="pDisc"></b></div><div><span>المجموع الكلي</span><b id="pTotal"></b></div><div><span>الواصل</span><b id="pPaid"></b></div><div><span>المتبقي</span><b id="pRest"></b></div></div>
 <p class="note">ملاحظة: لا يوجد استرجاع للمبلغ لأي ظرف كان بعد التسديد <em>* المبلغ غير شامل أجور الترويج</em></p>
 <div class="pill"><span style="color:#5A6378">نوع التحويل:</span><b style="color:#8C4A22" id="pTransfer"></b></div>
 <div class="foot"><div><div>الفرع الأول / زيونة شارع الربيعي مجاور جدار سنتر مجمع الليرة ط2</div><div>الفرع الثاني / المنصور تقاطع أبو جعفر المنصور باتجاه الجسر</div></div>
@@ -543,7 +547,11 @@ function renderItems(){
   $('addRow').style.display = items.length >= 8 ? 'none' : '';
 }
 
-function totals(){ const t = items.reduce((a, r) => a + num(r.price), 0); const p = num($('paid').value); return {t, p, r: Math.max(t - p, 0)}; }
+function totals(){
+  const sub = items.reduce((a, r) => a + num(r.price), 0), dv = Math.max(num($('disc').value), 0);
+  const disc = Math.min(sub, Math.round($('discT').value === 'pct' ? sub * Math.min(dv, 100) / 100 : dv));
+  const t = sub - disc, p = num($('paid').value); return {sub, disc, t, p, r: Math.max(t - p, 0)};
+}
 
 function update(){
   const {t, p, r} = totals();
@@ -554,6 +562,8 @@ function update(){
   $('pStaff').textContent = $('staff').value;
   $('pTransfer').textContent = BLOCKS[$('transfer').value].label;
   $('pTotal').textContent = fmt(t); $('pPaid').textContent = fmt(p); $('pRest').textContent = fmt(r);
+  const tt = totals(); $('pSubW').hidden = $('pDiscW').hidden = !tt.disc;
+  $('pSub').textContent = fmt(tt.sub); $('pDisc').textContent = '− ' + fmt(tt.disc) + ($('discT').value === 'pct' ? ' (' + num($('disc').value) + '%)' : '');
   const pr = $('pRows'); pr.textContent = '';
   for (let i = 0; i < 8; i++) {
     const it = items[i] || {}; const filled = it.work || it.price;
@@ -563,11 +573,11 @@ function update(){
   }
 }
 
-['client','company','date','transfer','staff','paid'].forEach(id => $(id).addEventListener('input', update));
+['client','company','date','transfer','staff','paid','disc','discT'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
 function resetReceipt(){
   HTMLFormElement.prototype.reset.call($('f')); items = [blank()];
-  ['client', 'company', 'phone', 'paid', 'pickQ'].forEach(id => { $(id).value = ''; });
+  ['client', 'company', 'phone', 'paid', 'pickQ', 'disc'].forEach(id => { $(id).value = ''; }); $('discT').selectedIndex = 0;
   $('transfer').selectedIndex = 0; $('staff').selectedIndex = 0;
   $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
   setCtype('new'); $('hits').hidden = true; $('owe').hidden = true; $('picked').hidden = true;
