@@ -259,7 +259,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">أشرطة الرواتب</h1><p>من ملفات شرائط الموظفين – المبالغ بالألف د.ع</p></div>
-<label class="f" style="min-width:150px">الشهر<select class="in" id="slM"></select></label></div>
+<div class="kpi" style="padding:10px 16px;min-width:0"><span>الشهر الحالي</span><b id="slMl" style="font-size:20px">…</b></div></div>
 <div class="kpis">
 <div class="kpi main"><span>صافي الرواتب</span><b id="sl-net">…</b><small id="sl-netc"></small></div>
 <div class="kpi"><span>الرواتب الأساسية</span><b id="sl-base">…</b></div>
@@ -1144,15 +1144,11 @@ function route(){
 // ---------- أشرطة الرواتب ----------
 let SAL = null, slSel = '';
 const sk = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
-function slYM(){ const [y, m] = $('slM').value.split('-').map(Number); return {year: y, month: m}; }
+function slYM(){ const d = new Date(); return {year: d.getFullYear(), month: d.getMonth() + 1}; }
 function salaryGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  const sel = $('slM');
-  if (!sel.options.length) {
-    const d = new Date(); for (let i = 0; i < 4; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); sel.append(new Option('شهر ' + (x.getMonth() + 1) + ' – ' + x.getFullYear(), x.getFullYear() + '-' + (x.getMonth() + 1))); }
-    sel.addEventListener('input', () => { SAL = null; loadSalaries(); });
-    $('slD').value = new Date().toISOString().slice(0, 10);
-  }
+  const ym = slYM(); txt($('slMl'), 'شهر ' + ym.month + ' – ' + ym.year);
+  if (!$('slD').value) $('slD').value = new Date().toISOString().slice(0, 10);
   if (!SAL) loadSalaries();
 }
 async function loadSalaries(){
