@@ -288,22 +288,22 @@ function payDebt_(d) {
 // ================= أشرطة الرواتب (للإدارة بس) =================
 // كل موظف: ملف شريطه + اسمه بقسم الرواتب بخاص جدا (العمود K)
 const STAFF = [
-  { n: 'ايلاف',        dept: 'الإدارة',      id: '1kMyshPGmAmSgj9GQVgKWLTYzS0e5cpn5ydPdKfk2x7Q', k: 'ايلاف' },
-  { n: 'شهد',          dept: 'الترويج',      id: '12zjGmqUAA0qsRT-OjgxvM7lR9xzNqncdwJ1UwHd8ssA', k: 'شهد مبيعات' },
-  { n: 'مينا',          dept: 'الترويج',      id: '1OArVQjmJ3Fk4S8w8MvyJKftl44NpCZ_Km3ZStdHKT_8', k: 'مينا' },
-  { n: 'هدير',          dept: 'الترويج',      id: '1DIv-5SqqEjpSFdX0zufdZICovo4wwjO7rdQpOnn7a1k', k: 'هدير' },
-  { n: 'زهراء محمد',    dept: 'الترويج',      id: '17wQQuZdK1YQSw0ODJYEUekSbXlKl483kGYKili5vyuE', k: 'زهراء قاسم' },
-  { n: 'نور كريم',      dept: 'الترويج',      id: '1WdwDD8ljLIHQSsizHMG_P5-1G6pnLyZ6IBHts99otkw', k: 'نور كريم' },
-  { n: 'زينب',          dept: 'الترويج',      id: '1b8Enm-UN1uhBnINF4jM_F5qY4GRkcCniPE2LcZN_7mM', k: 'زينب' },
-  { n: 'تبارك',         dept: 'الترويج',      id: '1N2RJwEVgK4Sc3lLPUTPsCaNS_MwziU3RlnGfXmOYlYI', k: 'تبارك' },
-  { n: 'مريم ادارة',    dept: 'الكول سنتر',   id: '1zkk5s4ej4Gl4eR6_s-9LFVEoKb0B8nc-dDibH0c8Lug', k: 'مريم' },
-  { n: 'كاني',          dept: 'الكول سنتر',   id: '1Fo3NCcsWrDYBATiAi4IZwNeBY-MVKJkn_fc6nnL5yjQ', k: 'كاني' },
-  { n: 'رغد',           dept: 'الكول سنتر',   id: '1tUdgNdHCnavxKnqwB4HN_JoG9Iqpkn7bDSmMhH_eDso', k: 'رغد' },
-  { n: 'انور',          dept: 'الاستوديو',    id: '1Rp-AAH7y7YPbP24_wB3O8DHjEcCkRYgogOXpmN8DzXQ', k: 'انور' },
-  { n: 'مريم مودل',     dept: 'الاستوديو',    id: '1y8IjhqbS2VxwStQH55qweLUIh7EkYca_eWyA4otku5k', k: 'مودل' },
-  { n: 'سجاد',          dept: 'الاستوديو',    id: '1MMFqIfRvjODErPHtNnzBDlXwkJsav0wOBqHWQxXCOzg', k: 'سجاد' },
-  { n: 'سبا ادارة',     dept: 'المنصور',      id: '1QUeYNr8P2UOjH1hwyHm7QPw3wF-U5B7xVRL9Fz_JhU4', k: 'سبا ادارة' },
-  { n: 'سلى مبيعات',    dept: 'المنصور',      id: '1OtpV6KyLU9Dcb3a7DWbM_hIV8JfHR_8sfu39dq4JuT4', k: 'سلى مبيعات' }
+  { n: 'ايلاف',        dept: 'الإدارة',      id: '1kMyshPGmAmSgj9GQVgKWLTYzS0e5cpn5ydPdKfk2x7Q', base: 1000, k: 'ايلاف' },
+  { n: 'شهد',          dept: 'الترويج',      id: '12zjGmqUAA0qsRT-OjgxvM7lR9xzNqncdwJ1UwHd8ssA', base: 700, k: 'شهد مبيعات' },
+  { n: 'مينا',          dept: 'الترويج',      id: '1OArVQjmJ3Fk4S8w8MvyJKftl44NpCZ_Km3ZStdHKT_8', base: 500, k: 'مينا' },
+  { n: 'هدير',          dept: 'الترويج',      id: '1DIv-5SqqEjpSFdX0zufdZICovo4wwjO7rdQpOnn7a1k', base: 500, k: 'هدير' },
+  { n: 'زهراء محمد',    dept: 'الترويج',      id: '17wQQuZdK1YQSw0ODJYEUekSbXlKl483kGYKili5vyuE', base: 600, k: 'زهراء قاسم' },
+  { n: 'نور كريم',      dept: 'الترويج',      id: '1WdwDD8ljLIHQSsizHMG_P5-1G6pnLyZ6IBHts99otkw', base: 600, k: 'نور كريم' },
+  { n: 'زينب',          dept: 'الترويج',      id: '1b8Enm-UN1uhBnINF4jM_F5qY4GRkcCniPE2LcZN_7mM', base: 500, k: 'زينب' },
+  { n: 'تبارك',         dept: 'الترويج',      id: '1N2RJwEVgK4Sc3lLPUTPsCaNS_MwziU3RlnGfXmOYlYI', base: 500, k: 'تبارك' },
+  { n: 'مريم ادارة',    dept: 'الكول سنتر',   id: '1zkk5s4ej4Gl4eR6_s-9LFVEoKb0B8nc-dDibH0c8Lug', base: 600, k: 'مريم' },
+  { n: 'كاني',          dept: 'الكول سنتر',   id: '1Fo3NCcsWrDYBATiAi4IZwNeBY-MVKJkn_fc6nnL5yjQ', base: 650, k: 'كاني' },
+  { n: 'رغد',           dept: 'الكول سنتر',   id: '1tUdgNdHCnavxKnqwB4HN_JoG9Iqpkn7bDSmMhH_eDso', base: 650, k: 'رغد' },
+  { n: 'انور',          dept: 'الاستوديو',    id: '1Rp-AAH7y7YPbP24_wB3O8DHjEcCkRYgogOXpmN8DzXQ', base: 600, k: 'انور' },
+  { n: 'مريم مودل',     dept: 'الاستوديو',    id: '1y8IjhqbS2VxwStQH55qweLUIh7EkYca_eWyA4otku5k', base: 600, k: 'مودل' },
+  { n: 'سجاد',          dept: 'الاستوديو',    id: '1MMFqIfRvjODErPHtNnzBDlXwkJsav0wOBqHWQxXCOzg', base: 1000, k: 'سجاد' },
+  { n: 'سبا ادارة',     dept: 'المنصور',      id: '1QUeYNr8P2UOjH1hwyHm7QPw3wF-U5B7xVRL9Fz_JhU4', base: 1000, k: 'سبا ادارة' },
+  { n: 'سلى مبيعات',    dept: 'المنصور',      id: '1OtpV6KyLU9Dcb3a7DWbM_hIV8JfHR_8sfu39dq4JuT4', base: 600, k: 'سلى مبيعات' }
 ];
 const DED_RE = /غياب|تأخير|تاخير|خصم|سلف|عقوب/;
 const num_ = (v) => { const t = String(v == null ? '' : v).replace(/[٬,\s]/g, '').replace(/٫/g, '.').replace(/[^\d.\-]/g, ''); const n = parseFloat(t); return isNaN(n) ? 0 : n; };
@@ -316,31 +316,31 @@ function slipTab_(ss, month) {
   if (at < 0 || at < prev) return null;
   return sh[at];
 }
-function readSlip_(tab) {
+function readSlip_(tab, cfgBase) {
   const v = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 40), 6).getValues();
   const d = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 40), 6).getDisplayValues();
   let head = -1, tot = -1, adj = -1, net = -1;
   d.forEach((r, i) => {
     const b = String(r[1]).trim();
-    if (head < 0 && b.indexOf('نوع المادة') >= 0) head = i;
+    if (head < 0 && (b.indexOf('نوع المادة') >= 0 || String(r[0]).trim() === 'ت')) head = i;
     else if (b.indexOf('المجموع الكلي للراتب') >= 0) tot = i;
     else if (tot >= 0 && adj < 0 && b.indexOf('المجموع الكلي') >= 0) adj = i;
     else if (b.indexOf('صافي الراتب') >= 0) net = i;
   });
   if (head < 0 || tot < 0 || net < 0) throw new Error('ترتيب الشريط مو مفهوم بتبويب «' + tab.getName() + '»');
-  if (adj < 0) adj = tot + 1;
+  if (adj < 0 || adj >= net) adj = -1;
   const items = [];
   let free = -1;
   for (let i = head + 1; i < tot; i++) {
     const type = String(d[i][1]).trim();
     if (!type) { if (free < 0) free = i; continue; }
-    const amt = num_(v[i][4]);
+    const amt = num_(v[i][4]); if (!(amt > 0)) continue;
     items.push({ row: i + 1, type: type, count: d[i][2], date: d[i][3], amount: amt, reason: d[i][5], ded: DED_RE.test(type) });
   }
-  const base = num_(v[tot][3]);
+  const base = cfgBase || num_(v[tot][3]);
   const add = items.filter(x => !x.ded).reduce((a, x) => a + x.amount, 0);
   const ded = items.filter(x => x.ded).reduce((a, x) => a + x.amount, 0);
-  return { base: base, items: items, add: add, ded: ded, net: base + add - ded, free: free >= 0 ? free + 1 : 0, adjRow: adj + 1, netRow: net + 1, hasBase: String(d[tot][3]).trim() !== '' };
+  return { base: base, items: items, add: add, ded: ded, net: base + add - ded, free: free >= 0 ? free + 1 : 0, adjRow: adj >= 0 ? adj + 1 : 0, totRow: tot + 1, netRow: net + 1, hasBase: !!cfgBase || String(d[tot][3]).trim() !== '' };
 }
 function moneyIdFor_(year) { return year === MONEY_YEAR ? MONEY_ID : (year === MONEY_YEAR + 1 ? MONEY_NEXT_ID : ''); }
 function salaryCells_(year, month) {
@@ -359,7 +359,7 @@ function salaries_(p) {
     try {
       const ss = SpreadsheetApp.openById(s.id); const tab = slipTab_(ss, month);
       if (!tab) { o.err = 'ماكو تبويب شهر ' + month + ' بملفها'; return o; }
-      const r = readSlip_(tab); o.tab = tab.getName(); o.url += '#gid=' + tab.getSheetId();
+      const r = readSlip_(tab, s.base); o.tab = tab.getName(); o.url += '#gid=' + tab.getSheetId();
       o.base = r.base; o.hasBase = r.hasBase; o.add = r.add; o.ded = r.ded; o.net = r.net; o.items = r.items;
     } catch (e) { o.err = String(e && e.message || e); }
     return o;
@@ -374,7 +374,7 @@ function salaryAdd_(p) {
   try {
     const ss = SpreadsheetApp.openById(s.id); const tab = slipTab_(ss, month);
     if (!tab) throw new Error('ما لكيت تبويب شهر ' + month + ' بملف ' + s.n + '. سوّي التبويب الجديد وارجع جرب. ما انحفظ شي.');
-    let r = readSlip_(tab);
+    let r = readSlip_(tab, s.base);
     if (!r.hasBase) throw new Error('الراتب الأساسي مو مكتوب بشريط ' + s.n + ' (خانة المجموع الكلي للراتب). اكتبه أول. ما انحفظ شي.');
     if (!r.free) throw new Error('شريط ' + s.n + ' مليان، ماكو سطر فارغ. ما انحفظ شي.');
     tab.getRange(r.free, 2, 1, 5).setValues([[type, p.count || 1, String(p.date || ''), amount, String(p.reason || '')]]);
@@ -383,9 +383,10 @@ function salaryAdd_(p) {
 }
 function finishSlip_(s, tab, year, month) {
   SpreadsheetApp.flush();
-  const r = readSlip_(tab);
+  const r = readSlip_(tab, s.base);
   const parts = [String(r.base)]; if (r.add) parts.push('+' + r.add); if (r.ded) parts.push('-' + r.ded);
-  tab.getRange(r.adjRow, 4).setValue(parts.length > 1 ? parts.join('') + '=' + r.net : '');
+  if (s.base) tab.getRange(r.totRow, 4).setValue(s.base);
+  if (r.adjRow) tab.getRange(r.adjRow, 4).setValue(parts.length > 1 ? parts.join('') + '=' + r.net : '');
   tab.getRange(r.netRow, 4).setValue(r.net);
   let money = 'ماكو ملف خاص جدا لهالسنة';
   const m = salaryCells_(year, month);
@@ -403,7 +404,7 @@ function salaryDel_(p) {
   try {
     const tab = slipTab_(SpreadsheetApp.openById(s.id), month);
     if (!tab) throw new Error('ما لكيت تبويب شهر ' + month + ' بملف ' + s.n);
-    const r = readSlip_(tab);
+    const r = readSlip_(tab, s.base);
     const it = r.items.find(x => x.row === Number(p.row));
     if (!it || it.type !== String(p.type || '').trim() || it.amount !== num_(p.amount)) throw new Error('الشريط تغيّر من فتحته. حدّث الصفحة وجرب مرة ثانية. ما انحذف شي.');
     tab.getRange(it.row, 2, 1, 5).clearContent();
