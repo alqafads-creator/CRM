@@ -680,7 +680,7 @@ function setCtype(t){
   ctype = t; $('cNew').setAttribute('aria-pressed', String(t === 'new')); $('cOld').setAttribute('aria-pressed', String(t === 'old'));
   $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true; $('owe').hidden = true;
   $('toFollow').checked = t === 'new'; $('toFollow').closest('label').hidden = t !== 'new';
-  if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); setTimeout(() => $('pickQ').focus(), 50); }
+  if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); if (!dbLoaded && mcp) loadDebts(); setTimeout(() => $('pickQ').focus(), 50); }
 }
 $('cNew').addEventListener('click', () => setCtype('new'));
 $('cOld').addEventListener('click', () => setCtype('old'));
@@ -694,18 +694,33 @@ $('pickQ').addEventListener('input', () => {
   if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ما لكيت عميل بهالاسم.'}));
   list.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hit';
     b.textContent = c.co || c.cl; const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.br, c.sec || c.staff].filter(Boolean).join(' · '); b.append(sm);
+    const ow = oweText(c); if (ow) { const o = document.createElement('small'); o.style.cssText = 'color:#B42318;font-weight:700'; o.textContent = '⚠️ ' + ow; b.append(o); }
     b.addEventListener('click', () => pickClient(c)); box.append(b); });
 });
 const nAr = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').trim();
+function debtHits(c){
+  const co = nAr(c.co), cl = nAr(c.cl), generic = /^(واتساب|بيكسلقاف)$/;
+  return debts.filter(d => (cl && nAr(d.cl) === cl) || (co && !generic.test(co) && nAr(d.co) === co));
+}
+function oweText(c){
+  const hits = dbLoaded ? debtHits(c) : [];
+  if (hits.length) {
+    const iqd = hits.reduce((a, d) => a + d.iqd, 0), usd = hits.reduce((a, d) => a + d.usd, 0), unk = hits.filter(d => d.unk);
+    return 'مطلوب ' + ([iqd ? iqd.toLocaleString('en-US') + ' د.ع' : '', usd ? '$' + usd.toLocaleString('en-US') : '', unk.length ? 'مبلغ غير واضح بالشيت (' + unk.map(d => d.raw || 'فارغ').join('، ') + ')' : ''].filter(Boolean).join(' + ') || 'مبلغ');
+  }
+  if (c.color === 'أصفر') return 'مطلوب فلوس (أصفر بالمتابعة) بس مبلغه ما موجود بشيت ادارة مهام';
+  return '';
+}
 async function checkOwe(c){
   const box = $('owe'); box.hidden = true;
   try {
     if (!dbLoaded) await loadDebts();
-    const co = nAr(c.co), cl = nAr(c.cl), generic = /^(واتساب|بيكسلقاف)$/;
-    const hits = debts.filter(d => (cl && nAr(d.cl) === cl) || (co && !generic.test(co) && nAr(d.co) === co));
-    if (pickedC !== c || !hits.length) return;
-    const iqd = hits.reduce((a, d) => a + d.iqd, 0), usd = hits.reduce((a, d) => a + d.usd, 0);
-    box.textContent = '⚠️ هذا العميل مطلوب فلوس: ' + [iqd ? iqd.toLocaleString('en-US') + ' د.ع' : '', usd ? '$' + usd.toLocaleString('en-US') : ''].filter(Boolean).join(' + ')
+    if (!clColorsReady && mcp) { try { await loadColors(); } catch (_) {} }
+    const hits = debtHits(c);
+    if (pickedC !== c) return;
+    if (!hits.length) { if (c.color === 'أصفر') { box.textContent = '⚠️ ' + oweText(c) + '. شيّك المبلغ وحدّث الشيت.'; box.hidden = false; } return; }
+    const usd = hits.reduce((a, d) => a + d.usd, 0);
+    box.textContent = '⚠️ هذا العميل ' + oweText(c)
       + (hits.length > 1 ? ' (من ' + hits.length + ' سطور بالمديونية)' : '') + (hits.find(d => d.note) ? ' – ' + hits.find(d => d.note).note : '');
     oweHits = hits.filter(d => d.iqd > 0); oweIqd = oweHits.reduce((a, d) => a + d.iqd, 0);
     if (oweIqd > 0) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-top:8px;display:block;min-height:40px;font-size:14px;background:#B42318';
@@ -860,6 +875,7 @@ async function loadClients(){
 
 const PAL = [['أحمر',[1,0,0]],['برتقالي',[1,.6,0]],['أصفر',[1,1,0]],['ذهبي',[1,.85,.4]],['أخضر',[0,1,0]],['أخضر فاتح',[.72,.88,.8]],['أزرق',[.24,.47,.85]],['أزرق فاتح',[.79,.85,.97]],['بنفسجي',[.6,0,1]],['وردي',[1,0,1]],['رمادي',[.95,.95,.95]],['رمادي غامق',[.6,.6,.6]],['أبيض',[1,1,1]]];
 function cname(rgb){ let best = PAL[0][0], bd = 9; PAL.forEach(([n, c]) => { const d = (c[0]-rgb[0])**2 + (c[1]-rgb[1])**2 + (c[2]-rgb[2])**2; if (d < bd) { bd = d; best = n; } }); return best; }
+let clColorsReady = false;
 async function loadColors(){
   const box = $('clColors');
   try {
@@ -877,7 +893,7 @@ async function loadColors(){
       b.append(sw, t, n);
       box.append(b);
     });
-    renderClients();
+    clColorsReady = true; renderClients();
   } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: 'ما كدرت أقرا الألوان: ' + (e && e.code ? errText(e) : (e && e.message) || '')})); }
 }
 function renderClients(){
@@ -992,12 +1008,12 @@ async function loadDebts(){
   try {
     const rows = values(await call('get_values', {spreadsheetId: DEBT.id, range: `'${DEBT.tab}'!A2:E3000`}));
     debts = [];
-    rows.forEach((r, i) => { const co = String(r[0] || '').trim(), cl = String(r[2] || '').trim(), raw = String(r[3] || '').trim(); if (!co && !cl) return; const a = parseAmt(raw); if (!a || !(a.iqd || a.usd)) return;
-      debts.push({row: i + 2, co, cl, br: nbr(r[1]), raw, note: String(r[4] || '').trim(), iqd: a.iqd || 0, usd: a.usd || 0}); });
+    rows.forEach((r, i) => { const co = String(r[0] || '').trim(), cl = String(r[2] || '').trim(), raw = String(r[3] || '').trim(); if (!co && !cl) return; const a = parseAmt(raw); if (a && !(a.iqd || a.usd) && /^[0٠]+$/.test(raw.replace(/[\s.,]/g, ''))) return; // صفر = مسدد
+      debts.push({row: i + 2, co, cl, br: nbr(r[1]), raw, note: String(r[4] || '').trim(), iqd: (a && a.iqd) || 0, usd: (a && a.usd) || 0, unk: !a || !(a.iqd || a.usd)}); });
     const tI = debts.reduce((a, d) => a + d.iqd, 0), tU = debts.reduce((a, d) => a + d.usd, 0);
     txt($('db-iqd'), fIQD(tI)); txt($('db-iqdc'), debts.filter(d => d.iqd).length + ' عميل');
     txt($('db-usd'), '$' + tU.toLocaleString('en-US')); txt($('db-usdc'), debts.filter(d => d.usd).length + ' عميل');
-    txt($('db-n'), debts.length);
+    txt($('db-n'), debts.length); const unkN = debts.filter(d => d.unk).length; if (unkN) txt($('db-n'), debts.length + ' (' + unkN + ' مبلغهم غير واضح)');
     const by = {}; debts.forEach(d => { const b = by[d.br] = by[d.br] || {iqd: 0, usd: 0, n: 0}; b.iqd += d.iqd; b.usd += d.usd; b.n++; });
     const max = Math.max(1, ...Object.values(by).map(b => b.iqd)); const box = $('dbBr'); box.textContent = '';
     Object.entries(by).sort((a, b) => b[1].iqd - a[1].iqd).forEach(([k, b]) => {
@@ -1019,7 +1035,7 @@ function renderDebts(){
   list.slice(0, dbShown).forEach(d => {
     const r = document.createElement('div'); r.className = 'drow';
     const n = document.createElement('b'); n.textContent = d.co || d.cl;
-    const a = document.createElement('span'); a.className = 'amt'; a.textContent = d.usd ? '$' + d.usd.toLocaleString('en-US') : fIQD(d.iqd);
+    const a = document.createElement('span'); a.className = 'amt'; a.textContent = d.unk ? 'مبلغ غير واضح' : d.usd ? '$' + d.usd.toLocaleString('en-US') : fIQD(d.iqd);
     const sm = document.createElement('small'); sm.textContent = [d.co ? d.cl : '', d.br, 'بالشيت: ' + d.raw, d.note].filter(Boolean).join(' · ');
     r.append(n, a, sm); box.append(r);
   });
