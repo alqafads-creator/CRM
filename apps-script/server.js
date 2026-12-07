@@ -36,6 +36,8 @@ function doPost(e) {
     if (a === 'colors') return out_({ ok: true, colors: colors_() });
     if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p) });
+    if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
+    if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p) });
     if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
     if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
@@ -280,4 +282,113 @@ function payDebt_(d) {
     out.push('المتابعة ← سطر العميل صار ' + (remainAll > 0 ? 'أصفر (بقى عليه ' + remainAll.toLocaleString('en-US') + ')' : 'أبيض'));
   }
   return out;
+}
+
+// ================= أشرطة الرواتب (للإدارة بس) =================
+// كل موظف: ملف شريطه + اسمه بقسم الرواتب بخاص جدا (العمود K)
+const STAFF = [
+  { n: 'ايلاف',        dept: 'الإدارة',      id: '1kMyshPGmAmSgj9GQVgKWLTYzS0e5cpn5ydPdKfk2x7Q', k: 'ايلاف' },
+  { n: 'شهد',          dept: 'الترويج',      id: '12zjGmqUAA0qsRT-OjgxvM7lR9xzNqncdwJ1UwHd8ssA', k: 'شهد مبيعات' },
+  { n: 'مينا',          dept: 'الترويج',      id: '1OArVQjmJ3Fk4S8w8MvyJKftl44NpCZ_Km3ZStdHKT_8', k: 'مينا' },
+  { n: 'هدير',          dept: 'الترويج',      id: '1DIv-5SqqEjpSFdX0zufdZICovo4wwjO7rdQpOnn7a1k', k: 'هدير' },
+  { n: 'زهراء محمد',    dept: 'الترويج',      id: '17wQQuZdK1YQSw0ODJYEUekSbXlKl483kGYKili5vyuE', k: 'زهراء قاسم' },
+  { n: 'نور كريم',      dept: 'الترويج',      id: '1WdwDD8ljLIHQSsizHMG_P5-1G6pnLyZ6IBHts99otkw', k: 'نور كريم' },
+  { n: 'زينب',          dept: 'الترويج',      id: '1b8Enm-UN1uhBnINF4jM_F5qY4GRkcCniPE2LcZN_7mM', k: 'زينب' },
+  { n: 'تبارك',         dept: 'الترويج',      id: '1N2RJwEVgK4Sc3lLPUTPsCaNS_MwziU3RlnGfXmOYlYI', k: 'تبارك' },
+  { n: 'مريم ادارة',    dept: 'الكول سنتر',   id: '1zkk5s4ej4Gl4eR6_s-9LFVEoKb0B8nc-dDibH0c8Lug', k: 'مريم' },
+  { n: 'كاني',          dept: 'الكول سنتر',   id: '1Fo3NCcsWrDYBATiAi4IZwNeBY-MVKJkn_fc6nnL5yjQ', k: 'كاني' },
+  { n: 'رغد',           dept: 'الكول سنتر',   id: '1tUdgNdHCnavxKnqwB4HN_JoG9Iqpkn7bDSmMhH_eDso', k: 'رغد' },
+  { n: 'انور',          dept: 'الاستوديو',    id: '1Rp-AAH7y7YPbP24_wB3O8DHjEcCkRYgogOXpmN8DzXQ', k: 'انور' },
+  { n: 'مريم مودل',     dept: 'الاستوديو',    id: '1y8IjhqbS2VxwStQH55qweLUIh7EkYca_eWyA4otku5k', k: 'مودل' },
+  { n: 'سجاد',          dept: 'الاستوديو',    id: '1MMFqIfRvjODErPHtNnzBDlXwkJsav0wOBqHWQxXCOzg', k: 'سجاد' },
+  { n: 'سبا ادارة',     dept: 'المنصور',      id: '1QUeYNr8P2UOjH1hwyHm7QPw3wF-U5B7xVRL9Fz_JhU4', k: 'سبا ادارة' },
+  { n: 'سلى مبيعات',    dept: 'المنصور',      id: '1OtpV6KyLU9Dcb3a7DWbM_hIV8JfHR_8sfu39dq4JuT4', k: 'سلى مبيعات' }
+];
+const DED_RE = /غياب|تأخير|تاخير|خصم|سلف|عقوب/;
+const num_ = (v) => { const t = String(v == null ? '' : v).replace(/[٬,\s]/g, '').replace(/٫/g, '.').replace(/[^\d.\-]/g, ''); const n = parseFloat(t); return isNaN(n) ? 0 : n; };
+const tabMonth_ = (name) => { const m = String(name).match(/\d+/); return m ? Number(m[0]) : 0; };
+
+// تبويب الشهر بملف الموظف: آخر تبويب بهالرقم، ولازم يجي بعد آخر تبويب للشهر اللي قبله
+function slipTab_(ss, month) {
+  const sh = ss.getSheets(); let at = -1, prev = -1; const pm = month === 1 ? 12 : month - 1;
+  sh.forEach((s, i) => { const m = tabMonth_(s.getName()); if (m === month) at = i; if (m === pm) prev = i; });
+  if (at < 0 || at < prev) return null;
+  return sh[at];
+}
+function readSlip_(tab) {
+  const v = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 40), 6).getValues();
+  const d = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 40), 6).getDisplayValues();
+  let head = -1, tot = -1, adj = -1, net = -1;
+  d.forEach((r, i) => {
+    const b = String(r[1]).trim();
+    if (head < 0 && b.indexOf('نوع المادة') >= 0) head = i;
+    else if (b.indexOf('المجموع الكلي للراتب') >= 0) tot = i;
+    else if (tot >= 0 && adj < 0 && b.indexOf('المجموع الكلي') >= 0) adj = i;
+    else if (b.indexOf('صافي الراتب') >= 0) net = i;
+  });
+  if (head < 0 || tot < 0 || net < 0) throw new Error('ترتيب الشريط مو مفهوم بتبويب «' + tab.getName() + '»');
+  if (adj < 0) adj = tot + 1;
+  const items = [];
+  let free = -1;
+  for (let i = head + 1; i < tot; i++) {
+    const type = String(d[i][1]).trim();
+    if (!type) { if (free < 0) free = i; continue; }
+    const amt = num_(v[i][4]);
+    items.push({ row: i + 1, type: type, count: d[i][2], date: d[i][3], amount: amt, reason: d[i][5], ded: DED_RE.test(type) });
+  }
+  const base = num_(v[tot][3]);
+  const add = items.filter(x => !x.ded).reduce((a, x) => a + x.amount, 0);
+  const ded = items.filter(x => x.ded).reduce((a, x) => a + x.amount, 0);
+  return { base: base, items: items, add: add, ded: ded, net: base + add - ded, free: free >= 0 ? free + 1 : 0, adjRow: adj + 1, netRow: net + 1, hasBase: String(d[tot][3]).trim() !== '' };
+}
+function moneyIdFor_(year) { return year === MONEY_YEAR ? MONEY_ID : (year === MONEY_YEAR + 1 ? MONEY_NEXT_ID : ''); }
+function salaryCells_(year, month) {
+  const id = moneyIdFor_(year); if (!id) return null;
+  const tab = SpreadsheetApp.openById(id).getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + month);
+  if (!tab) return null;
+  const rows = tab.getMaxRows(); const k = tab.getRange(1, 11, rows, 2).getDisplayValues();
+  return { tab: tab, k: k };
+}
+function salaries_(p) {
+  const year = Number(p.year) || new Date().getFullYear(), month = Number(p.month) || (new Date().getMonth() + 1);
+  const money = salaryCells_(year, month);
+  return STAFF.map(s => {
+    const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
+    if (money) { const r = money.k.find(x => x[0].trim() === s.k); o.money = r ? r[1] : null; }
+    try {
+      const ss = SpreadsheetApp.openById(s.id); const tab = slipTab_(ss, month);
+      if (!tab) { o.err = 'ماكو تبويب شهر ' + month + ' بملفها'; return o; }
+      const r = readSlip_(tab); o.tab = tab.getName(); o.url += '#gid=' + tab.getSheetId();
+      o.base = r.base; o.hasBase = r.hasBase; o.add = r.add; o.ded = r.ded; o.net = r.net; o.items = r.items;
+    } catch (e) { o.err = String(e && e.message || e); }
+    return o;
+  });
+}
+function salaryAdd_(p) {
+  const s = STAFF.find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
+  const year = Number(p.year) || new Date().getFullYear(), month = Number(p.month) || (new Date().getMonth() + 1);
+  const amount = num_(p.amount); if (!(amount > 0)) throw new Error('اكتب المبلغ');
+  const type = String(p.type || '').trim(); if (!type) throw new Error('اختار النوع');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const ss = SpreadsheetApp.openById(s.id); const tab = slipTab_(ss, month);
+    if (!tab) throw new Error('ما لكيت تبويب شهر ' + month + ' بملف ' + s.n + '. سوّي التبويب الجديد وارجع جرب. ما انحفظ شي.');
+    let r = readSlip_(tab);
+    if (!r.hasBase) throw new Error('الراتب الأساسي مو مكتوب بشريط ' + s.n + ' (خانة المجموع الكلي للراتب). اكتبه أول. ما انحفظ شي.');
+    if (!r.free) throw new Error('شريط ' + s.n + ' مليان، ماكو سطر فارغ. ما انحفظ شي.');
+    tab.getRange(r.free, 2, 1, 5).setValues([[type, p.count || 1, String(p.date || ''), amount, String(p.reason || '')]]);
+    SpreadsheetApp.flush();
+    r = readSlip_(tab);
+    const parts = [String(r.base)]; if (r.add) parts.push('+' + r.add); if (r.ded) parts.push('-' + r.ded);
+    tab.getRange(r.adjRow, 4).setValue(parts.join('') + '=' + r.net);
+    tab.getRange(r.netRow, 4).setValue(r.net);
+    let money = 'ماكو ملف خاص جدا لهالسنة';
+    const m = salaryCells_(year, month);
+    if (m) {
+      const i = m.k.findIndex(x => x[0].trim() === s.k);
+      if (i >= 0) { m.tab.getRange(i + 1, 12).setValue(r.net); money = 'انكتب ' + r.net + ' يم «' + s.k + '» بشهر ' + month; }
+      else money = 'ما لكيت «' + s.k + '» بقسم الرواتب بخاص جدا';
+    }
+    return { net: r.net, base: r.base, add: r.add, ded: r.ded, money: money };
+  } finally { lock.releaseLock(); }
 }

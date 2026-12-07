@@ -82,7 +82,7 @@ button,input,select{font:inherit;color:inherit}
 <a href="#receipt" id="n-receipt">وصل قبض جديد</a>
 <a href="#clients" id="n-clients">متابعة العملاء</a>
 <a href="#debts" id="n-debts">مديونية العملاء</a>
-<span>أشرطة الرواتب <em>قريباً</em></span>
+<a href="#salary" id="n-salary" hidden>أشرطة الرواتب</a>
 <a href="#" id="logout" style="margin-top:12px">تسجيل خروج</a>
 <a href="#budget" id="n-budget">ميزانية الشركة</a>
 </div>
@@ -241,6 +241,51 @@ button,input,select{font:inherit;color:inherit}
 <button class="btn ghost more" id="dbMore" type="button" hidden>عرض المزيد</button>
 <p class="hint">المبالغ المكتوبة بدون «الف» أو نقاط، مثل 225، تنحسب بالألف (225,000 د.ع). المبالغ بالدولار تنجمع لوحدها.</p>
 </div>
+</div>
+</section>
+<section class="view" id="v-salary" hidden>
+<style>
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+.stbl{width:100%;border-collapse:collapse;font-size:15px}
+.stbl th{font-size:13px;color:var(--mute);font-weight:600;text-align:start;padding:8px 6px;border-bottom:1px solid var(--line)}
+.stbl td{padding:10px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stbl td:first-child{white-space:normal}.stbl small{display:block;color:var(--mute);font-size:12px}
+.stbl tr.sel td{background:var(--field)}.stbl tbody tr{cursor:pointer}.stbl tbody tr:hover td{background:var(--field)}
+.stbl tfoot td{font-weight:700;border-bottom:0}
+.sitem{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.sitem small{color:var(--mute)}
+.swarn{font-size:13px;color:#B42318}
+.sform{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sform .full{grid-column:1/-1}
+</style>
+<div class="cl">
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">أشرطة الرواتب</h1><p>من ملفات شرائط الموظفين – المبالغ بالألف د.ع</p></div>
+<label class="f" style="min-width:150px">الشهر<select class="in" id="slM"></select></label></div>
+<div class="kpis">
+<div class="kpi main"><span>صافي الرواتب</span><b id="sl-net">…</b><small id="sl-netc"></small></div>
+<div class="kpi"><span>الرواتب الأساسية</span><b id="sl-base">…</b></div>
+<div class="kpi"><span>الزيادات</span><b id="sl-add" class="pos">…</b><small>مكافآت وعمولات</small></div>
+<div class="kpi"><span>الخصومات</span><b id="sl-ded" class="neg">…</b><small>غياب، تأخير، سلف</small></div>
+</div>
+<div class="sgrid">
+<div class="panel" style="flex:none"><h2 style="margin:0">تسجيل خصم أو زيادة</h2>
+<form id="slF" class="sform">
+<label class="f full">الموظف<select class="in" id="slE" required></select></label>
+<label class="f">النوع<select class="in" id="slT" required>
+<optgroup label="زيادة"><option>مكافأة</option><option>تجديد</option><option>تطوير</option><option>برمجة</option><option>عمولة</option><option>ساعات إضافية</option></optgroup>
+<optgroup label="خصم"><option>غياب</option><option>تأخير</option><option>خصم</option><option>سلفة</option></optgroup>
+</select></label>
+<label class="f">العدد<input class="in" id="slC" type="number" min="1" step="any" value="1" inputmode="decimal"></label>
+<label class="f">المبلغ (بالألف)<input class="in" id="slA" type="number" min="0" step="any" inputmode="decimal" placeholder="مثلاً 50" required></label>
+<label class="f">التاريخ<input class="in" id="slD" type="date"></label>
+<label class="f full">السبب<input class="in" id="slR" placeholder="مثلاً عزيمة الموظفين"></label>
+<p class="full" id="slHint" style="margin:0;font-size:13px;color:var(--mute)"></p>
+<button class="btn full" id="slSave" type="submit">حفظ بالشريط وخاص جدا</button>
+<p class="full" id="slMsg" role="status" style="margin:0;font-size:14px"></p>
+</form></div>
+<div class="panel" style="flex:none"><h2 style="margin:0" id="slDetH">الموظفين</h2><div id="slDet"><div class="empty">اختار موظف من الجدول حتى تشوف شريطه.</div></div></div>
+</div>
+<div class="panel" style="overflow-x:auto"><table class="stbl"><thead><tr><th>الموظف</th><th>الأساسي</th><th>زيادة</th><th>خصم</th><th>الصافي</th><th>بخاص جدا</th></tr></thead>
+<tbody id="slB"><tr><td colspan="6" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr></tbody><tfoot id="slFt"></tfoot></table></div>
 </div>
 </section>
 <section class="view" id="v-budget" hidden>
@@ -1087,12 +1132,84 @@ async function loadYear(){
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget'})[location.hash] || 'home';
-  ['home','receipt','clients','debts','budget'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary'})[location.hash] || 'home';
+  ['home','receipt','clients','debts','budget','salary'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
+  if (r === 'salary') salaryGate();
 }
+
+
+// ---------- أشرطة الرواتب ----------
+let SAL = null, slSel = '';
+const sk = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
+function slYM(){ const [y, m] = $('slM').value.split('-').map(Number); return {year: y, month: m}; }
+function salaryGate(){
+  if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
+  const sel = $('slM');
+  if (!sel.options.length) {
+    const d = new Date(); for (let i = 0; i < 4; i++) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); sel.append(new Option('شهر ' + (x.getMonth() + 1) + ' – ' + x.getFullYear(), x.getFullYear() + '-' + (x.getMonth() + 1))); }
+    sel.addEventListener('input', () => { SAL = null; loadSalaries(); });
+    $('slD').value = new Date().toISOString().slice(0, 10);
+  }
+  if (!SAL) loadSalaries();
+}
+async function loadSalaries(){
+  const b = $('slB'); b.innerHTML = '<tr><td colspan="6" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr>'; $('slFt').textContent = '';
+  ['sl-net','sl-base','sl-add','sl-ded'].forEach(id => txt($(id), '…'));
+  try { SAL = (await api('salaries', slYM())).staff || []; renderSalaries(); }
+  catch (e) { b.innerHTML = ''; const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 6; td.className = 'empty'; td.textContent = errText(e); }
+}
+function renderSalaries(){
+  const b = $('slB'); b.textContent = ''; let tb = 0, ta = 0, td = 0, tn = 0, ok = 0;
+  const es = $('slE'), keep = es.value; es.textContent = '';
+  SAL.forEach(s => {
+    es.append(new Option(s.n + ' – ' + s.dept, s.n));
+    const tr = b.insertRow(); if (s.n === slSel) tr.className = 'sel';
+    const c0 = tr.insertCell(); c0.textContent = s.n; const sm = document.createElement('small'); sm.textContent = s.dept; c0.append(sm);
+    if (s.err) { const c = tr.insertCell(); c.colSpan = 5; c.className = 'swarn'; c.textContent = s.err; }
+    else {
+      ok++; tb += s.base; ta += s.add; td += s.ded; if (s.hasBase) tn += s.net;
+      [[s.hasBase ? sk(s.base) : '—', ''], [s.add ? sk(s.add) : '', 'pos'], [s.ded ? sk(s.ded) : '', 'neg'], [s.hasBase ? sk(s.net) : '—', ''], [s.money == null ? '—' : s.money, '']].forEach(([t, cl], i) => { const c = tr.insertCell(); c.textContent = t; if (cl) c.className = cl; if (i === 3) c.style.fontWeight = '700'; });
+    }
+    tr.addEventListener('click', () => { slSel = s.n; es.value = s.n; renderSalaries(); showSlip(s); });
+  });
+  if (keep) es.value = keep;
+  const f = $('slFt'); f.textContent = ''; const tr = f.insertRow();
+  ['المجموع', sk(tb), sk(ta), sk(td), sk(tn), ''].forEach(t => { tr.insertCell().textContent = t; });
+  txt($('sl-net'), fk(tn)); txt($('sl-netc'), ok + ' موظف'); txt($('sl-base'), fk(tb)); txt($('sl-add'), fk(ta)); txt($('sl-ded'), fk(td));
+  const cur = SAL.find(x => x.n === slSel); if (cur) showSlip(cur);
+  slHint();
+}
+function showSlip(s){
+  txt($('slDetH'), 'شريط ' + s.n); const box = $('slDet'); box.textContent = '';
+  if (s.err) { box.append(Object.assign(document.createElement('div'), {className: 'swarn', textContent: s.err})); return; }
+  const row = (a, b, cl) => { const d = document.createElement('div'); d.className = 'sitem'; const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; if (cl) y.className = cl; d.append(x, y); box.append(d); return d; };
+  row('الراتب الأساسي', s.hasBase ? sk(s.base) : 'مو مكتوب بالشريط');
+  if (!s.items.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو زيادات أو خصومات بهالشهر.'}));
+  s.items.forEach(it => {
+    const d = row(it.type + (it.count && it.count !== '1' && it.count !== '1٫00' ? ' × ' + it.count : ''), sk(it.amount), it.ded ? 'neg' : 'pos');
+    const note = [it.date, it.reason].filter(Boolean).join(' · '); if (note) { const sm = document.createElement('small'); sm.textContent = ' ' + note; d.firstChild.append(sm); }
+  });
+  row('الصافي', s.hasBase ? sk(s.net) : '—').style.fontWeight = '700';
+  const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'lnk'; a.style.marginTop = '10px'; a.textContent = 'فتح ملف الشريط'; box.append(a);
+}
+function slHint(){
+  const s = SAL && SAL.find(x => x.n === $('slE').value); const h = $('slHint');
+  h.textContent = s && !s.err && !s.hasBase ? 'الراتب الأساسي مو مكتوب بشريط ' + s.n + '، اكتبه بالملف أول حتى ينحسب الصافي.' : s && !s.err ? 'الصافي الحالي: ' + sk(s.net) + ' – بعد الحفظ ينحسب من جديد وينكتب يم «' + s.k + '» بخاص جدا.' : '';
+}
+$('slE').addEventListener('input', () => { slSel = $('slE').value; slHint(); const s = SAL && SAL.find(x => x.n === slSel); if (s) { renderSalaries(); } });
+$('slF').addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const btn = $('slSave'), msg = $('slMsg'); btn.disabled = true; msg.className = ''; msg.textContent = 'جاري الحفظ…';
+  const dt = $('slD').value; const md = dt ? Number(dt.slice(5, 7)) + '/' + Number(dt.slice(8, 10)) : '';
+  try {
+    const r = (await api('salaryAdd', Object.assign(slYM(), {emp: $('slE').value, type: $('slT').value, count: $('slC').value || 1, amount: $('slA').value, date: md, reason: $('slR').value.trim()}))).result;
+    msg.className = 'pos'; msg.textContent = 'انحفظ ✓ الصافي الجديد ' + sk(r.net) + ' – ' + r.money;
+    $('slA').value = ''; $('slR').value = ''; $('slC').value = 1; slSel = $('slE').value; loadSalaries();
+  } catch (e) { msg.className = 'neg'; msg.textContent = errText(e); }
+  finally { btn.disabled = false; }
+});
 
 // ---------- الدخول والصلاحيات ----------
 function setUnlocked(v){
@@ -1101,7 +1218,7 @@ function setUnlocked(v){
 }
 function applyRole(){
   const adm = ROLE === 'admin';
-  $('n-budget').hidden = !adm;
+  $('n-budget').hidden = !adm; $('n-salary').hidden = !adm;
   $('hello').textContent = adm ? 'هلا محسن' : 'هلا';
   $('hsub').textContent = adm ? $('hsub').textContent : 'اختار القسم من القائمة';
   setConn('ok', adm ? 'مربوط – حساب الإدارة' : 'مربوط – حساب الموظفين');
