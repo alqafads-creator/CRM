@@ -255,6 +255,8 @@ button,input,select{font:inherit;color:inherit}
 .sitem{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .sitem small{color:var(--mute)}
 .swarn{font-size:13px;color:#B42318}
+.sitem{align-items:center}.sitem b{margin-inline-start:auto}
+.sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
 .sform{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sform .full{grid-column:1/-1}
 </style>
 <div class="cl">
@@ -1178,6 +1180,7 @@ function renderSalaries(){
   const cur = SAL.find(x => x.n === slSel); if (cur) showSlip(cur);
   slHint();
 }
+function alertBox(box, t){ const w = document.createElement('div'); w.className = 'swarn'; w.textContent = t; box.prepend(w); }
 function showSlip(s){
   txt($('slDetH'), 'شريط ' + s.n); const box = $('slDet'); box.textContent = '';
   if (s.err) { box.append(Object.assign(document.createElement('div'), {className: 'swarn', textContent: s.err})); return; }
@@ -1187,6 +1190,14 @@ function showSlip(s){
   s.items.forEach(it => {
     const d = row(it.type + (it.count && it.count !== '1' && it.count !== '1٫00' ? ' × ' + it.count : ''), sk(it.amount), it.ded ? 'neg' : 'pos');
     const note = [it.date, it.reason].filter(Boolean).join(' · '); if (note) { const sm = document.createElement('small'); sm.textContent = ' ' + note; d.firstChild.append(sm); }
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'sdel'; del.textContent = 'حذف'; del.setAttribute('aria-label', 'حذف ' + it.type + ' ' + sk(it.amount));
+    del.addEventListener('click', async () => {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'متأكد؟'; del.classList.add('sure'); setTimeout(() => { if (del.isConnected && del.dataset.sure) { delete del.dataset.sure; del.textContent = 'حذف'; del.classList.remove('sure'); } }, 4000); return; }
+      del.disabled = true; del.textContent = '…';
+      try { const r = (await api('salaryDel', Object.assign(slYM(), {emp: s.n, row: it.row, type: it.type, amount: it.amount}))).result; $('slMsg').className = 'pos'; $('slMsg').textContent = 'انحذف ✓ الصافي الجديد ' + sk(r.net) + ' – ' + r.money; slSel = s.n; loadSalaries(); }
+      catch (e) { del.disabled = false; del.textContent = 'حذف'; delete del.dataset.sure; del.classList.remove('sure'); alertBox(box, errText(e)); }
+    });
+    d.lastChild.after(del);
   });
   row('الصافي', s.hasBase ? sk(s.net) : '—').style.fontWeight = '700';
   const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'lnk'; a.style.marginTop = '10px'; a.textContent = 'فتح ملف الشريط'; box.append(a);

@@ -37,6 +37,7 @@ function doPost(e) {
     if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p) });
     if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
+    if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }
     if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p) });
     if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
@@ -377,18 +378,35 @@ function salaryAdd_(p) {
     if (!r.hasBase) throw new Error('الراتب الأساسي مو مكتوب بشريط ' + s.n + ' (خانة المجموع الكلي للراتب). اكتبه أول. ما انحفظ شي.');
     if (!r.free) throw new Error('شريط ' + s.n + ' مليان، ماكو سطر فارغ. ما انحفظ شي.');
     tab.getRange(r.free, 2, 1, 5).setValues([[type, p.count || 1, String(p.date || ''), amount, String(p.reason || '')]]);
-    SpreadsheetApp.flush();
-    r = readSlip_(tab);
-    const parts = [String(r.base)]; if (r.add) parts.push('+' + r.add); if (r.ded) parts.push('-' + r.ded);
-    tab.getRange(r.adjRow, 4).setValue(parts.join('') + '=' + r.net);
-    tab.getRange(r.netRow, 4).setValue(r.net);
-    let money = 'ماكو ملف خاص جدا لهالسنة';
-    const m = salaryCells_(year, month);
-    if (m) {
-      const i = m.k.findIndex(x => x[0].trim() === s.k);
-      if (i >= 0) { m.tab.getRange(i + 1, 12).setValue(r.net); money = 'انكتب ' + r.net + ' يم «' + s.k + '» بشهر ' + month; }
-      else money = 'ما لكيت «' + s.k + '» بقسم الرواتب بخاص جدا';
-    }
-    return { net: r.net, base: r.base, add: r.add, ded: r.ded, money: money };
+    return finishSlip_(s, tab, year, month);
+  } finally { lock.releaseLock(); }
+}
+function finishSlip_(s, tab, year, month) {
+  SpreadsheetApp.flush();
+  const r = readSlip_(tab);
+  const parts = [String(r.base)]; if (r.add) parts.push('+' + r.add); if (r.ded) parts.push('-' + r.ded);
+  tab.getRange(r.adjRow, 4).setValue(parts.length > 1 ? parts.join('') + '=' + r.net : '');
+  tab.getRange(r.netRow, 4).setValue(r.net);
+  let money = 'ماكو ملف خاص جدا لهالسنة';
+  const m = salaryCells_(year, month);
+  if (m) {
+    const i = m.k.findIndex(x => x[0].trim() === s.k);
+    if (i >= 0) { m.tab.getRange(i + 1, 12).setValue(r.net); money = 'انكتب ' + r.net + ' يم «' + s.k + '» بشهر ' + month; }
+    else money = 'ما لكيت «' + s.k + '» بقسم الرواتب بخاص جدا';
+  }
+  return { net: r.net, base: r.base, add: r.add, ded: r.ded, money: money };
+}
+function salaryDel_(p) {
+  const s = STAFF.find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
+  const year = Number(p.year) || new Date().getFullYear(), month = Number(p.month) || (new Date().getMonth() + 1);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const tab = slipTab_(SpreadsheetApp.openById(s.id), month);
+    if (!tab) throw new Error('ما لكيت تبويب شهر ' + month + ' بملف ' + s.n);
+    const r = readSlip_(tab);
+    const it = r.items.find(x => x.row === Number(p.row));
+    if (!it || it.type !== String(p.type || '').trim() || it.amount !== num_(p.amount)) throw new Error('الشريط تغيّر من فتحته. حدّث الصفحة وجرب مرة ثانية. ما انحذف شي.');
+    tab.getRange(it.row, 2, 1, 5).clearContent();
+    return finishSlip_(s, tab, year, month);
   } finally { lock.releaseLock(); }
 }
