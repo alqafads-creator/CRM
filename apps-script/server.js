@@ -105,6 +105,46 @@ function saveNote_(p) {
   } finally { lock.releaseLock(); }
 }
 
+
+// ---- توزيع الخدمات على أقسام شيت المتابعة ----
+const PROMO_RE = /ترويج|يوتيوب/;
+const STUDIO_RE = /تصميم|تصاميم|مونتاج|مودل|اعلان|إعلان|فيديو|تصوير|شعار|لوكو|لوجو|لوغو|غلاف|هوية|ستوديو|استوديو|بوست|ريلز/;
+const PROG_RE = /بيكسل|بكسل|موقع|برمجة|تفعيل|براند|اخلاء|إخلاء|تطوير|متجر/;
+const PROMOTERS_ = (staff) => !/^(برمجة|الاستوديو|تصميم)$/.test(String(staff || '').trim());
+function deptOf_(w, staff) {
+  if (PROMO_RE.test(w)) return 'promo';
+  if (STUDIO_RE.test(w)) return 'studio';
+  if (PROG_RE.test(w)) return 'prog';
+  const st = String(staff || '').trim();
+  return st === 'برمجة' ? 'prog' : (st === 'الاستوديو' || st === 'تصميم') ? 'studio' : 'promo';
+}
+function splitWork_(d) {
+  const g = { promo: [], prog: [], studio: [] };
+  const its = (d.items && d.items.length) ? d.items : [{ work: d.work }];
+  its.forEach(it => {
+    const w = String(it.work || '').trim(); if (!w) return;
+    const q = Number(it.qty) || 0;
+    g[deptOf_(w, d.staff)].push(w + (q ? ' ' + q + ' ايام' : ''));
+  });
+  return g;
+}
+const isHdr_ = r => !String(r[0]).trim() && !String(r[2]).trim() && String(r[4]).trim();
+function hdrDept_(t) { t = String(t); return t.includes('الاستوديو') ? 'studio' : t.includes('البرمجة') ? 'prog' : t.includes('ترويج') ? 'promo' : ''; }
+function deptStaff_(dept, staff) { return dept === 'prog' ? 'برمجة' : dept === 'studio' ? 'الاستوديو' : staff; }
+function addFollowRow_(fs, dept, staff, vals, color) {
+  const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
+  const h = rows.findIndex(r => isHdr_(r) && hdrDept_(r[4]) === dept && (dept !== 'promo' || r[4].includes(staff)));
+  const name = dept === 'promo' ? staff + ' ترويج' : dept === 'prog' ? 'البرمجة' : 'الاستوديو';
+  if (h < 0) throw new Error('ما لكيت قسم «' + name + '» بشيت المتابعة');
+  let last = h;
+  for (let k = h + 1; k < rows.length; k++) { if (isHdr_(rows[k])) break; if (rows[k].slice(0, 7).some(v => String(v).trim())) last = k; }
+  const newRow = last + 2;
+  if (last + 1 >= fs.getMaxRows()) fs.insertRowsAfter(fs.getMaxRows(), 1); else fs.insertRowAfter(last + 1);
+  fs.getRange(newRow, 1, 1, 7).setValues([vals]);
+  fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(color);
+  return 'المتابعة ← قسم ' + name + '، سطر ' + newRow;
+}
+
 function saveReceipt_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -114,6 +154,8 @@ function saveReceipt_(d) {
     const month = parts[1];
     const b = BLOCKS[d.transfer]; if (!b) throw new Error('نوع التحويل غير معروف');
     const done = [];
+    const groups = (d.pay && d.pay.rows && d.pay.rows.length) ? null : splitWork_(d);
+    if (groups && groups.promo.length && !PROMOTERS_(d.staff)) throw new Error('الوصل بيه ترويج، اختار موظفة الترويج المسؤولة بدال «' + d.staff + '». ما انحفظ شي.');
 
     // تأكد من سطر العميل المشترك قبل ما نكتب أي شي
     if (d.followRow) {
@@ -145,40 +187,35 @@ function saveReceipt_(d) {
       return { no: no, done: done };
     }
 
-    // 2-أ) عميل مشترك ← تحديث سطره بالمتابعة
+    // 2) المتابعة: كل خدمة لقسمها (ترويج ← قسم الموظفة، برمجة ← البرمجة، تصميم ومونتاج ومودل وإعلانات ← الاستوديو)
+    const color = Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK;
+    const dt = month + '\\' + parts[2];
     if (d.followRow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
       const row = Number(d.followRow);
-      const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
-      const newWork = String(d.work || '').trim();
-      const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
-      fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, month + '\\' + parts[2], d.staff]]);
-      fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
-      let note = '';
-      if (/ترويج/.test(String(d.work || ''))) {
-        const cell = fs.getRange(row, 8 + parts[2]);
-        const old = String(cell.getDisplayValue() || '').trim();
-        cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك');
-        note = ' + «تجديد اشتراك» بيوم ' + month + '-' + parts[2];
+      const above = fs.getRange(1, 1, row, 8).getDisplayValues();
+      let own = 'promo'; for (let k = row - 2; k >= 0; k--) if (isHdr_(above[k])) { own = hdrDept_(above[k][4]) || 'promo'; break; }
+      const mine = groups[own], rest = ['promo', 'prog', 'studio'].filter(x => x !== own && groups[x].length);
+      if (mine.length || !rest.length) {
+        const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
+        const newWork = mine.join(' + ');
+        const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
+        fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, dt, deptStaff_(own, d.staff)]]);
+        fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(color);
+        let note = '';
+        if (own === 'promo' && mine.length) {
+          const cell = fs.getRange(row, 8 + parts[2]);
+          const old = String(cell.getDisplayValue() || '').trim();
+          cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك');
+          note = ' + «تجديد اشتراك» بيوم ' + month + '-' + parts[2];
+        }
+        done.push('المتابعة ← تحديث سطر العميل ' + row + note);
       }
-      done.push('المتابعة ← تحديث سطر العميل ' + row + note);
-    }
-
-    // 2) المتابعة ← آخر قسم الموظفة
-    if (d.toFollow && !d.followRow) {
+      rest.forEach(dep => done.push(addFollowRow_(fs, dep, d.staff, [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)], color)));
+    } else if (d.toFollow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
-      const rows = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
-      const isHdr = r => !r[0].trim() && !r[2].trim() && r[4].trim();
-      const prog = d.staff === 'برمجة' || d.staff === 'تصميم';
-      const h = rows.findIndex(r => isHdr(r) && (prog ? r[4].includes('البرمجة') : (r[4].includes(d.staff) && r[4].includes('ترويج'))));
-      if (h < 0) throw new Error('ما لكيت قسم «' + d.staff + '» بشيت المتابعة');
-      let last = h;
-      for (let k = h + 1; k < rows.length; k++) { if (isHdr(rows[k])) break; if (rows[k].slice(0, 7).some(v => v.trim())) last = k; }
-      const newRow = last + 2;
-      fs.insertRowAfter(last + 1);
-      fs.getRange(newRow, 1, 1, 7).setValues([[d.company || d.client, b.short, d.client, d.phone, d.work, month + '\\' + parts[2], d.staff]]);
-      fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK);
-      done.push('المتابعة ← قسم ' + d.staff + '، سطر ' + newRow);
+      ['promo', 'prog', 'studio'].filter(x => groups[x].length).forEach(dep =>
+        done.push(addFollowRow_(fs, dep, d.staff, [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)], color)));
     }
 
     // 3) المديونية ← إذا أكو متبقي
