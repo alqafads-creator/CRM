@@ -199,6 +199,9 @@ button,input,select{font:inherit;color:inherit}
 .tdr.sumr{background:var(--navy);color:#fff}.tdr.sumr>p{color:#C9C2DA}
 .tdr p{margin:0;line-height:1.9;color:var(--ink)}.tdr p.z{color:var(--mute)}
 .tdr a{color:inherit;text-decoration:none;cursor:pointer;border-bottom:1px dotted var(--mute)}.tdr a:hover{color:var(--brown)}
+
+.tdx{padding:10px 16px 12px;background:var(--field);border-top:1px dashed var(--line);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.tdx div{display:flex;gap:10px}.tdx div span:first-child{color:var(--mute);min-width:9em}
 @media (max-width:560px){.tdr{grid-template-columns:7.5em 2.5em minmax(0,1fr);padding:10px 12px}}
 </style>
 <div style="display:flex;flex-direction:column;gap:10px">
@@ -941,6 +944,17 @@ const CATS = [
 ];
 
 // ---------- عملاء اليوم: الجدد حسب الفرع + تجديد الاشتراك ----------
+function showDayChange(r, c, d, isRen){
+  const box = r.parentElement; box.querySelectorAll('.tdx').forEach(x => x.remove());
+  if (r.dataset.open === c.row + '') { delete r.dataset.open; return; }
+  box.querySelectorAll('.tdr').forEach(x => delete x.dataset.open); r.dataset.open = c.row + '';
+  const x = document.createElement('div'); x.className = 'tdx';
+  const h = document.createElement('b'); h.textContent = (c.cl || c.co) + (c.co && c.cl ? ' – ' + c.co : ''); x.append(h);
+  const line = (k, v) => { const e = document.createElement('div'); const s1 = document.createElement('span'); s1.textContent = k; const s2 = document.createElement('span'); s2.textContent = v; e.append(s1, s2); x.append(e); };
+  if (!isRen) line('دخل جديد بـ 12/' + d, c.work || '—');
+  line('ملاحظة يوم 12/' + d, c.days[d - 1] || 'ماكو شي مكتوب بهاليوم');
+  r.after(x);
+}
 function renderToday(){
   const sel = $('tdDay');
   if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option('12-' + d, d)); const t = todayD(); sel.value = t.m === 12 ? t.d : 31; sel.addEventListener('input', renderToday); }
@@ -959,7 +973,8 @@ function renderToday(){
     if (list === null) p.textContent = 'جدد: ' + fresh.length + ' · تجديد: ' + ren.length;
     else if (!list.length) { p.className = 'z'; p.textContent = '—'; }
     else list.forEach((c, i) => { if (i) p.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.textContent = c.cl || c.co; a.title = [c.co, c.sec || c.staff].filter(Boolean).join(' · ');
-      a.addEventListener('click', () => openClient(c)); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') openClient(c); }); p.append(a); });
+      const show = () => showDayChange(r, c, d, renSet.has(c)); a.setAttribute('role', 'button');
+      a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); p.append(a); });
     r.append(p); box.append(r);
   };
   row('المجموع', fresh.length + ren.length, null, 'sumr');
