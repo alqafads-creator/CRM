@@ -125,7 +125,7 @@ function splitWork_(d) {
   its.forEach(it => {
     const w = String(it.work || '').trim(); if (!w) return;
     const q = Number(it.qty) || 0;
-    g[deptOf_(w, d.staff)].push(w + (q ? ' ' + q + ' ' + (it.unit || 'ايام') : ''));
+    g[deptOf_(w, d.staff)].push(w + (q ? ' ' + q + (it.unit ? '' : ' ايام') : ''));
   });
   return g;
 }

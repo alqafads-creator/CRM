@@ -568,20 +568,9 @@ const PROMO_PK = {10: 75000, 15: 100000, 30: 225000};
 // [id, الاسم, السعر الثابت, سعر اليوم, المنصات, نص ثابت, أسعار الباقات, وحدة العدد]
 const SVCS = [
   ['الترويج', [
-    ['p10fb', 'ترويج 10 ايام لمنصة الفيسبوك', 75000],
-    ['p10ig', 'ترويج 10 ايام لمنصة الانستغرام', 75000],
-    ['p10tt', 'ترويج 10 ايام لمنصة التيك توك', 75000],
-    ['p10yt', 'ترويج 10 ايام لمنصة اليوتيوب', 75000],
-    ['p15fb', 'ترويج 15 يوم لمنصة الفيسبوك', 100000],
-    ['p15ig', 'ترويج 15 يوم لمنصة الانستغرام', 100000],
-    ['p15tt', 'ترويج 15 يوم لمنصة التيك توك', 100000],
-    ['p15yt', 'ترويج 15 يوم لمنصة اليوتيوب', 100000],
-    ['p30fb', 'ترويج 30 يوم لمنصة الفيسبوك', 225000],
-    ['p30ig', 'ترويج 30 يوم لمنصة الانستغرام', 225000],
-    ['p30tt', 'ترويج 30 يوم لمنصة التيك توك', 225000],
-    ['p30yt', 'ترويج 30 يوم لمنصة اليوتيوب', 225000],
-    ['ppix', 'ترويج بيكسل قاف', 450000], ['pdisc', 'ترويج اخلاء مسؤوليه', 450000],
-    ['promo', 'ترويج بعدد أيام آخر (7,500 لليوم)', 0, 7500, PLAT4, '', PROMO_PK]]],
+    ['pfb', 'ترويج لمنصة الفيسبوك', 0, 7500, null, '', PROMO_PK], ['pig', 'ترويج لمنصة الانستغرام', 0, 7500, null, '', PROMO_PK],
+    ['ptt', 'ترويج لمنصة التيك توك', 0, 7500, null, '', PROMO_PK], ['pyt', 'ترويج لمنصة اليوتيوب', 0, 7500, null, '', PROMO_PK],
+    ['ppix', 'ترويج بيكسل قاف', 450000], ['pdisc', 'ترويج اخلاء مسؤوليه', 450000]]],
   ['الحسابات والتوثيق', [
     ['acc1', 'حساب مؤكد بهويه', 75000], ['acc2', 'حساب مصادقه', 50000], ['idv', 'تأكيد هويه', 50000],
     ['blue', 'توثيق العلامة الزرقاء', 75000], ['bp', 'حافظة اعمال', 75000], ['bpv', 'توثيق حافظة اعمال', 75000],
@@ -594,7 +583,7 @@ const SVCS = [
     ['pixel', 'بيكسل قاف', 1500000], ['discl', 'اخلاء مسؤوليه', 1500000], ['brand', 'تسجيل اسم و علامة تجاريه', 1500000],
     ['web', 'موقع ويب سايت', 750000], ['apps', 'خدمة تنزيل تطبيقات', 1500000]]],
   ['الاستوديو', [
-    ['post', 'تصميم بوست', 3000, 0, null, '', null, 'بوست'], ['logo', 'لوكو وغلاف', 50000], ['ident', 'هويه بصريه', 75000],
+    ['post', 'تصميم بوست', 3000, 0, null, '', null, 'عدد'], ['logo', 'لوكو وغلاف', 50000], ['ident', 'هويه بصريه', 75000],
     ['write', 'كتابة محتوى', 25000], ['model', 'مودل', 150000],
     ['shin', 'تصوير داخل استوديو الشركه', 150000], ['shout', 'تصوير خارجي', 300000]]],
   ['مجاني', [['chk', 'فحص منصه (مجاني)', 0]]],
@@ -602,12 +591,12 @@ const SVCS = [
 ];
 const SV = {}; SVCS.forEach(([, l]) => l.forEach(([id, name, price, rate, plats, fixed, special, unit]) => { SV[id] = {id, name, price, rate: rate || 0, plats: plats || null, fixed: fixed || '', special: special || {}, unit: unit || ''}; }));
 const unitOf = (it) => (SV[it.svc] && SV[it.svc].unit) || '';
-const qtyLabel = (it) => { const n = num(it.qty); if (!n) return ''; const u = unitOf(it); return u ? n + ' ' + u : days(n); };
+const qtyLabel = (it) => { const n = num(it.qty); if (!n) return ''; return unitOf(it) ? String(n) : days(n); };
 const blank = () => ({svc: '', plat: '', work: '', qty: '', price: ''});
 function priceFor(v, d){ if (v.unit) return (d || 1) * v.price; if (!v.rate) return v.price; if (!d) return 0; return v.special[d] || d * v.rate; }
 function applySvc(it){
   const v = SV[it.svc]; if (!v || v.id === 'other') return;
-  it.work = v.rate ? 'ترويج ' + (v.plats ? (it.plat || v.plats[0]) : v.fixed) : v.unit ? v.name.replace(' ' + v.unit, '') : v.name.replace(' (مجاني)', '');
+  it.work = v.plats ? 'ترويج ' + (it.plat || v.plats[0]) : v.fixed ? 'ترويج ' + v.fixed : v.name.replace(' (مجاني)', '');
   if (!v.rate && !v.unit) it.qty = ''; if (v.unit && !it.qty) it.qty = '1';
   it.price = String(priceFor(v, num(it.qty)) || '');
 }
@@ -816,7 +805,7 @@ $('f').addEventListener('submit', async (ev) => {
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');
   const done = [];
   try {
-    const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ' + (unitOf(r) || 'ايام') : '')).join(' + ');
+    const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + (unitOf(r) ? '' : ' ايام') : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
       staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
       items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, unit: unitOf(r), price: num(r.price)})), total: totals().t, paid: p,
