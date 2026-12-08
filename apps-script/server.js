@@ -162,6 +162,19 @@ function saveReceipt_(d) {
     const checkOnly = !!groups && its.length > 0 && its.every(x => CHECK_RE.test(x.work)) && !(Number(d.paidK) > 0);
     if (groups && groups.promo.length && !PROMOTERS_(d.staff)) throw new Error('الوصل بيه ترويج، اختار موظفة الترويج المسؤولة بدال «' + d.staff + '». ما انحفظ شي.');
 
+    // منع تكرار نفس الوصل (ضغطة حفظ مكررة)
+    try {
+      const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName(LOG_TAB);
+      if (lg && lg.getLastRow() > 1) {
+        const n = Math.min(40, lg.getLastRow() - 1); const recent = lg.getRange(lg.getLastRow() - n + 1, 1, n, 16).getValues();
+        const now = Date.now(); const br = (BLOCKS[d.transfer] || {}).short || '';
+        const dup = recent.find(r => now - new Date(r[0]).getTime() < 15 * 60000 && String(r[2]) === String(d.iso) && r[3] === br
+          && String(r[4]).trim() === String(d.client || '').trim() && String(r[5]).trim() === String(d.company || '').trim()
+          && Number(r[11]) === (Number(d.paid) || 0) && String(r[7]) === String(d.work || ''));
+        if (dup) throw new Error('هذا الوصل نفسه انحفظ قبل شوي (رقم ' + dup[1] + '). ما انحفظ مرة ثانية.');
+      }
+    } catch (e) { if (String(e.message || e).indexOf('انحفظ قبل شوي') >= 0) throw e; }
+
     // تأكد من سطر العميل المشترك قبل ما نكتب أي شي
     if (d.followRow) {
       const cur = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB).getRange(Number(d.followRow), 1, 1, 4).getDisplayValues()[0];

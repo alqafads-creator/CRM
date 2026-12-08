@@ -562,7 +562,7 @@ const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
 const fmt = (n) => n.toLocaleString('en-US') + ' د.ع';
 const days = (n) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوم';
 let items = [{svc:'',plat:'',work:'',qty:'',price:''}];
-let mcp = null, busy = false, unlocked = false;
+let mcp = null, busy = false, unlocked = false, savedOnce = false;
 
 const today = new Date();
 $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
@@ -673,6 +673,7 @@ function update(){
 ['client','company','date','transfer','staff','paid','disc','discT'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
 function resetReceipt(){
+  savedOnce = false; $('save').disabled = false; $('save').textContent = 'حفظ الوصل بالشيتات';
   payMode = false; oweHits = []; oweIqd = 0; $('itemsW').hidden = false; $('discW').hidden = false; $('payBar').hidden = true;
   HTMLFormElement.prototype.reset.call($('f')); items = [blank()];
   ['client', 'company', 'phone', 'paid', 'pickQ', 'disc'].forEach(id => { $(id).value = ''; }); $('discT').selectedIndex = 0;
@@ -799,6 +800,7 @@ function pickClient(c){
 $('f').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (busy) return;
+  if (savedOnce) return showMsg('err', 'هذا الوصل انحفظ. حتى تسوي وصل ثاني اضغط «وصل جديد».');
   const client = $('client').value.trim(), company = $('company').value.trim(), iso = $('date').value;
   const {p, r: rest} = totals();
   if (!client && !company) return showMsg('err', 'اكتب اسم العميل أو اسم الشركة.');
@@ -818,11 +820,12 @@ $('f').addEventListener('submit', async (ev) => {
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
     clLoaded = false;
+    savedOnce = true;
     showMsg('ok', 'انحفظ الوصل رقم ' + $('pNo').textContent + ':\n' + done.join('\n'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();
   } catch (e) {
     showMsg('err', (done.length ? 'انحفظ: ' + done.join('، ') + '. بس ' : '') + errText(e));
-  } finally { busy = false; $('save').disabled = false; $('save').textContent = 'حفظ الوصل بالشيتات'; }
+  } finally { busy = false; $('save').disabled = savedOnce; $('save').textContent = savedOnce ? 'انحفظ ✓' : 'حفظ الوصل بالشيتات'; }
 });
 
 
