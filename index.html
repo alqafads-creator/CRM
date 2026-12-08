@@ -574,7 +574,7 @@ const SVCS = [
     ['acc1', 'حساب مؤكد بهويه', 75000], ['acc2', 'حساب مصادقه', 50000], ['idv', 'تأكيد هويه', 50000],
     ['blue', 'توثيق العلامة الزرقاء', 75000], ['bp', 'حافظة اعمال', 75000], ['bpv', 'توثيق حافظة اعمال', 75000],
     ['bpa', 'نشاط تجاري للحافظه', 50000], ['ttb', 'توثيق نشاط تجاري للتيكتوك', 75000], ['ttm', 'حساب تسويقي للتيكتوك', 75000],
-    ['mail', 'ايميل احترافي', 150000], ['chk', 'فحص منصه', 1]]],
+    ['mail', 'ايميل احترافي', 150000], ]],
   ['إنشاء المنصات', [
     ['nig', 'انشاء منصة انستغرام', 45000], ['nfb', 'انشاء منصة فيسبوك', 45000], ['ntt', 'انشاء منصة تيكتوك', 45000],
     ['nyt', 'انشاء منصة يوتيوب', 75000], ['setup', 'اعداد منصه', 45000]]],
@@ -585,6 +585,7 @@ const SVCS = [
     ['post', 'تصميم بوست', 3000, 0, null, '', null, 'بوست'], ['logo', 'لوكو وغلاف', 50000], ['ident', 'هويه بصريه', 75000],
     ['write', 'كتابة محتوى', 25000], ['model', 'مودل', 150000],
     ['shin', 'تصوير داخل استوديو الشركه', 150000], ['shout', 'تصوير خارجي', 300000]]],
+  ['مجاني', [['chk', 'فحص منصه (مجاني)', 0]]],
   ['أخرى', [['other', 'خدمة أخرى (أكتبها بيدي)', 0]]]
 ];
 const SV = {}; SVCS.forEach(([, l]) => l.forEach(([id, name, price, rate, plats, fixed, special, unit]) => { SV[id] = {id, name, price, rate: rate || 0, plats: plats || null, fixed: fixed || '', special: special || {}, unit: unit || ''}; }));
@@ -594,7 +595,7 @@ const blank = () => ({svc: '', plat: '', work: '', qty: '', price: ''});
 function priceFor(v, d){ if (v.unit) return (d || 1) * v.price; if (!v.rate) return v.price; if (!d) return 0; return v.special[d] || d * v.rate; }
 function applySvc(it){
   const v = SV[it.svc]; if (!v || v.id === 'other') return;
-  it.work = v.rate ? 'ترويج ' + (v.plats ? (it.plat || v.plats[0]) : v.fixed) : v.unit ? v.name.replace(' ' + v.unit, '') : v.name;
+  it.work = v.rate ? 'ترويج ' + (v.plats ? (it.plat || v.plats[0]) : v.fixed) : v.unit ? v.name.replace(' ' + v.unit, '') : v.name.replace(' (مجاني)', '');
   if (!v.rate && !v.unit) it.qty = ''; if (v.unit && !it.qty) it.qty = '1';
   it.price = String(priceFor(v, num(it.qty)) || '');
 }
@@ -796,7 +797,8 @@ $('f').addEventListener('submit', async (ev) => {
   const {p, r: rest} = totals();
   if (!client && !company) return showMsg('err', 'اكتب اسم العميل أو اسم الشركة.');
   if (!iso) return showMsg('err', 'اختار التاريخ.');
-  if (p <= 0) return showMsg('err', 'اكتب المبلغ الواصل.');
+  const checkOnly = items.some(r => r.svc === 'chk') && items.every(r => r.svc === 'chk' || (!r.work.trim() && !num(r.price)));
+  if (p <= 0 && !checkOnly) return showMsg('err', 'اكتب المبلغ الواصل.');
   if (!mcp) return showMsg('err', 'سجّل دخول أول.');
   if (ctype === 'old' && !pickedC) return showMsg('err', 'اختار العميل القديم من البحث أول.');
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');

@@ -109,10 +109,11 @@ function saveNote_(p) {
 // ---- توزيع الخدمات على أقسام شيت المتابعة ----
 const PROMO_RE = /ترويج/;
 const STUDIO_RE = /هويه|محتوى|محتوي|كتابة|كتابه|سكربت|سكريبت|تصميم|تصاميم|مونتاج|مودل|اعلان|إعلان|فيديو|تصوير|شعار|لوكو|لوجو|لوغو|غلاف|هوية|ستوديو|استوديو|بوست|ريلز/;
-const PROG_RE = /تأكيد|تاكيد|مصادق|حافظ|نشاط تجاري|ايميل|إيميل|بريد|انشاء منص|إنشاء منص|اعداد منص|إعداد منص|فحص منص|تسجيل اسم|علامة تجاري|تنزيل تطبيق|برمج|بيكسل|بكسل|موقع|ويب|تطبيق|متجر|دومين|استضافة|بوت|تفعيل|براند|اخلاء|إخلاء|تطوير|حساب|حسابات|استرجاع|توثيق|علامة زرقاء|شارة|ربط|بزنس|بيزنس|سيرفر/;
+const PROG_RE = /تأكيد|تاكيد|مصادق|حافظ|نشاط تجاري|ايميل|إيميل|بريد|انشاء منص|إنشاء منص|اعداد منص|إعداد منص|تسجيل اسم|علامة تجاري|تنزيل تطبيق|برمج|بيكسل|بكسل|موقع|ويب|تطبيق|متجر|دومين|استضافة|بوت|تفعيل|براند|اخلاء|إخلاء|تطوير|حساب|حسابات|استرجاع|توثيق|علامة زرقاء|شارة|ربط|بزنس|بيزنس|سيرفر/;
 const PROMOTERS_ = (staff) => !/^(برمجة|الاستوديو|تصميم)$/.test(String(staff || '').trim());
 function deptOf_(w, staff) {
   if (PROMO_RE.test(w)) return 'promo';
+  if (/فحص\s*منص/.test(w)) { const st0 = String(staff || '').trim(); return st0 === 'برمجة' ? 'prog' : st0 === 'الاستوديو' ? 'studio' : 'promo'; } // فحص المنصة بقسم الموظفة، حتى الاشتراك يتعدل على نفس السطر
   if (PROG_RE.test(w)) return 'prog';   // البرمجة قبل الاستوديو: «تصميم موقع» برمجة
   if (STUDIO_RE.test(w)) return 'studio';
   const st = String(staff || '').trim();
@@ -155,6 +156,9 @@ function saveReceipt_(d) {
     const b = BLOCKS[d.transfer]; if (!b) throw new Error('نوع التحويل غير معروف');
     const done = [];
     const groups = (d.pay && d.pay.rows && d.pay.rows.length) ? null : splitWork_(d);
+    const CHECK_RE = /فحص\s*منص/;
+    const its = (d.items && d.items.length) ? d.items.filter(x => String(x.work || '').trim()) : [];
+    const checkOnly = !!groups && its.length > 0 && its.every(x => CHECK_RE.test(x.work)) && !(Number(d.paidK) > 0);
     if (groups && groups.promo.length && !PROMOTERS_(d.staff)) throw new Error('الوصل بيه ترويج، اختار موظفة الترويج المسؤولة بدال «' + d.staff + '». ما انحفظ شي.');
 
     // تأكد من سطر العميل المشترك قبل ما نكتب أي شي
@@ -163,7 +167,9 @@ function saveReceipt_(d) {
       if (cur[0].trim() !== String(d.followCo || '') || cur[3].trim() !== String(d.followPh || '')) throw new Error('سطر العميل بشيت المتابعة تحرّك. حدّث الصفحة واختار العميل مرة ثانية. ما انحفظ شي.');
     }
 
-    // 1) خاص جدا ← تبويب الشهر
+    // 1) خاص جدا ← تبويب الشهر (فحص المنصة المجاني ما ينكتب بالفلوس)
+    let no = 'فحص';
+    if (!checkOnly) {
     let pm = month, py = parts[0];
     if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
     const moneyId = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? MONEY_NEXT_ID : '');
@@ -178,8 +184,9 @@ function saveReceipt_(d) {
     if (i < 0) throw new Error('ما بقى سطر فارغ بالقسم');
     const rowNo = first + i;
     tab.getRange(rowNo, b.col, 1, 3).setValues([[d.client || d.company, date, Number(d.paidK) || 0]]);
-    const no = b.pre + '-' + (String(seqs[i][0]).trim() || (i + 1));
+    no = b.pre + '-' + (String(seqs[i][0]).trim() || (i + 1));
     done.push('خاص جدا ← ' + tab.getName() + '، سطر ' + rowNo);
+    }
 
     // تسديد مديونية: ننقص من شيت ادارة مهام، ونلوّن، وننهي
     if (d.pay && d.pay.rows && d.pay.rows.length) {
@@ -188,7 +195,7 @@ function saveReceipt_(d) {
     }
 
     // 2) المتابعة: كل خدمة لقسمها (ترويج ← قسم الموظفة، برمجة ← البرمجة، تصميم ومونتاج ومودل وإعلانات ← الاستوديو)
-    const color = Number(d.rest) > 0 ? COLOR_OWE : COLOR_OK;
+    const color = (checkOnly || Number(d.rest) > 0) ? COLOR_OWE : COLOR_OK; // فحص منصة مجاني = أصفر
     const dt = month + '\\' + parts[2];
     if (d.followRow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
