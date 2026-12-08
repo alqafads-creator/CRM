@@ -359,8 +359,8 @@ const STAFF = [
   { n: 'زينب',          dept: 'الترويج',      id: '1b8Enm-UN1uhBnINF4jM_F5qY4GRkcCniPE2LcZN_7mM', base: 500, k: 'زينب' },
   { n: 'تبارك',         dept: 'الترويج',      id: '1N2RJwEVgK4Sc3lLPUTPsCaNS_MwziU3RlnGfXmOYlYI', base: 500, k: 'تبارك' },
   { n: 'مريم ادارة',    dept: 'الكول سنتر',   id: '1zkk5s4ej4Gl4eR6_s-9LFVEoKb0B8nc-dDibH0c8Lug', base: 600, k: 'مريم' },
-  { n: 'كاني',          dept: 'الكول سنتر',   id: '1Fo3NCcsWrDYBATiAi4IZwNeBY-MVKJkn_fc6nnL5yjQ', base: 650, k: 'كاني' },
-  { n: 'رغد',           dept: 'الكول سنتر',   id: '1tUdgNdHCnavxKnqwB4HN_JoG9Iqpkn7bDSmMhH_eDso', base: 650, k: 'رغد' },
+  { n: 'كاني',          dept: 'الكول سنتر',   id: '1Fo3NCcsWrDYBATiAi4IZwNeBY-MVKJkn_fc6nnL5yjQ', base: 350, k: 'كاني' },
+  { n: 'رغد',           dept: 'الكول سنتر',   id: '1tUdgNdHCnavxKnqwB4HN_JoG9Iqpkn7bDSmMhH_eDso', base: 350, k: 'رغد' },
   { n: 'انور',          dept: 'الاستوديو',    id: '1Rp-AAH7y7YPbP24_wB3O8DHjEcCkRYgogOXpmN8DzXQ', base: 600, k: 'انور' },
   { n: 'مريم مودل',     dept: 'الاستوديو',    id: '1y8IjhqbS2VxwStQH55qweLUIh7EkYca_eWyA4otku5k', base: 600, k: 'مودل' },
   { n: 'سجاد',          dept: 'الاستوديو',    id: '1MMFqIfRvjODErPHtNnzBDlXwkJsav0wOBqHWQxXCOzg', base: 1000, k: 'سجاد' },
@@ -396,7 +396,7 @@ function readSlip_(tab, cfgBase) {
   for (let i = head + 1; i < tot; i++) {
     const type = String(d[i][1]).trim();
     if (!type) { if (free < 0) free = i; continue; }
-    const amt = num_(v[i][4]); if (!(amt > 0)) continue;
+    const amt = Math.abs(num_(v[i][4])); if (!(amt > 0)) continue;
     items.push({ row: i + 1, type: type, count: d[i][2], date: d[i][3], amount: amt, reason: d[i][5], ded: DED_RE.test(type) });
   }
   const base = cfgBase || num_(v[tot][3]);
