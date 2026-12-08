@@ -193,19 +193,18 @@ button,input,select{font:inherit;color:inherit}
 .dt.z b{color:var(--mute)}
 </style>
 <style>
-.tdw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:14px;align-items:start}
-@media (max-width:760px){.tdw{grid-template-columns:1fr}}
-.tdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.tdn{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;max-height:260px;overflow:auto;font-size:14px}
-.tdn h3{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600}
-.tdn h4{margin:10px 0 4px;font-size:13px;font-weight:700}.tdn h4:first-of-type{margin-top:0}
-.tdn div{padding:5px 0;border-top:1px solid var(--line);cursor:pointer}.tdn div:hover{color:var(--brown)}
-.tdn small{color:var(--mute);margin-inline-start:6px}
+.tdl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tdr{display:grid;grid-template-columns:9.5em 3em minmax(0,1fr);gap:12px;align-items:baseline;padding:12px 16px;border-top:1px solid var(--line);font-size:15px}
+.tdr:first-child{border-top:0}.tdr>span{font-weight:600}.tdr>b{font-size:22px;text-align:center}
+.tdr.sumr{background:var(--navy);color:#fff}.tdr.sumr>p{color:#C9C2DA}
+.tdr p{margin:0;line-height:1.9;color:var(--ink)}.tdr p.z{color:var(--mute)}
+.tdr a{color:inherit;text-decoration:none;cursor:pointer;border-bottom:1px dotted var(--mute)}.tdr a:hover{color:var(--brown)}
+@media (max-width:560px){.tdr{grid-template-columns:7.5em 2.5em minmax(0,1fr);padding:10px 12px}}
 </style>
 <div style="display:flex;flex-direction:column;gap:10px">
-<div><h2 style="margin:0;font-size:17px">عملاء اليوم</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="tdSub"></p></div>
-<div class="tdw"><div class="tdg" id="tdGrid"><div class="empty">جاري التحميل…</div></div>
-<div class="tdn" id="tdNames"><h3>الأسماء</h3><div class="empty" style="border:0;cursor:default">جاري التحميل…</div></div></div>
+<div class="dhead"><div><h2 style="margin:0;font-size:17px">العملاء الجدد والتجديد</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="tdSub"></p></div>
+<label class="f" style="min-width:150px">اليوم<select class="in" id="tdDay"></select></label></div>
+<div class="tdl" id="tdList"><div class="empty">جاري التحميل…</div></div>
 </div>
 <div style="display:flex;flex-direction:column;gap:10px">
 <div class="dhead"><div><h2 style="margin:0;font-size:17px">إحصائيات يومية</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="dSub"></p></div>
@@ -943,23 +942,28 @@ const CATS = [
 
 // ---------- عملاء اليوم: الجدد حسب الفرع + تجديد الاشتراك ----------
 function renderToday(){
-  const {m, d} = todayD(); const g = $('tdGrid'), nb = $('tdNames'); g.textContent = ''; nb.textContent = '';
-  const h3 = document.createElement('h3'); h3.textContent = 'الأسماء'; nb.append(h3);
-  if (m !== 12) { txt($('tdSub'), 'هذا شيت شهر 12، وإحصائية اليوم تشتغل بأيام شهر 12 بس.'); return; }
-  txt($('tdSub'), 'اليوم ' + m + '/' + d + ' – من شيت المتابعة');
-  const isToday = (t) => { const x = String(t || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return x && Number(x[1]) === m && Number(x[2]) === d; };
-  const ren = clients.filter(c => /تجديد/.test(c.days[d - 1] || ''));
-  const renSet = new Set(ren);
-  const fresh = clients.filter(c => !renSet.has(c) && isToday(c.date));
-  const groups = [['جدد اونلاين', fresh.filter(c => c.br === 'اونلاين')], ['جدد زيونة', fresh.filter(c => c.br === 'زيونة')], ['جدد المنصور', fresh.filter(c => c.br === 'منصور')], ['تجديد اشتراك', ren]];
-  const other = fresh.filter(c => !['اونلاين', 'زيونة', 'منصور'].includes(c.br)); if (other.length) groups.splice(3, 0, ['جدد بدون فرع', other]);
-  const all = document.createElement('div'); all.className = 'dt hi'; all.append(Object.assign(document.createElement('span'), {textContent: 'المجموع'}), Object.assign(document.createElement('b'), {textContent: fresh.length + ren.length})); g.append(all);
-  groups.forEach(([n, list]) => { const t = document.createElement('div'); t.className = 'dt' + (list.length ? '' : ' z'); t.append(Object.assign(document.createElement('span'), {textContent: n}), Object.assign(document.createElement('b'), {textContent: list.length})); g.append(t); });
-  let any = false;
-  groups.forEach(([n, list]) => { if (!list.length) return; any = true; nb.append(Object.assign(document.createElement('h4'), {textContent: n + ' (' + list.length + ')'}));
-    list.forEach(c => { const r = document.createElement('div'); r.tabIndex = 0; r.setAttribute('role', 'button'); r.textContent = c.co || c.cl; r.append(Object.assign(document.createElement('small'), {textContent: c.sec || c.staff || ''}));
-      r.addEventListener('click', () => openClient(c)); r.addEventListener('keydown', (e) => { if (e.key === 'Enter') openClient(c); }); nb.append(r); }); });
-  if (!any) nb.append(Object.assign(document.createElement('p'), {className: 'empty', textContent: 'ماكو عملاء جدد أو تجديدات لليوم بعد.'}));
+  const sel = $('tdDay');
+  if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option('12-' + d, d)); const t = todayD(); sel.value = t.m === 12 ? t.d : 31; sel.addEventListener('input', renderToday); }
+  const m = 12, d = Number(sel.value), box = $('tdList'); box.textContent = '';
+  txt($('tdSub'), 'يوم ' + m + '/' + d + (todayD().m === 12 && todayD().d === d ? ' (اليوم)' : '') + ' – من شيت المتابعة');
+  const isDay = (t) => { const x = String(t || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return x && Number(x[1]) === m && Number(x[2]) === d; };
+  const ren = clients.filter(c => /تجديد/.test(c.days[d - 1] || '')); const renSet = new Set(ren);
+  const fresh = clients.filter(c => !renSet.has(c) && isDay(c.date));
+  const groups = [['اونلاين', fresh.filter(c => c.br === 'اونلاين')], ['زيونة', fresh.filter(c => c.br === 'زيونة')], ['المنصور', fresh.filter(c => c.br === 'منصور')]];
+  const other = fresh.filter(c => !['اونلاين', 'زيونة', 'منصور'].includes(c.br)); if (other.length) groups.push(['بدون فرع', other]);
+  groups.push(['تجديد اشتراك', ren]);
+  const row = (label, n, list, cls) => {
+    const r = document.createElement('div'); r.className = 'tdr' + (cls ? ' ' + cls : '');
+    r.append(Object.assign(document.createElement('span'), {textContent: label}), Object.assign(document.createElement('b'), {textContent: n}));
+    const p = document.createElement('p');
+    if (list === null) p.textContent = 'جدد: ' + fresh.length + ' · تجديد: ' + ren.length;
+    else if (!list.length) { p.className = 'z'; p.textContent = '—'; }
+    else list.forEach((c, i) => { if (i) p.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.textContent = c.cl || c.co; a.title = [c.co, c.sec || c.staff].filter(Boolean).join(' · ');
+      a.addEventListener('click', () => openClient(c)); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') openClient(c); }); p.append(a); });
+    r.append(p); box.append(r);
+  };
+  row('المجموع', fresh.length + ren.length, null, 'sumr');
+  groups.forEach(([n, list]) => row(n === 'تجديد اشتراك' ? n : 'جدد ' + n, list.length, list));
 }
 function initDaily(){
   const sel = $('dDay'); if (!sel.options.length) {
