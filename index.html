@@ -563,27 +563,39 @@ const today = new Date();
 $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
 
 const P3 = ['فيسبوك', 'انستغرام', 'تيك توك'];
+const PLAT4 = ['فيسبوك', 'انستغرام', 'تيك توك', 'يوتيوب'];
+const PROMO_PK = {10: 75000, 15: 100000, 30: 225000};
+// [id, الاسم, السعر الثابت, سعر اليوم, المنصات, نص ثابت, أسعار الباقات, وحدة العدد]
 const SVCS = [
-  ['إدارة الإعلانات', [
-    ['p1', 'ترويج منصة واحدة', 0, 7500, P3, '', {15: 100000}],
-    ['p2', 'ترويج منصتين (فيسبوك + انستغرام)', 0, 15000, null, 'فيسبوك + انستغرام'],
-    ['px', 'ترويج بالبيكسل (منصتين)', 0, 15000, null, 'بيكسل منصتين'],
-    ['yt', 'ترويج يوتيوب', 0, 7500, null, 'يوتيوب']]],
-  ['خدمات ميتا والمواقع', [
-    ['pixel', 'تفعيل بيكسل قاف', 1500000], ['web', 'إنشاء موقع إلكتروني متكامل', 750000],
-    ['discl', 'موافقة إخلاء مسؤولية', 1500000], ['brand', 'تسجيل اسم البراند بميتا', 1500000]]],
-  ['التصاميم والإعلانات', [
-    ['d50', '50 تصميم احترافي', 150000], ['logo', 'شعار + غلاف', 75000], ['ident', 'شعار + هوية بصرية متكاملة', 150000],
-    ['ext', 'إعلان خارجي', 300000], ['studio', 'إعلان ستوديو', 150000]]],
+  ['الترويج', [
+    ['promo', 'ترويج منصة (10 / 15 / 30 يوم)', 0, 7500, PLAT4, '', PROMO_PK],
+    ['ppix', 'ترويج بيكسل قاف', 450000], ['pdisc', 'ترويج اخلاء مسؤوليه', 450000]]],
+  ['الحسابات والتوثيق', [
+    ['acc1', 'حساب مؤكد بهويه', 75000], ['acc2', 'حساب مصادقه', 50000], ['idv', 'تأكيد هويه', 50000],
+    ['blue', 'توثيق العلامة الزرقاء', 75000], ['bp', 'حافظة اعمال', 75000], ['bpv', 'توثيق حافظة اعمال', 75000],
+    ['bpa', 'نشاط تجاري للحافظه', 50000], ['ttb', 'توثيق نشاط تجاري للتيكتوك', 75000], ['ttm', 'حساب تسويقي للتيكتوك', 75000],
+    ['mail', 'ايميل احترافي', 150000], ['chk', 'فحص منصه', 1]]],
+  ['إنشاء المنصات', [
+    ['nig', 'انشاء منصة انستغرام', 45000], ['nfb', 'انشاء منصة فيسبوك', 45000], ['ntt', 'انشاء منصة تيكتوك', 45000],
+    ['nyt', 'انشاء منصة يوتيوب', 75000], ['setup', 'اعداد منصه', 45000]]],
+  ['البرمجة', [
+    ['pixel', 'بيكسل قاف', 1500000], ['discl', 'اخلاء مسؤوليه', 1500000], ['brand', 'تسجيل اسم و علامة تجاريه', 1500000],
+    ['web', 'موقع ويب سايت', 750000], ['apps', 'خدمة تنزيل تطبيقات', 1500000]]],
+  ['الاستوديو', [
+    ['post', 'تصميم بوست', 3000, 0, null, '', null, 'بوست'], ['logo', 'لوكو وغلاف', 50000], ['ident', 'هويه بصريه', 75000],
+    ['write', 'كتابة محتوى', 25000], ['model', 'مودل', 150000],
+    ['shin', 'تصوير داخل استوديو الشركه', 150000], ['shout', 'تصوير خارجي', 300000]]],
   ['أخرى', [['other', 'خدمة أخرى (أكتبها بيدي)', 0]]]
 ];
-const SV = {}; SVCS.forEach(([, l]) => l.forEach(([id, name, price, rate, plats, fixed, special]) => { SV[id] = {id, name, price, rate: rate || 0, plats: plats || null, fixed: fixed || '', special: special || {}}; }));
+const SV = {}; SVCS.forEach(([, l]) => l.forEach(([id, name, price, rate, plats, fixed, special, unit]) => { SV[id] = {id, name, price, rate: rate || 0, plats: plats || null, fixed: fixed || '', special: special || {}, unit: unit || ''}; }));
+const unitOf = (it) => (SV[it.svc] && SV[it.svc].unit) || '';
+const qtyLabel = (it) => { const n = num(it.qty); if (!n) return ''; const u = unitOf(it); return u ? n + ' ' + u : days(n); };
 const blank = () => ({svc: '', plat: '', work: '', qty: '', price: ''});
-function priceFor(v, d){ if (!v.rate) return v.price; if (!d) return 0; return v.special[d] || d * v.rate; }
+function priceFor(v, d){ if (v.unit) return (d || 1) * v.price; if (!v.rate) return v.price; if (!d) return 0; return v.special[d] || d * v.rate; }
 function applySvc(it){
   const v = SV[it.svc]; if (!v || v.id === 'other') return;
-  it.work = v.rate ? 'ترويج ' + (v.plats ? (it.plat || v.plats[0]) : v.fixed) : v.name;
-  if (!v.rate) it.qty = '';
+  it.work = v.rate ? 'ترويج ' + (v.plats ? (it.plat || v.plats[0]) : v.fixed) : v.unit ? v.name.replace(' ' + v.unit, '') : v.name;
+  if (!v.rate && !v.unit) it.qty = ''; if (v.unit && !it.qty) it.qty = '1';
   it.price = String(priceFor(v, num(it.qty)) || '');
 }
 function renderItems(){
@@ -613,9 +625,9 @@ function renderItems(){
       w.addEventListener('input', () => { it.work = w.value; update(); }); cell.append(w);
     }
     let dur;
-    if (!v || v.rate || v.id === 'other') {
-      dur = document.createElement('input'); dur.className = 'in'; dur.type = 'number'; dur.inputMode = 'numeric'; dur.min = '1'; dur.placeholder = 'أيام'; dur.value = it.qty; dur.setAttribute('aria-label', 'عدد الأيام');
-      dur.addEventListener('input', () => { it.qty = dur.value; if (v && v.rate) { it.price = String(priceFor(v, num(dur.value)) || ''); pr.value = it.price; } update(); });
+    if (!v || v.rate || v.unit || v.id === 'other') {
+      dur = document.createElement('input'); dur.className = 'in'; dur.type = 'number'; dur.inputMode = 'numeric'; dur.min = '1'; dur.placeholder = v && v.unit ? 'العدد' : 'أيام'; dur.value = it.qty; dur.setAttribute('aria-label', v && v.unit ? 'العدد' : 'عدد الأيام');
+      dur.addEventListener('input', () => { it.qty = dur.value; if (v && (v.rate || v.unit)) { it.price = String(priceFor(v, num(dur.value)) || ''); pr.value = it.price; } update(); });
     } else { dur = document.createElement('span'); dur.className = 'dur'; dur.textContent = '—'; }
     const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'حذف السطر ' + (i + 1));
     x.addEventListener('click', () => { items.splice(i, 1); if (!items.length) items.push(blank()); renderItems(); update(); });
@@ -646,7 +658,7 @@ function update(){
   for (let i = 0; i < 8; i++) {
     const it = items[i] || {}; const filled = it.work || it.price;
     const row = document.createElement('div'); row.className = 'tr';
-    [i + 1, it.work || '', (filled && num(it.qty)) ? days(num(it.qty)) : '', it.price ? num(it.price).toLocaleString('en-US') : ''].forEach(v => { const s = document.createElement('span'); s.textContent = v; row.append(s); });
+    [i + 1, it.work || '', filled ? qtyLabel(it) : '', it.price ? num(it.price).toLocaleString('en-US') : ''].forEach(v => { const s = document.createElement('span'); s.textContent = v; row.append(s); });
     pr.append(row);
   }
 }
@@ -790,10 +802,10 @@ $('f').addEventListener('submit', async (ev) => {
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');
   const done = [];
   try {
-    const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ايام' : '')).join(' + ');
+    const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + ' ' + (unitOf(r) || 'ايام') : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
       staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
-      items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, price: num(r.price)})), total: totals().t, paid: p,
+      items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, unit: unitOf(r), price: num(r.price)})), total: totals().t, paid: p,
       pay: payMode ? {rows: oweHits.map(d => ({row: d.row, co: d.co, cl: d.cl, iqd: d.iqd}))} : null,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
