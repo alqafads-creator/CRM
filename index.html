@@ -310,6 +310,11 @@ button,input,select{font:inherit;color:inherit}
 <label class="f" style="min-width:150px">اليوم<select class="in" id="tdDay"></select></label></div>
 <div class="tdl" id="tdList"><div class="empty">جاري التحميل…</div></div>
 </div>
+<div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+<div class="dhead"><div><h2 style="margin:0;font-size:20px">جرد الوصولات</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="rcSub">من شيت خاص جدا لنفس اليوم</p></div>
+<button class="btn ghost" id="rcRe" type="button">تحديث</button></div>
+<div class="tdl" id="rcList"><div class="empty">جاري التحميل…</div></div>
+</div>
 </div>
 </section>
 <section class="view" id="v-budget" hidden>
@@ -808,7 +813,7 @@ $('f').addEventListener('submit', async (ev) => {
     const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + (unitOf(r) ? '' : ' ايام') : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
       staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
-      items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, unit: unitOf(r), price: num(r.price)})), total: totals().t, paid: p,
+      items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, unit: unitOf(r), price: num(r.price)})), total: totals().t, disc: totals().disc, paid: p, note: ($('note') && $('note').value || '').trim(),
       pay: payMode ? {rows: oweHits.map(d => ({row: d.row, co: d.co, cl: d.cl, iqd: d.iqd}))} : null,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
@@ -976,10 +981,66 @@ function showDayChange(r, c, d, isRen){
   line('ملاحظة يوم 12/' + d, c.days[d - 1] || 'ماكو شي مكتوب بهاليوم');
   r.after(x);
 }
-function newclGate(){ if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; } if (!clLoaded) loadClients(); else renderToday(); }
+
+// ---------- جرد الوصولات لليوم المختار ----------
+let rcSeq = 0;
+async function loadReceiptsDay(){
+  const d = Number($('tdDay').value) || todayD().d, box = $('rcList'); const my = ++rcSeq;
+  box.innerHTML = '<div class="empty">جاري التحميل…</div>';
+  const iso = '2026-12-' + String(d).padStart(2, '0');
+  try {
+    const list = (await api('receiptsDay', {iso})).day || []; if (my !== rcSeq) return;
+    box.textContent = '';
+    const fmt = (k) => (Math.round(k * 1000)).toLocaleString('en-US') + ' د.ع';
+    const paid = list.filter(x => !x.free);
+    const sum = paid.reduce((a, x) => a + x.paidK, 0);
+    txt($('rcSub'), 'يوم 12/' + d + ' – من شيت خاص جدا' + (d >= 28 ? ' (تبويب الشهر الجاي)' : ''));
+    const row = (label, arr, cls, extra) => {
+      const r = document.createElement('div'); r.className = 'tdr' + (cls ? ' ' + cls : '');
+      r.append(Object.assign(document.createElement('span'), {textContent: label}), Object.assign(document.createElement('b'), {textContent: arr.length}));
+      const pp = document.createElement('p');
+      if (extra) pp.textContent = extra;
+      else if (!arr.length) { pp.className = 'z'; pp.textContent = '—'; }
+      else { const t = document.createElement('small'); t.style.cssText = 'display:block;color:var(--mute)'; t.textContent = 'المبلغ: ' + fmt(arr.reduce((a, x) => a + x.paidK, 0)); 
+        arr.forEach((x, i) => { if (i) pp.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.setAttribute('role', 'button'); a.textContent = x.name || '—';
+          const show = () => showInvoice(r, x); a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); pp.append(a); });
+        if (arr.some(x => x.paidK)) pp.append(t); }
+      r.append(pp); box.append(r);
+    };
+    row('عدد الوصولات الكلي', paid, 'sumr', 'المبلغ الواصل: ' + fmt(sum));
+    [['اونلاين', 'اونلاين'], ['زيونة', 'زيونة'], ['المنصور', 'منصور']].forEach(([n, k]) => row('وصولات ' + n, paid.filter(x => x.br === k)));
+    const fr = list.filter(x => x.free); if (fr.length) row('فحص منصة (مجاني)', fr);
+  } catch (e) { if (my === rcSeq) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); } }
+}
+function showInvoice(r, x){
+  const box = r.parentElement; box.querySelectorAll('.tdx').forEach(e => e.remove());
+  const key = x.br + x.row + x.name; if (r.dataset.open === key) { delete r.dataset.open; return; }
+  box.querySelectorAll('.tdr').forEach(e => delete e.dataset.open); r.dataset.open = key;
+  const w = document.createElement('div'); w.className = 'tdx';
+  const iq = (n) => Math.round(Number(n) || 0).toLocaleString('en-US') + ' د.ع';
+  const line = (k, v) => { if (v === '' || v == null) return; const e = document.createElement('div'); e.append(Object.assign(document.createElement('span'), {textContent: k}), Object.assign(document.createElement('span'), {textContent: v})); w.append(e); };
+  const v = x.inv;
+  w.append(Object.assign(document.createElement('b'), {textContent: (v && (v.client || v.company)) || x.name}));
+  if (v) {
+    const st = document.createElement('strong'); st.className = v.kind === 'قديم' ? 'tdo' : 'tdn2';
+    st.textContent = {جديد: '✚ عميل جديد', قديم: '✎ عميل قديم', تسديد: '💵 تسديد مديونية', فحص: '🔍 فحص منصة مجاني'}[v.kind] || v.kind; w.append(st);
+    line('رقم الوصل', v.no); line('الشركة', v.company); line('الفرع', x.br); line('الموظفة', v.staff);
+    line('الخدمات', (v.items && v.items.length ? v.items.map(i => i.work + (Number(i.qty) ? ' (' + i.qty + (i.unit ? '' : ' يوم') + ')' : '') + ' ' + Number(i.price || 0).toLocaleString('en-US')).join(' + ') : v.work) || '—');
+    line('المجموع', iq(v.total)); if (Number(v.disc)) line('الخصم', iq(v.disc));
+    line('الواصل', iq(v.paid)); line('المتبقي', Number(v.rest) ? iq(v.rest) : 'ماكو');
+  } else {
+    line('الفرع', x.br); line('الواصل', iq(x.paidK * 1000));
+    const c = typeof clients !== 'undefined' && clients.find(c => nAr(c.cl) === nAr(x.name) || nAr(c.co) === nAr(x.name));
+    if (c) { line('الخدمة (من المتابعة)', c.work); line('الموظفة', c.sec || c.staff); }
+    line('ملاحظة', 'هذا الوصل انحفظ قبل تفعيل سجل الوصولات، فتفاصيل الفاتورة الكاملة مو موجودة.');
+  }
+  r.after(w);
+}
+$('rcRe').addEventListener('click', loadReceiptsDay);
+function newclGate(){ if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; } if (!clLoaded) loadClients(); else renderToday(); setTimeout(loadReceiptsDay, 0); }
 function renderToday(){
   const sel = $('tdDay');
-  if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option('12-' + d, d)); const t = todayD(); sel.value = t.m === 12 ? t.d : 31; sel.addEventListener('input', renderToday); }
+  if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option('12-' + d, d)); const t = todayD(); sel.value = t.m === 12 ? t.d : 31; sel.addEventListener('input', () => { renderToday(); loadReceiptsDay(); }); }
   const m = 12, d = Number(sel.value), box = $('tdList'); box.textContent = '';
   txt($('tdSub'), 'يوم ' + m + '/' + d + (todayD().m === 12 && todayD().d === d ? ' (اليوم)' : '') + ' – من شيت المتابعة');
   const isDay = (t) => { const x = String(t || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return x && Number(x[1]) === m && Number(x[2]) === d; };
