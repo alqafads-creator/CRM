@@ -1002,14 +1002,13 @@ async function loadReceiptsDay(){
       if (extra) pp.textContent = extra;
       else if (!arr.length) { pp.className = 'z'; pp.textContent = '—'; }
       else { const t = document.createElement('small'); t.style.cssText = 'display:block;color:var(--mute)'; t.textContent = 'المبلغ: ' + fmt(arr.reduce((a, x) => a + x.paidK, 0)); 
-        arr.forEach((x, i) => { if (i) pp.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.setAttribute('role', 'button'); a.textContent = x.name || '—';
+        arr.forEach((x, i) => { if (i) pp.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.setAttribute('role', 'button'); a.textContent = (x.inv && (x.inv.client || x.inv.company)) || x.name || '—';
           const show = () => showInvoice(r, x); a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); pp.append(a); });
         if (arr.some(x => x.paidK)) pp.append(t); }
       r.append(pp); box.append(r);
     };
     row('عدد الوصولات الكلي', paid, 'sumr', 'المبلغ الواصل: ' + fmt(sum));
     [['اونلاين', 'اونلاين'], ['زيونة', 'زيونة'], ['المنصور', 'منصور']].forEach(([n, k]) => row('وصولات ' + n, paid.filter(x => x.br === k)));
-    const fr = list.filter(x => x.free); if (fr.length) row('فحص منصة (مجاني)', fr);
   } catch (e) { if (my === rcSeq) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); } }
 }
 function showInvoice(r, x){
