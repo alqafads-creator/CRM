@@ -939,7 +939,7 @@ function renderClients(){
 const CATS = [
   ['تم الترويج', /تم\s*(ال)?ترويج/, 1], ['رفع حملة', /رفع\s*حمل/, 1], ['متابعة', /متا+بع/], ['انتظار منشور', /انتظار\s*منشور/],
   ['انتظار رد', /انتظار\s*رد/], ['انتظار بطاقة', /بطاق/], ['انتظار معلومات', /انتظار\s*معلومات/], ['ديون', /ديون/], ['تسديد', /تسديد/],
-  ['توقف', /(وقف|متوقف)/], ['تجميد', /(تجميد|جمد)/], ['تجديد اشتراك', /تجديد/], ['انتهاء اشتراك', /انتهاء/], ['تم التواصل', /تم\s*(ال)?تواصل/],
+  ['توقف', /(وقف|متوقف)/], ['تجميد', /(تجميد|جمد)/], ['تجديد اشتراك', /تجديد/], ['تعديل نوع العمل', /تعديل/], ['انتهاء اشتراك', /انتهاء/], ['تم التواصل', /تم\s*(ال)?تواصل/],
   ['إعلان مرفوض', /مرفوض/], ['تمديد حملات', /تمديد/], ['مكتملة', /مكتمل/]
 ];
 
@@ -962,24 +962,25 @@ function renderToday(){
   const m = 12, d = Number(sel.value), box = $('tdList'); box.textContent = '';
   txt($('tdSub'), 'يوم ' + m + '/' + d + (todayD().m === 12 && todayD().d === d ? ' (اليوم)' : '') + ' – من شيت المتابعة');
   const isDay = (t) => { const x = String(t || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return x && Number(x[1]) === m && Number(x[2]) === d; };
-  const ren = clients.filter(c => /تجديد/.test(c.days[d - 1] || '')); const renSet = new Set(ren);
+  const ren = clients.filter(c => /تجديد/.test(c.days[d - 1] || '')); const edt = clients.filter(c => !/تجديد/.test(c.days[d - 1] || '') && /تعديل/.test(c.days[d - 1] || ''));
+  const renSet = new Set([...ren, ...edt]);
   const fresh = clients.filter(c => !renSet.has(c) && isDay(c.date));
   const groups = [['اونلاين', fresh.filter(c => c.br === 'اونلاين')], ['زيونة', fresh.filter(c => c.br === 'زيونة')], ['المنصور', fresh.filter(c => c.br === 'منصور')]];
   const other = fresh.filter(c => !['اونلاين', 'زيونة', 'منصور'].includes(c.br)); if (other.length) groups.push(['بدون فرع', other]);
-  groups.push(['تجديد اشتراك', ren]);
+  groups.push(['تجديد اشتراك', ren]); groups.push(['تعديل نوع العمل', edt]);
   const row = (label, n, list, cls) => {
     const r = document.createElement('div'); r.className = 'tdr' + (cls ? ' ' + cls : '');
     r.append(Object.assign(document.createElement('span'), {textContent: label}), Object.assign(document.createElement('b'), {textContent: n}));
     const p = document.createElement('p');
-    if (list === null) p.textContent = 'جدد: ' + fresh.length + ' · تجديد: ' + ren.length;
+    if (list === null) p.textContent = 'جدد: ' + fresh.length + ' · قدامى (تجديد أو تعديل): ' + (ren.length + edt.length);
     else if (!list.length) { p.className = 'z'; p.textContent = '—'; }
     else list.forEach((c, i) => { if (i) p.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.textContent = c.cl || c.co; a.title = [c.co, c.sec || c.staff].filter(Boolean).join(' · ');
       const show = () => showDayChange(r, c, d, renSet.has(c)); a.setAttribute('role', 'button');
       a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); p.append(a); });
     r.append(p); box.append(r);
   };
-  row('المجموع', fresh.length + ren.length, null, 'sumr');
-  groups.forEach(([n, list]) => row(n === 'تجديد اشتراك' ? n : 'جدد ' + n, list.length, list));
+  row('المجموع', fresh.length + ren.length + edt.length, null, 'sumr');
+  groups.forEach(([n, list]) => row(/^(تجديد|تعديل)/.test(n) ? n : 'جدد ' + n, list.length, list));
 }
 function initDaily(){
   const sel = $('dDay'); if (!sel.options.length) {

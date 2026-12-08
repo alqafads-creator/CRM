@@ -203,11 +203,13 @@ function saveReceipt_(d) {
         fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, dt, deptStaff_(own, d.staff)]]);
         fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(color);
         let note = '';
-        if (own === 'promo' && mine.length) {
+        if (mine.length) {
+          // أي تعديل على نوع العمل ينكتب بخانة اليوم: ترويج = تجديد اشتراك، غيره = تعديل
+          const tag = own === 'promo' ? 'تجديد اشتراك' : 'تعديل: ' + mine.join(' + ');
           const cell = fs.getRange(row, 8 + parts[2]);
           const old = String(cell.getDisplayValue() || '').trim();
-          cell.setValue(old ? old + ' \\ تجديد اشتراك' : 'تجديد اشتراك');
-          note = ' + «تجديد اشتراك» بيوم ' + month + '-' + parts[2];
+          cell.setValue(old ? old + ' \\ ' + tag : tag);
+          note = ' + «' + tag + '» بيوم ' + month + '-' + parts[2];
         }
         done.push('المتابعة ← تحديث سطر العميل ' + row + note);
       }
