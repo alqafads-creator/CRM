@@ -180,14 +180,15 @@ button,input,select{font:inherit;color:inherit}
 <label class="f">الترتيب<select class="in" id="clSort"><option value="sheet">ترتيب الشيت</option><option value="new">الأحدث أولاً</option><option value="old">بلا متابعة من فترة</option></select></label>
 </div>
 <style>
-.shw{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:12px;background:#fff}
-.sh{border-collapse:separate;border-spacing:0;font-size:13px;color:#1E1A28;min-width:100%}
-.sh th,.sh td{border-bottom:1px solid #D9DCE3;border-left:1px solid #E6E8EE;padding:5px 7px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:start}
-.sh thead th{position:sticky;top:0;z-index:3;background:#2B2137;color:#fff;font-weight:600}
+.shw{overflow:auto;max-height:72vh;border:1px solid #000;border-radius:12px;background:#fff}
+.sh{border-collapse:separate;border-spacing:0;font-size:13px;color:#1E1A28;min-width:100%;font-weight:700}
+.sh th,.sh td{border-bottom:1px solid #000;border-left:1px solid #000;padding:5px 7px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:start}
+.sh thead th{position:sticky;top:0;z-index:3;background:#2B2137;color:#fff;font-weight:700}
 .sh .c0{position:sticky;right:0;z-index:2;min-width:150px;font-weight:600}
 .sh thead .c0{z-index:4}
 .sh td.c0{background:inherit}
-.sh tr.sec td{background:#EDEFF4;font-weight:700;color:#2B2137}
+.sh tr.sec td{background:#1F4E9E;font-weight:700;color:#fff;font-size:14px;padding:7px 0;max-width:none;overflow:visible}
+.sh .secName{position:sticky;right:0;display:inline-block;text-align:center;width:var(--shw,900px)}
 .sh td.d{min-width:90px;max-width:160px}.sh td.today,.sh th.today{outline:2px solid #B3202A;outline-offset:-2px}
 .sh td.ed{cursor:pointer}.sh td.ed:hover{box-shadow:inset 0 0 0 2px #2B2137}
 .sh td.ro{cursor:default}
@@ -1064,7 +1065,7 @@ function renderSheet(list){
   const sorted = $('clSort').value === 'sheet' ? list.slice().sort((a, b) => a.row - b.row) : list;
   if (!sorted.length) { const r = body.insertRow(); const c = r.insertCell(); c.colSpan = 40; c.className = 'empty'; c.textContent = 'ماكو عملاء بهالفلتر.'; }
   sorted.forEach(c => {
-    if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; const h = r.insertCell(); h.className = 'c0'; h.textContent = c.sec || '—'; const f = r.insertCell(); f.colSpan = 39; }
+    if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; const h = r.insertCell(); h.colSpan = 40; const t = document.createElement('span'); t.textContent = c.sec || '—'; t.className = 'secName'; h.append(t); }
     const r = body.insertRow(); const bg = c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'; r.style.background = bg;
     [c.co, c.br0 || c.br, c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
@@ -1080,6 +1081,7 @@ function renderSheet(list){
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
+  $('shT').style.setProperty('--shw', $('shW').clientWidth + 'px');
   txt($('shNote'), rule);
   if (!renderSheet.scrolled) { const th = T.querySelector('th.today'); if (th) { const w = $('shW'); w.scrollLeft = th.offsetLeft - w.clientWidth / 2; renderSheet.scrolled = true; } }
 }
