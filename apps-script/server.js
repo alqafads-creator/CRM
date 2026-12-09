@@ -23,6 +23,7 @@ const BLOCKS = {
 };
 
 let USER_ = null;
+const GROUPS_ = { 'المدير': 'admin', 'الإداريين': 'office', 'الموظفين': 'staff' }; // رموز المجموعات بشيت المستخدمين
 function doGet() {
   return out_({ ok: true, app: 'qaf-admin' });
 }
@@ -37,6 +38,8 @@ function doPost(e) {
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
+    if (a === 'codes') { need_(role, 'admin'); return out_({ ok: true, codes: codes_() }); }
+    if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
     if (a === 'saveRow') {
@@ -72,9 +75,11 @@ function auth_(pin) {
   const fails = Number(cache.get('fails') || 0);
   if (fails >= 10) throw new Error('محاولات كثيرة. انتظر 10 دقايق.');
   pin = String(pin || '').trim();
-  if (pin && pin === ADMIN_PIN) return { role: 'admin', name: '' };
-  if (pin && pin === STAFF_PIN) return { role: 'office', name: '' }; // رمز الإداريين (شهد، مريم، سبا، سلى): كل أعمدة التواريخ
-  if (pin) { const u = userRows_().find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: u.name }; }
+  const rows = pin ? userRows_() : [];
+  const set = (role) => rows.some(r => r.role === role && r.active && r.pin && GROUPS_[r.name]); // رمز المجموعة انغيّر من التطبيق
+  if (pin) { const u = rows.find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: GROUPS_[u.name] ? '' : u.name }; }
+  if (pin && pin === ADMIN_PIN && !set('admin')) return { role: 'admin', name: '' };
+  if (pin && pin === STAFF_PIN && !set('office')) return { role: 'office', name: '' }; // رمز الإداريين (شهد، مريم، سبا، سلى): كل أعمدة التواريخ
   cache.put('fails', String(fails + 1), 600);
   throw new Error('الرمز غلط');
 }
@@ -590,10 +595,10 @@ function userRows_() {
 function users_() { CacheService.getScriptCache().remove('qaf_users'); return userRows_().map(u => ({ name: u.name, role: u.role, active: u.active, hasPin: !!u.pin, pinEnd: u.pin ? u.pin.slice(-2) : '' })); }
 function userSave_(p) {
   const name = String(p.name || '').trim(); if (!name) throw new Error('اكتب الاسم');
-  const role = ['manager', 'office', 'staff'].indexOf(p.role) >= 0 ? p.role : 'staff';
+  const role = ['manager', 'office', 'staff'].indexOf(p.role) >= 0 || (p.role === 'admin' && GROUPS_[String(p.name || '').trim()] === 'admin') ? p.role : 'staff';
   const pin = String(p.pin || '').trim();
   if (pin && !/^\d{4,8}$/.test(pin)) throw new Error('الرمز لازم يكون أرقام، من 4 لـ 8');
-  if (pin && (pin === ADMIN_PIN || pin === STAFF_PIN)) throw new Error('هذا الرمز مستخدم، اختار غيره');
+  if (pin && !GROUPS_[name] && (pin === ADMIN_PIN || pin === STAFF_PIN)) throw new Error('هذا الرمز مستخدم، اختار غيره');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = usersSheet_(); CacheService.getScriptCache().remove('qaf_users');
@@ -783,4 +788,25 @@ function salaryNames_() {
   const out = [];
   m.k.forEach(r => { const t = String(r[0]).trim(); if (!t || /المجموع|^قسم /.test(t)) return; if (num_(r[1]) > 0 && !/ايجار|ماء|كهرباء|مبلغ الترويج|نقل|انترنت|اشتراك/.test(t)) out.push(t); });
   return out;
+}
+
+
+// ================= رموز المجموعات الثلاث (يغيرها المالك من التطبيق) =================
+function codes_() {
+  CacheService.getScriptCache().remove('qaf_users'); const rows = userRows_();
+  const end = (role, fb) => { const r = rows.find(x => GROUPS_[x.name] === role && x.active && x.pin); const p = r ? r.pin : fb; return p ? p.slice(-2) : ''; };
+  return [{ which: 'admin', end: end('admin', ADMIN_PIN) }, { which: 'office', end: end('office', STAFF_PIN) }, { which: 'staff', end: end('staff', '') }];
+}
+function codeSet_(p) {
+  const which = String(p.which || ''); const name = Object.keys(GROUPS_).find(k => GROUPS_[k] === which);
+  if (!name) throw new Error('رمز غير معروف');
+  const pin = String(p.pin || '').trim();
+  if (!/^\d{4,8}$/.test(pin)) throw new Error('الرمز لازم يكون أرقام، من 4 لـ 8');
+  // ما نقبل رمز مستخدم لمجموعة ثانية
+  const rows = userRows_(); const cur = (role, fb) => { const r = rows.find(x => GROUPS_[x.name] === role && x.active && x.pin); return r ? r.pin : fb; };
+  const others = { admin: cur('admin', ADMIN_PIN), office: cur('office', STAFF_PIN), staff: cur('staff', '') };
+  Object.keys(others).forEach(k => { if (k !== which && others[k] && others[k] === pin) throw new Error('هذا الرمز مستخدم لمجموعة ثانية، اختار غيره'); });
+  if (rows.some(x => !GROUPS_[x.name] && x.active && x.pin === pin)) throw new Error('هذا الرمز مستخدم، اختار غيره');
+  userSave_({ name: name, role: which, pin: pin, active: true });
+  return codes_();
 }

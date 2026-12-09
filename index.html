@@ -364,10 +364,14 @@ button,input,select{font:inherit;color:inherit}
 </div>
 <div class="panel" style="flex:none">
 <h2 style="margin:0">الرموز</h2>
+<p style="margin:0;font-size:13px;color:var(--mute)">الرمز القديم يبطل فوراً، وكل واحد داخل بيه يطلع ويحتاج الجديد. أرقام من 4 لـ 8.</p>
 <table class="ut"><tbody>
-<tr><td style="width:40%"><b>إنت والمديرة</b><br><small style="color:var(--mute)">كلشي</small></td><td>يتغير من Apps Script، كلّمني إذا تريد تغيّره.</td></tr>
-<tr><td><b>الإداريين</b><br><small style="color:var(--mute)">شهد، مريم، سبا، سلى – أعمدة التواريخ</small></td><td>يتغير من Apps Script، كلّمني إذا تريد تغيّره.</td></tr>
-<tr><td><b>الموظفين</b><br><small style="color:var(--mute)">البرمجة والترويج – عمود اليوم بس</small></td><td><form id="pcF" style="display:flex;gap:8px;flex-wrap:wrap"><input class="in" id="pcP" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد (4–8 أرقام)" style="max-width:220px"><button class="btn" id="pcS" type="submit">تغيير</button></form><p class="msg" id="pcMsg" role="status" style="margin:4px 0 0"></p></td></tr>
+<tr><td style="width:34%"><b>المدير</b><br><small style="color:var(--mute)">إنت والمديرة – كلشي</small><br><small>الرمز الحالي ينتهي بـ <b class="cdEnd" data-w="admin">…</b></small></td>
+<td><form class="cdF" data-w="admin" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد" style="max-width:170px" required><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:170px" required><button class="btn" type="submit">تغيير</button></form><p class="msg cdMsg" role="status" style="margin:4px 0 0"></p></td></tr>
+<tr><td style="width:34%"><b>الإداريين</b><br><small style="color:var(--mute)">شهد، مريم، سبا، سلى – أعمدة التواريخ ورقم العميل</small><br><small>الرمز الحالي ينتهي بـ <b class="cdEnd" data-w="office">…</b></small></td>
+<td><form class="cdF" data-w="office" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد" style="max-width:170px" required><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:170px" required><button class="btn" type="submit">تغيير</button></form><p class="msg cdMsg" role="status" style="margin:4px 0 0"></p></td></tr>
+<tr><td style="width:34%"><b>الموظفين</b><br><small style="color:var(--mute)">البرمجة والترويج – عمود اليوم بس</small><br><small>الرمز الحالي ينتهي بـ <b class="cdEnd" data-w="staff">…</b></small></td>
+<td><form class="cdF" data-w="staff" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد" style="max-width:170px" required><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:170px" required><button class="btn" type="submit">تغيير</button></form><p class="msg cdMsg" role="status" style="margin:4px 0 0"></p></td></tr>
 </tbody></table>
 </div>
 <div class="panel" style="flex:none" id="lkP">
@@ -773,12 +777,13 @@ function errText(e){
 const values = (res) => { const p = res && res.payload; if (!p) return []; if (Array.isArray(p.values)) return p.values; if (p.content && Array.isArray(p.content.values)) return p.content.values; if (typeof p === 'string') { try { const j = JSON.parse(p); return j.values || []; } catch (_) {} } return []; };
 const API = (window.QAF_CONFIG || {}).api || '';
 let PIN = '', ROLE = '';
+function alertGone(){ if (alertGone.done) return; alertGone.done = true; $('login').hidden = false; $('loginMsg').textContent = 'الرمز تغيّر. اكتب الرمز الجديد.'; ROLE = null; }
 async function api(action, params){
   if (!API) throw {message: 'رابط الخادم (Apps Script) مو مضبوط بملف config.js'};
   let r; try { r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, action, params: params || {}})}); }
   catch (_) { throw {message: 'ما كدرت أتصل بالخادم. تأكد من النت.'}; }
   let j; try { j = await r.json(); } catch (_) { throw {message: 'الخادم رجّع رد غير مفهوم.'}; }
-  if (!j.ok) throw {message: j.error || 'خطأ'};
+  if (!j.ok) { if (j.error === 'الرمز غلط' && action !== 'login' && ROLE) { try { sessionStorage.removeItem('qafpin'); } catch (_) {} alertGone(); } throw {message: j.error || 'خطأ'}; }
   return j;
 }
 const call = async (tool, input) => {
@@ -1514,7 +1519,7 @@ function renderStaff(){
 }
 async function usersGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  loadLinks();
+  loadLinks(); loadCodes();
   try { const j = await api('staffAll'); SF = j.staff || []; renderStaff(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); }
   catch (e) { $('sfT').textContent = ''; const tr = $('sfT').insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.className = 'empty'; td.textContent = errText(e); }
 }
@@ -1524,10 +1529,19 @@ $('sfF').addEventListener('submit', async (ev) => { ev.preventDefault(); $('sfS'
   try { SF = (await api('staffSave', {oldName: sfEdit, name: $('sfN').value.trim(), dept: $('sfD').value, base: $('sfB').value, k: $('sfK').value.trim() || $('sfN').value.trim(), url: $('sfU').value.trim(), active: true})).staff;
     renderStaff(); $('sfF').hidden = true; SAL = null; msgSf('ok', 'انحفظ ✓ يطلع بصفحة أشرطة الرواتب.'); }
   catch (e) { msgSf('err', errText(e)); } finally { $('sfS').disabled = false; } });
-$('pcF').addEventListener('submit', async (ev) => { ev.preventDefault(); const v = $('pcP').value.trim(); const m = $('pcMsg');
-  if (!/^\d{4,8}$/.test(v)) { m.className = 'msg err'; m.textContent = 'الرمز لازم أرقام من 4 لـ 8'; return; }
-  $('pcS').disabled = true; try { await api('userSave', {name: 'الموظفين', role: 'staff', pin: v, active: true}); m.className = 'msg ok'; m.textContent = 'تغيّر ✓ بلّغ الموظفين بالرمز الجديد.'; $('pcP').value = ''; }
-  catch (e) { m.className = 'msg err'; m.textContent = errText(e); } finally { $('pcS').disabled = false; } });
+const renderCodes = (list) => (list || []).forEach(c => { const e = document.querySelector('.cdEnd[data-w="' + c.which + '"]'); if (e) e.textContent = c.end ? '••' + c.end : 'ماكو بعد'; });
+async function loadCodes(){ try { renderCodes((await api('codes')).codes); } catch (_) {} }
+document.querySelectorAll('.cdF').forEach(f => f.addEventListener('submit', async (ev) => {
+  ev.preventDefault(); const [a, b] = f.querySelectorAll('input'); const m = f.nextElementSibling; const btn = f.querySelector('button');
+  const v = a.value.trim(); m.className = 'msg cdMsg';
+  if (!/^\d{4,8}$/.test(v)) { m.className += ' err'; m.textContent = 'الرمز لازم أرقام من 4 لـ 8'; return; }
+  if (v !== b.value.trim()) { m.className += ' err'; m.textContent = 'الرمزين مو نفس الشي'; return; }
+  btn.disabled = true; m.textContent = 'جاري التغيير…';
+  try { const j = await api('codeSet', {which: f.dataset.w, pin: v}); renderCodes(j.codes); a.value = ''; b.value = '';
+    if (f.dataset.w === 'admin') { m.className += ' ok'; m.textContent = 'تغيّر ✓ هسه تطلع وتدخل بالرمز الجديد.'; PIN = v; try { sessionStorage.setItem('qafpin', v); } catch (_) {} }
+    else { m.className += ' ok'; m.textContent = 'تغيّر ✓ بلّغهم بالرمز الجديد.'; } }
+  catch (e) { m.className += ' err'; m.textContent = errText(e); } finally { btn.disabled = false; }
+}));
 
 // ---------- ربط ملفات الأشهر (للمالك) ----------
 function renderLinks(L){
@@ -1581,7 +1595,7 @@ function applyRole(){
   setConn('ok', adm ? 'مربوط – حساب الإدارة' : 'مربوط – ' + (USERNAME || 'حساب الموظفين') + ({manager: ' (المديرة)', office: ' (إداري)'}[ROLE] || ''));
 }
 async function doLogin(pin){
-  PIN = pin; const j = await api('login');
+  PIN = pin; alertGone.done = false; const j = await api('login');
   ROLE = j.role; USERNAME = j.name || ''; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
