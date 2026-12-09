@@ -366,15 +366,15 @@ button,input,select{font:inherit;color:inherit}
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>الرموز الشخصية، وملفات الأشهر.</p></div></div>
 <div class="panel" style="flex:none">
 <h2 style="margin:0">رموز شخصية</h2>
-<p style="margin:0;font-size:13px;color:var(--mute)">رموز الكل: المدراء والإداريين والموظفين، والرموز المشتركة القديمة. كل شخص برمزه وصلاحيته: <b>موظف</b> يشوف متابعة العملاء (عمود اليوم) وشريط راتبه بس، <b>إداري</b> التواريخ ورقم العميل والوصل والمديونية، <b>مدير</b> كلشي. وكل شي يكتبه ينكتب عليه اسمه.</p>
+<p style="margin:0;font-size:13px;color:var(--mute)">تختار الاسم والقسم، والصلاحية تنضبط وحدها: <b>الإداريين</b> الوصل والمتابعة (التواريخ ورقم العميل) والمديونية، <b>الترويج والبرمجة</b> المتابعة (عمود اليوم)، <b>الاستوديو والكول سنتر</b> شريط الراتب بس، <b>مدير</b> كلشي. والكل يشوف شريط راتبه.<span hidden> <b>موظف</b> يشوف متابعة العملاء (عمود اليوم) وشريط راتبه بس، <b>إداري</b> التواريخ ورقم العميل والوصل والمديونية، <b>مدير</b> كلشي. وكل شي يكتبه ينكتب عليه اسمه.</span></p>
 <form id="ppF" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
 <input class="in" id="ppN" list="ppNames" style="max-width:200px" placeholder="اختار أو اكتب الاسم" required><datalist id="ppNames"></datalist>
-<select class="in" id="ppR" style="max-width:150px"><option value="staff">موظف</option><option value="office">إداري</option><option value="admin">مدير</option></select>
+<select class="in" id="ppR" style="max-width:190px" aria-label="القسم"><option>الإداريين</option><option>الترويج</option><option>البرمجة والحسابات</option><option>الاستوديو</option><option>الكول سنتر</option><option>مدير</option></select>
 <input class="in" id="ppA" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز" style="max-width:150px">
 <input class="in" id="ppB" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:150px">
 <button class="btn" id="ppS" type="submit">حفظ</button></form>
 <p class="msg" id="ppMsg" role="status" style="margin:0"></p>
-<table class="ut"><thead><tr><th>الاسم</th><th>الصلاحية</th><th>الرمز</th><th>الحالة</th><th></th></tr></thead><tbody id="ppT"><tr><td colspan="5" class="empty">جاري التحميل…</td></tr></tbody></table>
+<table class="ut"><thead><tr><th>الاسم</th><th>القسم</th><th>الرمز</th><th>الحالة</th><th></th></tr></thead><tbody id="ppT"><tr><td colspan="5" class="empty">جاري التحميل…</td></tr></tbody></table>
 </div>
 <div class="panel" style="flex:none" id="lkP">
 <h2 style="margin:0">ملفات الأشهر</h2>
@@ -399,6 +399,19 @@ button,input,select{font:inherit;color:inherit}
 <div class="kpis"><div class="kpi main"><span>الصافي</span><b id="msNet">…</b></div><div class="kpi"><span>الراتب الأساسي</span><b id="msBase">…</b></div><div class="kpi"><span>الزيادات</span><b id="msAdd" class="pos">…</b></div><div class="kpi"><span>الخصومات</span><b id="msDed" class="neg">…</b></div></div>
 <div class="panel"><h2 style="margin:0">التفاصيل</h2><div id="msList"><div class="empty">جاري التحميل…</div></div><p style="margin:0;font-size:13px;color:var(--mute)">المبالغ بالألف دينار. إذا عندك سؤال عن شي بالشريط، كلّم الإدارة.</p></div>
 </div>
+</section>
+<section class="view" id="v-welcome" hidden>
+<style>
+.wbox{max-width:760px;margin:6vh auto 0;display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center}
+.wbox img{width:92px;height:92px}
+.wbox h1{margin:0;font-size:clamp(26px,4vw,38px);line-height:1.3}
+.wq{margin:0;font-size:19px;color:var(--mute);max-width:560px;line-height:1.8;padding:16px 22px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.wd{font-size:14px;color:var(--mute);font-weight:600}
+.wls{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%}
+.wl{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:150px;padding:18px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit;font-size:15px}
+.wl span{font-size:28px}.wl:hover{border-color:var(--brown)}
+</style>
+<div class="wbox"><img src="logo.png" alt=""><h1 id="wHello">هلا</h1><div class="wd" id="wDept"></div><p class="wq" id="wQuote"></p><div class="wls" id="wLinks"></div></div>
 </section>
 <section class="view" id="v-budget" hidden>
 <style>
@@ -647,7 +660,7 @@ const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
 const fmt = (n) => n.toLocaleString('en-US') + ' د.ع';
 const days = (n) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوم';
 let items = [{svc:'',plat:'',work:'',qty:'',price:''}];
-let mcp = null, busy = false, unlocked = false, savedOnce = false, USERNAME = '';
+let mcp = null, busy = false, unlocked = false, savedOnce = false, USERNAME = '', USERDEPT = '';
 
 const today = new Date();
 $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
@@ -1424,9 +1437,11 @@ async function loadYear(){
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip'})[location.hash] || (ROLE === 'staff' ? 'clients' : 'home');
-  if (ROLE === 'staff' && r !== 'clients' && r !== 'myslip') { location.hash = '#clients'; return; } // الموظف: المتابعة وشريطه بس
-  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip'].forEach(v => { $('v-' + v).hidden = r !== v; const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip'})[location.hash] || 'home';
+  const allowR = {manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
+  if (allowR && !allowR.includes(r)) { location.hash = '#home'; return; }
+  const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
+  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
@@ -1565,10 +1580,10 @@ function renderPP(){
   const b = $('ppT'); b.textContent = ''; const order = {admin: 0, manager: 0, office: 1, staff: 2}; const list = PP.slice().sort((x, y) => (order[x.role] - order[y.role]) || (y.group - x.group));
   if (!list.length) { const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.className = 'empty'; td.textContent = 'ماكو رموز شخصية بعد.'; }
   list.forEach(u => { const tr = b.insertRow(); if (!u.active) tr.style.opacity = '.55';
-    tr.insertCell().textContent = u.name + (u.group ? ' (مشترك)' : ''); tr.insertCell().textContent = ({staff: 'موظف', office: 'إداري', admin: 'مدير', manager: 'المديرة'})[u.role] || u.role; tr.insertCell().textContent = u.hasPin ? '••' + u.pinEnd : '—';
+    tr.insertCell().textContent = u.name + (u.group ? ' (مشترك)' : ''); tr.insertCell().textContent = u.dept || ({staff: 'موظف', office: 'الإداريين', admin: 'مدير', manager: 'مدير', slip: 'شريط راتب بس'})[u.role] || u.role; tr.insertCell().textContent = u.hasPin ? '••' + u.pinEnd : '—';
     const st = tr.insertCell(); st.textContent = u.active ? 'فعال' : 'موقوف'; st.className = u.active ? 'pos' : 'neg';
     const c = tr.insertCell(); const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'sdel'; ch.textContent = 'تعديل';
-    ch.addEventListener('click', () => { $('ppN').value = u.name; $('ppR').value = u.role === 'manager' ? 'admin' : u.role; $('ppR').disabled = !!u.group; $('ppA').value = ''; $('ppB').value = ''; $('ppA').focus(); });
+    ch.addEventListener('click', () => { $('ppN').value = u.name; $('ppR').value = u.dept || ({admin: 'مدير', manager: 'مدير', office: 'الإداريين', staff: 'الترويج', slip: 'الاستوديو'})[u.role] || 'الترويج'; $('ppR').disabled = !!u.group; $('ppA').value = ''; $('ppB').value = ''; $('ppA').focus(); });
     const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'sdel'; tg.style.marginInlineStart = '6px'; tg.textContent = u.active ? 'إيقاف' : 'تفعيل';
     tg.addEventListener('click', async () => { tg.disabled = true; try { PP = (await api('userSave', {name: u.name, role: u.role, active: !u.active})).users || []; renderPP(); ppMsg('ok', u.active ? 'انوقف رمز ' + u.name + '.' : 'رجع رمز ' + u.name + '.'); } catch (e) { tg.disabled = false; ppMsg('err', errText(e)); } });
     const pv = document.createElement('button'); pv.type = 'button'; pv.className = 'sdel'; pv.style.marginInlineStart = '6px'; pv.textContent = 'معاينة'; pv.hidden = !u.hasPin;
@@ -1586,13 +1601,13 @@ function renderPP(){
     c.append(ch, tg, pv, dl); });
 }
 async function loadPP(){
-  const dl = $('ppNames'); if (!dl.options.length && typeof SF !== 'undefined') SF.filter(x => x.active).forEach(x => dl.append(new Option(x.n))); $('ppN').addEventListener('input', () => { const g = GROUP_NAMES.includes($('ppN').value.trim()); $('ppR').disabled = g; });
+  const dl = $('ppNames'); if (!dl.options.length) { Object.keys(DEPTS).forEach(n => dl.append(new Option(n))); $('ppN').addEventListener('input', () => { const n = $('ppN').value.trim(); $('ppR').disabled = GROUP_NAMES.includes(n); if (DEPTS[n]) $('ppR').value = DEPTS[n]; }); }
   try { PP = (await api('users')).users || []; renderPP(); } catch (e) { ppMsg('err', errText(e)); }
 }
 $('ppF').addEventListener('submit', async (ev) => { ev.preventDefault(); const n = $('ppN').value, v = $('ppA').value.trim();
   const exists = PP.some(u => u.name === n && u.hasPin);
   if (!n) return ppMsg('err', 'اختار الموظف'); if (!(exists && !v) && !/^\d{4,8}$/.test(v)) return ppMsg('err', 'الرمز لازم أرقام من 4 لـ 8'); if (v !== $('ppB').value.trim()) return ppMsg('err', 'الرمزين مو نفس الشي');
-  $('ppS').disabled = true; try { PP = (await api('userSave', {name: n, role: $('ppR').value, pin: v || undefined, active: true})).users || []; renderPP(); $('ppA').value = ''; $('ppB').value = ''; ppMsg('ok', 'انحفظ ✓ ' + n + ' (' + $('ppR').selectedOptions[0].text + ') يدخل برمزه هسه.'); }
+  $('ppS').disabled = true; try { PP = (await api('userSave', {name: n, dept: $('ppR').value, pin: v || undefined, active: true})).users || []; renderPP(); $('ppA').value = ''; $('ppB').value = ''; ppMsg('ok', 'انحفظ ✓ ' + n + ' (' + $('ppR').value + ') يدخل برمزه هسه.'); }
   catch (e) { ppMsg('err', errText(e)); } finally { $('ppS').disabled = false; } });
 
 
@@ -1645,6 +1660,29 @@ async function loadMySlip(){
   } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); }
 }
 
+
+// ---------- أقسام الشركة + الترحيب ----------
+const DEPTS = {'شهد': 'الإداريين', 'مريم': 'الإداريين', 'سلى': 'الإداريين', 'سبا': 'الإداريين',
+  'نور كريم': 'الترويج', 'زهراء محمد': 'الترويج', 'زينب': 'الترويج', 'هدير': 'الترويج',
+  'مينا': 'البرمجة والحسابات', 'تبارك': 'البرمجة والحسابات',
+  'انور': 'الاستوديو', 'سجاد': 'الاستوديو', 'مريم مودل': 'الاستوديو', 'رغد': 'الكول سنتر', 'كاني': 'الكول سنتر', 'ايلاف': 'مدير'};
+const MALE = ['انور', 'سجاد', 'محسن'];
+const QUOTES = ['كل يوم فرصة جديدة حتى نكون أحسن من أمس ✨', 'النجاح مو صدفة، النجاح شغل وتعب وإصرار 💪', 'الإبداع مو شغلة، الإبداع أسلوب حياة 🎨',
+  'قاف تكبر بيكم، وإنتو سر نجاحها 🌟', 'الشغل الحلو يحجي عن صاحبه بدون ما يحجي 👌', 'خطوة صغيرة كل يوم تسوي فرق كبير 🚀', 'العميل الراضي أحسن إعلان إلنا 🤝',
+  'الفريق الواحد يوصل أبعد من أي شخص لحاله 🫶', 'ابتسامتك أول شي يشوفه العميل، خليها حلوة 😊', 'التميّز عادة مو حدث 🏆', 'الالتزام هو اللي يحوّل الحلم لحقيقة ⏰',
+  'الفكرة الحلوة تستاهل تنتعب عليها 💡', 'قيمتك بشغلك، وشغلك يبين قيمتك 💼', 'كل عميل قصة نجاح جديدة نكتبها سوا 📈', 'اليوم يوم حلو حتى نسوي شي يفرحنا 🌈'];
+function renderWelcome(){
+  const n = USERNAME || ''; const male = MALE.includes(n.split(' ')[0]);
+  txt($('wHello'), 'هلا ' + (n || 'بيك') + '، ' + (male ? 'نورت' : 'نورتي') + ' شركة قاف 🌟');
+  const day = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+  txt($('wQuote'), QUOTES[day % QUOTES.length]);
+  txt($('wDept'), USERDEPT ? 'قسم ' + USERDEPT.replace(/^الإداريين$/, 'الإدارة') : '');
+  const links = $('wLinks'); links.textContent = '';
+  const can = {office: ['receipt', 'clients', 'debts', 'myslip'], staff: ['clients', 'myslip'], slip: ['myslip'], manager: ['receipt', 'clients', 'debts']}[ROLE] || [];
+  const L = {receipt: ['🧾', 'وصل قبض جديد'], clients: ['📋', 'متابعة العملاء'], debts: ['💳', 'مديونية العملاء'], myslip: ['💰', 'شريط راتبي']};
+  can.filter(k => k !== 'myslip' || USERNAME).forEach(k => { const a = document.createElement('a'); a.href = '#' + k; a.className = 'wl'; a.append(Object.assign(document.createElement('span'), {textContent: L[k][0]}), Object.assign(document.createElement('b'), {textContent: L[k][1]})); links.append(a); });
+}
+
 // ---------- الدخول والصلاحيات ----------
 function setUnlocked(v){
   unlocked = v; setTimeout(budgetGate, 0); $('lock').hidden = true; $('homeBody').hidden = !v; $('chpin').hidden = true; $('relock').hidden = true;
@@ -1653,7 +1691,9 @@ function setUnlocked(v){
 function applyRole(){
   const adm = ROLE === 'admin';
   $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
-  const emp = ROLE === 'staff'; ['n-home', 'n-receipt', 'n-debts'].forEach(id => { $(id).hidden = emp; }); $('n-myslip').hidden = !(emp && USERNAME);
+  const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
+  ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
+  $('n-myslip').hidden = !(allow && allow.includes('myslip') && USERNAME);
   $('clSheetLink').hidden = !adm; // الشيت نفسه للمالك والمديرة بس (نفس الرمز)
   { const bf = $('bigFollow'), sheet = adm;
     if (!bf.dataset.sheet) bf.dataset.sheet = bf.href;
@@ -1665,7 +1705,7 @@ function applyRole(){
 }
 async function doLogin(pin){
   PIN = pin; alertGone.done = false; const j = await api('login');
-  ROLE = j.role; USERNAME = j.name || ''; mcp = {};
+  ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}

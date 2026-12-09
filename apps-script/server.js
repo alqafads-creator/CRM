@@ -34,9 +34,10 @@ function doPost(e) {
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
+    if (role === 'slip' && ['login', 'mySlip'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
     if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'mySlip'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
-    if (a === 'login') { const fm = followInfo_(); return out_({ ok: true, role: role, name: who.name || '', follow: fm }); }
+    if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
@@ -82,7 +83,7 @@ function auth_(pin) {
   pin = String(pin || '').trim();
   const rows = pin ? userRows_() : [];
   const set = (role) => rows.some(r => GROUPS_[r.name] === role); // رمز المجموعة صار بالجدول (انغيّر أو انوقف) فالقديم ما يشتغل
-  if (pin) { const u = rows.find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: GROUPS_[u.name] ? '' : u.name }; }
+  if (pin) { const u = rows.find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: GROUPS_[u.name] ? '' : u.name, dept: u.dept || '' }; }
   if (pin && pin === ADMIN_PIN && !set('admin')) return { role: 'admin', name: '' };
   if (pin && pin === STAFF_PIN && !set('office')) return { role: 'office', name: '' }; // رمز الإداريين (شهد، مريم، سبا، سلى): كل أعمدة التواريخ
   cache.put('fails', String(fails + 1), 600);
@@ -583,17 +584,19 @@ function usersSheet_() {
   let sh = ss.getSheetByName(USERS_TAB);
   if (!sh) {
     sh = ss.insertSheet(USERS_TAB); sh.hideSheet();
-    sh.getRange(1, 1, 1, 4).setValues([['الاسم', 'الرمز', 'الدور', 'فعال']]); sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, 5).setValues([['الاسم', 'الرمز', 'الدور', 'فعال', 'القسم']]); sh.setFrozenRows(1);
     try { const pr = sh.protect().setDescription('رموز الموظفين – للإدارة بس'); pr.removeEditors(pr.getEditors()); } catch (e) {}
   }
+  if (sh.getMaxColumns() < 5) { sh.insertColumnsAfter(sh.getMaxColumns(), 5 - sh.getMaxColumns()); sh.getRange(1, 5).setValue('القسم'); }
   return sh;
 }
 function userRows_() {
   const c = CacheService.getScriptCache(); const hit = c.get('qaf_users');
   if (hit) return JSON.parse(hit);
   const sh = SpreadsheetApp.openById(MONEY_ID).getSheetByName(USERS_TAB);
-  const rows = (sh && sh.getLastRow() > 1) ? sh.getRange(2, 1, sh.getLastRow() - 1, 4).getDisplayValues()
-    .map(r => ({ name: r[0].trim(), pin: r[1].trim(), role: r[2].trim() || 'staff', active: r[3].trim() !== 'لا' })).filter(r => r.name) : [];
+  const nc = sh ? Math.min(5, sh.getMaxColumns()) : 4;
+  const rows = (sh && sh.getLastRow() > 1) ? sh.getRange(2, 1, sh.getLastRow() - 1, nc).getDisplayValues()
+    .map(r => ({ name: r[0].trim(), pin: r[1].trim(), role: r[2].trim() || 'staff', active: r[3].trim() !== 'لا', dept: String(r[4] || '').trim() })).filter(r => r.name) : [];
   c.put('qaf_users', JSON.stringify(rows), 120);
   return rows;
 }
@@ -603,12 +606,14 @@ function users_() {
   const rows0 = userRows_(); const sh = usersSheet_(); let added = false;
   [['المدير', ADMIN_PIN, 'admin'], ['الإداريين', STAFF_PIN, 'office']].forEach(([n, pin, role]) => { if (pin && !rows0.some(r => r.name === n)) { sh.appendRow([n, "'" + pin, role, 'نعم']); added = true; } });
   if (added) CacheService.getScriptCache().remove('qaf_users');
-  return userRows_().map(u => ({ name: u.name, role: u.role, active: u.active, hasPin: !!u.pin, pinEnd: u.pin ? u.pin.slice(-2) : '', group: !!GROUPS_[u.name] }));
+  return userRows_().map(u => ({ name: u.name, role: u.role, dept: u.dept, active: u.active, hasPin: !!u.pin, pinEnd: u.pin ? u.pin.slice(-2) : '', group: !!GROUPS_[u.name] }));
 }
 function userSave_(p) {
   const name = String(p.name || '').trim(); if (!name) throw new Error('اكتب الاسم');
   if (GROUPS_[name] && p.remove) { p.remove = false; p.active = false; } // الرمز المشترك ما ينحذف حتى ما يرجع القديم، ينوقف بس
-  const role = GROUPS_[name] || (['admin', 'manager', 'office', 'staff'].indexOf(p.role) >= 0 ? p.role : 'staff'); // المالك بس يوصل هنا (need_ admin)
+  const DEPT_ROLE = { 'مدير': 'admin', 'الإداريين': 'office', 'الترويج': 'staff', 'البرمجة والحسابات': 'staff', 'الاستوديو': 'slip', 'الكول سنتر': 'slip' };
+  const dept = String(p.dept || '').trim();
+  const role = GROUPS_[name] || DEPT_ROLE[dept] || (['admin', 'manager', 'office', 'staff', 'slip'].indexOf(p.role) >= 0 ? p.role : 'staff'); // المالك بس يوصل هنا (need_ admin)
   const pin = String(p.pin || '').trim();
   if (pin && !/^\d{4,8}$/.test(pin)) throw new Error('الرمز لازم يكون أرقام، من 4 لـ 8');
   if (pin && !GROUPS_[name] && (pin === ADMIN_PIN || pin === STAFF_PIN)) throw new Error('هذا الرمز مستخدم، اختار غيره');
@@ -623,8 +628,8 @@ function userSave_(p) {
     const vals = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues() : [];
     const i = vals.findIndex(r => r[0].trim() === name);
     if (p.remove) { if (i >= 0) sh.deleteRow(i + 2); }
-    else if (i >= 0) { const r = i + 2; if (pin) sh.getRange(r, 2).setValue("'" + pin); sh.getRange(r, 3).setValue(role); sh.getRange(r, 4).setValue(p.active === false ? 'لا' : 'نعم'); }
-    else { if (!pin) throw new Error('اكتب رمز للموظف الجديد'); sh.appendRow([name, "'" + pin, role, p.active === false ? 'لا' : 'نعم']); }
+    else if (i >= 0) { const r = i + 2; if (pin) sh.getRange(r, 2).setValue("'" + pin); sh.getRange(r, 3).setValue(role); sh.getRange(r, 4).setValue(p.active === false ? 'لا' : 'نعم'); if (dept) sh.getRange(r, 5).setValue(dept); }
+    else { if (!pin) throw new Error('اكتب رمز للموظف الجديد'); sh.appendRow([name, "'" + pin, role, p.active === false ? 'لا' : 'نعم', dept]); }
     CacheService.getScriptCache().remove('qaf_users');
     return users_();
   } finally { lock.releaseLock(); }
@@ -831,7 +836,9 @@ function codeSet_(p) {
 // شريط راتب صاحب الرمز (مشاهدة بس) – الاسم من الرمز نفسه، مو من الطلب
 function mySlip_(who) {
   const name = who && who.name; if (!name) throw new Error('هذا الرمز مشترك وما بيه اسم. اطلب رمز شخصي من الإدارة حتى تشوف شريطك.');
-  const s = staffList_().find(x => x.n === name); if (!s) throw new Error('ما لكيت شريط راتب باسم ' + name + '. كول للإدارة.');
+  const list = staffList_(); let c = list.filter(x => x.n === name); if (!c.length) c = list.filter(x => x.n.indexOf(name + ' ') === 0 || x.k === name);
+  if (c.length > 1) { const st = c.find(x => (who.dept === 'الاستوديو') === (x.dept === 'الاستوديو')); c = st ? [st] : c; }
+  const s = c[0]; if (!s) throw new Error('ما لكيت شريط راتب باسم ' + name + '. كول للإدارة.');
   const d = new Date(); const month = Number(Utilities.formatDate(d, 'Asia/Baghdad', 'M')), year = Number(Utilities.formatDate(d, 'Asia/Baghdad', 'yyyy'));
   const tab = slipTab_(SpreadsheetApp.openById(s.id), month); if (!tab) throw new Error('شريط شهر ' + month + ' بعده ما انسوى.');
   const r = readSlip_(tab, s.base);
