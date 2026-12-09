@@ -1572,7 +1572,13 @@ function renderPP(){
     ch.addEventListener('click', () => { $('ppN').value = u.name; $('ppR').value = u.role === 'manager' ? 'admin' : u.role; $('ppA').value = ''; $('ppB').value = ''; $('ppA').focus(); });
     const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'sdel'; tg.style.marginInlineStart = '6px'; tg.textContent = u.active ? 'إيقاف' : 'تفعيل';
     tg.addEventListener('click', async () => { tg.disabled = true; try { PP = (await api('userSave', {name: u.name, role: u.role, active: !u.active})).users || []; renderPP(); ppMsg('ok', u.active ? 'انوقف رمز ' + u.name + '.' : 'رجع رمز ' + u.name + '.'); } catch (e) { tg.disabled = false; ppMsg('err', errText(e)); } });
-    c.append(ch, tg); });
+    const pv = document.createElement('button'); pv.type = 'button'; pv.className = 'sdel'; pv.style.marginInlineStart = '6px'; pv.textContent = 'معاينة'; pv.hidden = !u.hasPin;
+    const pinCell = tr.cells[2];
+    pv.addEventListener('click', async () => { pv.disabled = true;
+      try { const j = await api('userPin', {name: u.name}); pinCell.textContent = j.pin; pinCell.dir = 'ltr'; pinCell.style.color = '#B3202A';
+        setTimeout(() => { pinCell.textContent = '••' + u.pinEnd; pinCell.style.color = ''; pv.disabled = false; }, 10000); }
+      catch (e) { pv.disabled = false; ppMsg('err', errText(e)); } });
+    c.append(ch, tg, pv); });
   const g = PP.find(u => u.name === 'الموظفين'); const on = g && g.active && g.hasPin;
   $('shSt').textContent = on ? 'شغال' : 'موقوف'; $('shSt').className = on ? 'pos' : 'neg'; $('shT').textContent = on ? 'إيقاف المشترك' : 'تشغيل المشترك'; $('shT').hidden = !g;
 }

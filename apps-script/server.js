@@ -42,6 +42,7 @@ function doPost(e) {
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') return out_({ ok: true, slip: mySlip_(who) });
+    if (a === 'userPin') { need_(role, 'admin'); CacheService.getScriptCache().remove('qaf_users'); const u = userRows_().find(x => x.name === String(p.name || '').trim()); if (!u || !u.pin) throw new Error('ماكو رمز لهالشخص'); return out_({ ok: true, pin: u.pin }); }
     if (a === 'codes') { need_(role, 'admin'); return out_({ ok: true, codes: codes_() }); }
     if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
