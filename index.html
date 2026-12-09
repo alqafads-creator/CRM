@@ -202,19 +202,6 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <div><h2 style="margin:0 0 8px;font-size:17px">العملاء حسب اللون</h2><div class="colors" id="clColors"><div class="empty">جاري قراءة الألوان…</div></div></div>
 <div class="chips" id="clChips" hidden></div>
-<style>
-.dhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.dt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
-.dt span{font-size:14px;color:var(--mute);font-weight:500}.dt b{font-size:30px;line-height:1.1}
-.dt.hi{background:var(--navy);border-color:var(--navy);color:#fff}.dt.hi span{color:#C9C2DA}
-.dt.z b{color:var(--mute)}
-</style>
-<div style="display:flex;flex-direction:column;gap:10px">
-<div class="dhead"><div><h2 style="margin:0;font-size:17px">إحصائيات يومية</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="dSub"></p></div>
-<label class="f" style="min-width:150px">اليوم<select class="in" id="dDay"></select></label></div>
-<div class="dgrid" id="dGrid"><div class="empty">جاري التحميل…</div></div>
-</div>
 <div class="cards" id="clList" hidden><div class="empty">جاري التحميل…</div></div>
 <button class="btn ghost more" id="clMore" type="button" hidden>عرض المزيد</button>
 </div>
@@ -341,6 +328,20 @@ button,input,select{font:inherit;color:inherit}
 <div class="dhead"><div><h2 style="margin:0;font-size:20px">جرد الوصولات</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="rcSub">من شيت خاص جدا لنفس اليوم</p></div>
 <button class="btn ghost" id="rcRe" type="button">تحديث</button></div>
 <div class="tdl" id="rcList"><div class="empty">جاري التحميل…</div></div>
+</div>
+<div style="margin-top:8px"><style>
+.dhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.dt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.dt span{font-size:14px;color:var(--mute);font-weight:500}.dt b{font-size:30px;line-height:1.1}
+.dt.hi{background:var(--navy);border-color:var(--navy);color:#fff}.dt.hi span{color:#C9C2DA}
+.dt.z b{color:var(--mute)}
+</style>
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="dhead"><div><h2 style="margin:0;font-size:20px">إحصائيات يومية</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="dSub"></p></div>
+</div>
+<div class="dgrid" id="dGrid"><div class="empty">جاري التحميل…</div></div>
+</div>
 </div>
 </div>
 </section>
@@ -973,7 +974,7 @@ async function loadClients(){
       ch.append(b);
     });
     $('clSub').textContent = 'من شيت ' + fmName() + ' – ' + clients.length + ' عميل';
-    renderClients(); loadColors(); initDaily(); renderToday();
+    renderClients(); loadColors(); renderToday(); initDaily();
   } catch (e) { clLoaded = false; $('clList').textContent = ''; $('clList').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 
@@ -1130,7 +1131,7 @@ $('rcRe').addEventListener('click', loadReceiptsDay);
 function newclGate(){ if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; } if (!clLoaded) loadClients(); else renderToday(); setTimeout(loadReceiptsDay, 0); }
 function renderToday(){
   const sel = $('tdDay');
-  if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option(FM + '-' + d, d)); const t = todayD(); sel.value = t.m === FM ? t.d : 31; sel.addEventListener('input', () => { renderToday(); loadReceiptsDay(); }); }
+  if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option(FM + '-' + d, d)); const t = todayD(); sel.value = t.m === FM ? t.d : 31; sel.addEventListener('input', () => { renderToday(); loadReceiptsDay(); renderDaily(); }); }
   const m = 12, d = Number(sel.value), box = $('tdList'); box.textContent = '';
   txt($('tdSub'), 'يوم ' + m + '/' + d + (todayD().m === FM && todayD().d === d ? ' (اليوم)' : '') + ' – من شيت المتابعة');
   const isDay = (t) => { const x = String(t || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return x && Number(x[1]) === m && Number(x[2]) === d; };
@@ -1155,23 +1156,17 @@ function renderToday(){
   groups.forEach(([n, list]) => row(/^(تجديد|تعديل)/.test(n) ? n : 'جدد ' + n, list.length, list));
 }
 function initDaily(){
-  const sel = $('dDay'); if (!sel.options.length) {
-    for (let d = 1; d <= 31; d++) sel.append(new Option(FM + '-' + d, d));
-    const t = todayD(); let def = t.m === FM ? t.d : 0;
-    if (!def) { for (let d = 31; d >= 1; d--) if (clients.some(c => c.days[d - 1])) { def = d; break; } }
-    sel.value = def || 1; sel.addEventListener('input', renderDaily);
-  }
-  renderDaily();
+  if (!$('dGrid')) return; renderDaily();
 }
 function renderDaily(){
-  const d = Number($('dDay').value), cnt = {}; let active = 0;
+  const d = Number($('tdDay').value) || todayD().d, cnt = {}; let active = 0;
   clients.forEach(c => {
     const txt = (c.days[d - 1] || '').replace(/ض/g, 'ظ'); const clean = txt.replace(/\d+\s*[\\\/]\s*\d+/g, '').trim(); if (!clean) return;
     active++; let hit = false;
     CATS.forEach(([n, re]) => { if (re.test(clean)) { cnt[n] = (cnt[n] || 0) + 1; hit = true; } });
     if (!hit) cnt['أخرى'] = (cnt['أخرى'] || 0) + 1;
   });
-  $('dSub').textContent = active ? active + ' عميل عندهم متابعة بيوم 12-' + d : 'ماكو متابعات مسجلة بيوم 12-' + d;
+  $('dSub').textContent = active ? active + ' عميل عندهم متابعة بيوم ' + FM + '-' + d : 'ماكو متابعات مسجلة بيوم ' + FM + '-' + d;
   const g = $('dGrid'); g.textContent = '';
   const order = [...CATS.filter(c => c[2]).map(c => c[0]), ...Object.keys(cnt).filter(k => !CATS.some(c => c[2] && c[0] === k)).sort((a, b) => cnt[b] - cnt[a])];
   order.forEach(n => {
@@ -1213,7 +1208,7 @@ $('dSave').addEventListener('click', async () => {
     const val = (await api('saveNote', {row: c.row, co: c.co, ph: c.ph, day: d, note})).result.value;
     const ex = c.notes.find(x => x.d === d); if (ex) ex.v = val; else c.notes.push({d, v: val});
     c.notes.sort((a, b) => a.d - b.d); c.last = c.notes[c.notes.length - 1];
-    c.days[d - 1] = val; openClient(c); renderDaily(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'انحفظت المتابعة بعمود 12-' + d + '.'; renderClients();
+    c.days[d - 1] = val; openClient(c); renderDaily(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'انحفظت المتابعة بعمود ' + FM + '-' + d + '.'; renderClients();
   } catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
   finally { busy = false; $('dSave').disabled = false; $('dSave').textContent = 'حفظ المتابعة'; }
 });
