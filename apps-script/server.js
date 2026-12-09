@@ -39,7 +39,12 @@ function doPost(e) {
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
-    if (a === 'saveRow') { if (role !== 'admin' && role !== 'manager') throw new Error('تعديل بيانات العميل للمديرة بس'); return out_({ ok: true, result: saveRow_(p) }); }
+    if (a === 'saveRow') {
+      const keys = Object.keys((p && p.f) || {});
+      const ok = role === 'admin' || role === 'manager' || (role === 'office' && keys.length === 1 && keys[0] === 'ph'); // الإداريين: رقم العميل بس
+      if (!ok) throw new Error(role === 'office' ? 'الإداريين يعدلون رقم العميل وأعمدة التواريخ بس' : 'تعديل بيانات العميل للمديرة بس');
+      return out_({ ok: true, result: saveRow_(p) });
+    }
     if (a === 'get') return out_({ ok: true, values: get_(role, p.id, p.range) });
     if (a === 'colors') return out_({ ok: true, colors: colors_() });
     if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }

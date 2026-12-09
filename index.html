@@ -1022,6 +1022,23 @@ function renderClients(){
   renderSheet(list);
 }
 function canEditDay(d){ const t = todayD(); return ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office' || (ROLE === 'staff' && t.m === FM && d === t.d); }
+function editPhone(td, c){
+  if (td.querySelector('input')) return;
+  const old = c.ph; const inp = document.createElement('input'); inp.className = 'in'; inp.dir = 'ltr'; inp.inputMode = 'tel'; inp.value = old ? '0' + old.replace(/^0/, '') : '';
+  inp.style.cssText = 'min-height:30px;padding:2px 6px;width:130px;font-size:13px'; td.textContent = ''; td.append(inp); inp.focus(); inp.select();
+  let done = false;
+  const back = (v) => { done = true; td.textContent = v ? '0' + String(v).replace(/^0/, '') : ''; };
+  const save = async () => {
+    if (done) return; const v = inp.value.trim().replace(/\s/g, '').replace(/^0/, '');
+    if (v === old) return back(old);
+    if (!/^\d{9,11}$/.test(v)) { inp.style.borderColor = '#B42318'; inp.title = 'اكتب رقم صحيح'; return; }
+    done = true; inp.disabled = true;
+    try { await api('saveRow', {row: c.row, co0: c.co, ph0: c.ph, f: {ph: v}}); c.ph = v; back(v); td.style.boxShadow = 'inset 0 0 0 2px #17663F'; setTimeout(() => { td.style.boxShadow = ''; }, 1500); }
+    catch (e) { done = false; inp.disabled = false; inp.style.borderColor = '#B42318'; inp.title = errText(e); inp.placeholder = errText(e); }
+  };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') back(old); });
+  inp.addEventListener('blur', () => { if (!done) save(); });
+}
 function renderSheet(list){
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
@@ -1036,7 +1053,9 @@ function renderSheet(list){
     if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; const h = r.insertCell(); h.className = 'c0'; h.textContent = c.sec || '—'; const f = r.insertCell(); f.colSpan = 39; }
     const r = body.insertRow(); const bg = c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'; r.style.background = bg;
     [c.co, c.br0 || c.br, c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
-      const td = r.insertCell(); td.textContent = v || ''; td.title = v || ''; if (!i) { td.className = 'c0 ed'; td.style.background = bg; td.addEventListener('click', () => openClient(c)); } });
+      const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
+      if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
+      if (i === 3 && ROLE === 'office') { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); } });
     for (let d = 1; d <= 31; d++) {
       const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
       td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '');
@@ -1045,7 +1064,7 @@ function renderSheet(list){
     const ex = r.insertCell(); ex.textContent = c.exp || '';
   });
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
-    : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ: اضغط على خانة اليوم المطلوب.'
+    : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
   txt($('shNote'), rule);
   if (!renderSheet.scrolled) { const th = T.querySelector('th.today'); if (th) { const w = $('shW'); w.scrollLeft = th.offsetLeft - w.clientWidth / 2; renderSheet.scrolled = true; } }
