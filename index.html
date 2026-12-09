@@ -224,6 +224,15 @@ button,input,select{font:inherit;color:inherit}
 <label class="f" id="dDayW" hidden>يوم المتابعة<select class="in" id="dNoteDay"></select></label>
 <label class="f"><span>متابعة يوم <span id="dToday"></span></span><input class="in" id="dNote" placeholder="اكتب الملاحظة"></label>
 <div class="qs" id="dQuick"></div>
+<style>
+.chip.first{background:#E53935;color:#fff;border-color:#E53935;font-weight:700}
+.nps{display:flex;flex-wrap:wrap;gap:6px}
+.np{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:8px;background:var(--bg,#f3f4f6);border:1px solid var(--line,#ddd)}
+.np.end{background:#E53935;color:#fff;border-color:#E53935;font-weight:700}
+.npx{border:0;background:none;cursor:pointer;font-size:13px;padding:0 2px;opacity:.7}.npx:hover{opacity:1}
+.sh td.endc{background:#E53935 !important;color:#fff !important;font-weight:800}
+.sh td.expc{color:#C62828;font-weight:800}
+</style>
 <button class="btn" id="dSave" type="button">حفظ المتابعة</button>
 <div class="msg" id="dMsg" role="status"></div>
 </div>
@@ -981,7 +990,25 @@ $('refresh').addEventListener('click', loadHome);
 
 // ---------- متابعة العملاء ----------
 let clients = [], clLoaded = false, clShown = 60, clStat = '', clColor = '', cur = null;
-const QUICK = ['متابعة', 'انتضار منشور', 'انتضار رد', 'انتضار بطاقة', 'ديون', 'تم التجديد', 'خلي يجدد'];
+const QUICK = ['أول يوم ترويج', 'متابعة', 'تم الترويج', 'رفع حملة', 'تجميد', 'موقف حاليا', 'مشكلة عند العميل', 'انتضار منشور', 'انتضار رد', 'انتضار بطاقة', 'ديون', 'تم التجديد', 'خلي يجدد'];
+const FIRST = 'أول يوم ترويج', ENDT = 'انتهاء اشتراك';
+const promoDays = (w) => { w = String(w || ''); let m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return +m[1]; if (/شهرين/.test(w)) return 60; m = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (m) return m[1] * 30; return /شهر/.test(w) ? 30 : 0; };
+const splitNote = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
+function canDelPart(d, part){
+  if (ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office') return true;
+  const t = todayD(); return ROLE === 'staff' && t.m === FM && d === t.d && !!USERNAME && part.includes(USERNAME);
+}
+async function delPart(c, d, part, btn){
+  if (busy || !confirm('تحذف «' + part + '» من يوم ' + FM + '/' + d + '؟')) return;
+  busy = true; btn.disabled = true;
+  try {
+    const r = (await api('delNote', {row: c.row, co: c.co, ph: c.ph, day: d, part})).result;
+    c.days[d - 1] = r.value; c.notes = c.days.map((v, k) => ({d: k + 1, v})).filter(x => x.v); c.last = c.notes[c.notes.length - 1] || null;
+    if (r.clearedEnd) { const m = String(c.exp || '').match(/^(\d+)\\(\d+)$/); if (m && +m[1] === FM) { const k = +m[2] - 1; c.days[k] = splitNote(c.days[k]).filter(x => x !== ENDT).join(' \\ '); c.notes = c.days.map((v, i) => ({d: i + 1, v})).filter(x => x.v); c.last = c.notes[c.notes.length - 1] || null; } c.exp = ''; }
+    openClient(c); renderClients(); renderDaily(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'انحذفت' + (r.clearedEnd ? '، وانشال تاريخ الانتهاء ويّاها.' : '.');
+  } catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); btn.disabled = false; }
+  finally { busy = false; }
+}
 const colL = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const norm = (t) => String(t || '').trim().replace(/ه$/, 'ة').replace('زيونه', 'زيونة').replace('اونلان', 'اونلاين');
 const pd = (t) => { const a = String(t || '').split(/[\\/]/).map(Number); return a.length >= 2 && a[0] ? a[0] * 100 + a[1] : 0; };
@@ -1085,10 +1112,10 @@ function renderSheet(list){
       if (i === 3 && ROLE === 'office') { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); } });
     for (let d = 1; d <= 31; d++) {
       const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
-      td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '');
+      td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) ? ' endc' : '');
       if (ok) td.addEventListener('click', () => openClient(c, d));
     }
-    const ex = r.insertCell(); ex.textContent = c.exp || '';
+    const ex = r.insertCell(); ex.textContent = c.exp || ''; if (c.exp) ex.className = 'expc';
   });
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
@@ -1250,24 +1277,35 @@ function openClient(c, pickDay){
   const tl = $('dTl'); tl.textContent = '';
   const h = document.createElement('strong'); h.textContent = 'متابعات شهر ' + FM; tl.append(h);
   if (!c.notes.length) tl.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ماكو متابعات بعد.'}));
-  c.notes.slice().reverse().forEach(x => { const r = document.createElement('div'); const e = document.createElement('em'); e.textContent = FM + '/' + x.d; const v = document.createElement('span'); v.textContent = x.v; r.append(e, v); tl.append(r); });
+  c.notes.slice().reverse().forEach(x => { const r = document.createElement('div'); const e = document.createElement('em'); e.textContent = FM + '/' + x.d; const v = document.createElement('span'); v.className = 'nps';
+    splitNote(x.v).forEach(part => { const b = document.createElement('span'); b.className = 'np' + (part === ENDT ? ' end' : ''); b.append(document.createTextNode(part));
+      if (canDelPart(x.d, part)) { const del = document.createElement('button'); del.type = 'button'; del.className = 'npx'; del.textContent = '🗑'; del.title = 'حذف'; del.setAttribute('aria-label', 'حذف ' + part); del.addEventListener('click', () => delPart(c, x.d, part, del)); b.append(del); }
+      v.append(b); });
+    r.append(e, v); tl.append(r); });
   $('clOv').hidden = false; setTimeout(() => $('dNote').focus(), 50);
 }
 const closeDr = () => { $('clOv').hidden = true; cur = null; };
 $('dClose').addEventListener('click', closeDr);
 $('clOv').addEventListener('click', (e) => { if (e.target === $('clOv')) closeDr(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('clOv').hidden) closeDr(); });
-QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = q; b.addEventListener('click', () => { $('dNote').value = q; $('dNote').focus(); }); $('dQuick').append(b); });
+QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (q === FIRST ? ' first' : ''); b.textContent = q; b.addEventListener('click', () => { $('dNote').value = q; $('dNote').focus(); }); $('dQuick').append(b); });
 $('dSave').addEventListener('click', async () => {
   const c = cur, note = $('dNote').value.trim(); if (!c || !note || busy) return;
   const t = todayD(); const anyDay = ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office';
   const d = anyDay ? Number($('dNoteDay').value) : t.d; if (!anyDay && t.m !== FM) return;
+  let days;
+  if (note.startsWith(FIRST)) {
+    days = promoDays(c.work);
+    if (!days) { const a = prompt('نوع العمل ما بيه عدد أيام. كم يوم الاشتراك؟', '10'); days = Number(String(a || '').replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x))); if (!(days >= 1 && days <= 400)) return; }
+  }
   busy = true; $('dSave').disabled = true; $('dSave').textContent = 'جاري الحفظ…';
   try {
-    const val = (await api('saveNote', {row: c.row, co: c.co, ph: c.ph, day: d, note})).result.value;
+    const res = (await api('saveNote', {row: c.row, co: c.co, ph: c.ph, day: d, note, days})).result; const val = res.value;
+    if (res.end) { c.exp = res.end.txt; if (res.end.day) { const k = res.end.day - 1; if (!splitNote(c.days[k]).includes(ENDT)) c.days[k] = c.days[k] ? c.days[k] + ' \\ ' + ENDT : ENDT; const ne = c.notes.find(x => x.d === k + 1); if (ne) ne.v = c.days[k]; else c.notes.push({d: k + 1, v: c.days[k]}); } }
     const ex = c.notes.find(x => x.d === d); if (ex) ex.v = val; else c.notes.push({d, v: val});
     c.notes.sort((a, b) => a.d - b.d); c.last = c.notes[c.notes.length - 1];
-    c.days[d - 1] = val; openClient(c); renderDaily(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'انحفظت المتابعة بعمود ' + FM + '-' + d + '.'; renderClients();
+    c.days[d - 1] = val; c.notes.sort((a, b) => a.d - b.d); c.last = c.notes[c.notes.length - 1]; openClient(c); renderDaily(); $('dMsg').className = 'msg ok';
+    $('dMsg').textContent = 'انحفظت المتابعة بعمود ' + FM + '-' + d + '.' + (res.end ? ' الاشتراك (' + days + ' يوم) ينتهي ' + res.end.txt.replace('\\', '/') + (res.end.day ? '، وانحط مربع أحمر بيومه.' : '، وينحط المربع الأحمر بملف الشهر الجاي.') : ''); renderClients();
   } catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
   finally { busy = false; $('dSave').disabled = false; $('dSave').textContent = 'حفظ المتابعة'; }
 });

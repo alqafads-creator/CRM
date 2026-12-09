@@ -35,7 +35,7 @@ function doPost(e) {
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
     if (role === 'slip' && ['login', 'mySlip'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
-    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'mySlip'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
@@ -64,6 +64,7 @@ function doPost(e) {
     if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }
     if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p, role, who.name) });
+    if (a === 'delNote') return out_({ ok: true, result: delNote_(p, role, who.name) });
     if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
     if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
     throw new Error('طلب غير معروف');
@@ -132,7 +133,82 @@ function saveNote_(p, role, name) {
     const old = String(cell.getDisplayValue() || '').trim();
     const val = old ? old + ' \\ ' + p.note : String(p.note || '');
     cell.setValue(val);
-    return { value: val };
+    let end = null;
+    if (/^أول يوم ترويج/.test(String(p.note || ''))) {
+      const n = Number(p.days) || promoDays_(sh.getRange(row, 5).getDisplayValue());
+      if (!(n >= 1 && n <= 400)) throw new Error('اكتب عدد أيام الاشتراك');
+      end = markEnd_(sh, row, day, n);
+    }
+    return { value: val, end: end };
+  } finally { lock.releaseLock(); }
+}
+
+// ---- أول يوم ترويج ← تاريخ انتهاء الاشتراك (مربع أحمر) ----
+const END_TXT = 'انتهاء اشتراك', END_BG = '#E53935';
+function promoDays_(w) {
+  w = String(w || ''); const m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return Number(m[1]);
+  if (/شهرين/.test(w)) return 60; const mm = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (mm) return Number(mm[1]) * 30; if (/شهر/.test(w)) return 30; return 0;
+}
+function markEnd_(sh, row, day, n) {
+  const f = followInfo_(); const st = new Date(f.y, f.m - 1, day); const e = new Date(st.getTime() + n * 864e5);
+  const em = e.getMonth() + 1, ed = e.getDate(), txt = em + '\\' + ed;
+  sh.getRange(row, FOLLOW_COLS).setValue("'" + txt);
+  const same = e.getFullYear() === f.y && em === f.m;
+  if (same) paintEnd_(sh, row, ed); else { const nk = Utilities.formatDate(e, 'Asia/Baghdad', 'yyyy-MM'); const id = cfg_()['follow:' + nk]; if (id) try { carryOne_(SpreadsheetApp.openById(id).getSheetByName(FOLLOW_TAB), sh.getRange(row, 1, 1, 4).getDisplayValues()[0], ed); } catch (x) {} }
+  return { txt: txt, day: same ? ed : 0 };
+}
+function paintEnd_(sh, row, d) {
+  const c = sh.getRange(row, 8 + d); const old = String(c.getDisplayValue() || '').trim();
+  if (old.indexOf(END_TXT) < 0) c.setValue(old ? old + ' \\ ' + END_TXT : END_TXT);
+  c.setBackground(END_BG).setFontColor('#ffffff').setFontWeight('bold');
+}
+function unpaintEnd_(sh, row, d) {
+  const c = sh.getRange(row, 8 + d); const parts = String(c.getDisplayValue() || '').split(' \\ ').map(x => x.trim()).filter(x => x && x !== END_TXT);
+  c.setValue(parts.join(' \\ ')).setBackground(null).setFontColor(null).setFontWeight(null);
+}
+function carryOne_(ns, key, d) { // key = [co, br, cl, ph] من ملف الشهر السابق
+  if (!ns) return; const v = ns.getRange(1, 1, ns.getLastRow(), 4).getDisplayValues();
+  const i = v.findIndex((r, k) => k >= 4 && r[0].trim() === key[0].trim() && r[3].trim() === key[3].trim() && (r[0].trim() || r[2].trim() === key[2].trim()));
+  if (i >= 0) paintEnd_(ns, i + 1, d);
+}
+// لما ينربط ملف شهر جديد: انقل مربعات الانتهاء اللي تطيح بهالشهر من ملف الشهر السابق
+function carryEnds_(key) {
+  const [y, m] = key.split('-').map(Number); const pk = Utilities.formatDate(new Date(y, m - 2, 1), 'Asia/Baghdad', 'yyyy-MM');
+  const pid = cfg_()['follow:' + pk] || (pk === '2026-12' ? FOLLOW_ID : ''); const nid = cfg_()['follow:' + key]; if (!pid || !nid) return 0;
+  const ps = SpreadsheetApp.openById(pid).getSheetByName(FOLLOW_TAB), ns = SpreadsheetApp.openById(nid).getSheetByName(FOLLOW_TAB); if (!ps || !ns) return 0;
+  const v = ps.getRange(1, 1, ps.getLastRow(), FOLLOW_COLS).getDisplayValues(); let n = 0;
+  v.forEach((r, k) => { if (k < 4) return; const e = String(r[FOLLOW_COLS - 1] || '').trim().match(/^(\d+)\\(\d+)$/); if (!e || Number(e[1]) !== m) return;
+    if (!r.slice(8, 39).some(x => /أول يوم ترويج/.test(x))) return; carryOne_(ns, r.slice(0, 4), Number(e[2])); n++; });
+  return n;
+}
+
+// حذف ملاحظة وحدة من خانة يوم
+function delNote_(p, role, name) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+    const row = Number(p.row), day = Number(p.day), part = String(p.part || '').trim();
+    if (!(row > 4) || !(day >= 1 && day <= 31) || !part) throw new Error('بيانات ناقصة');
+    const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
+    if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
+    if (role === 'staff') {
+      const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
+      if (day !== today) throw new Error('تكدر تحذف من خانة اليوم بس');
+      if (!name || part.indexOf(name) < 0) throw new Error('تكدر تحذف اللي كتبته إنت بس');
+    }
+    const cell = sh.getRange(row, 8 + day);
+    const parts = String(cell.getDisplayValue() || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
+    const i = parts.indexOf(part); if (i < 0) throw new Error('هالملاحظة ما موجودة، حدّث الصفحة');
+    parts.splice(i, 1); const val = parts.join(' \\ '); cell.setValue(val);
+    if (part === END_TXT) cell.setBackground(null).setFontColor(null).setFontWeight(null);
+    let clearedEnd = false;
+    if (/^أول يوم ترويج/.test(part)) {
+      const e = String(sh.getRange(row, FOLLOW_COLS).getDisplayValue() || '').trim().match(/^(\d+)\\(\d+)$/);
+      const f = followInfo_();
+      if (e && Number(e[1]) === f.m) unpaintEnd_(sh, row, Number(e[2]));
+      sh.getRange(row, FOLLOW_COLS).clearContent(); clearedEnd = true;
+    }
+    return { value: val, clearedEnd: clearedEnd };
   } finally { lock.releaseLock(); }
 }
 
@@ -759,6 +835,7 @@ function setLink_(p) {
   const i = v.findIndex(r => r[0].trim() === key);
   if (i >= 0) sh.getRange(i + 1, 2).setValue(id); else sh.appendRow([key, id]);
   CacheService.getScriptCache().remove('qaf_cfg');
+  if (p.kind === 'follow') try { carryEnds_(p.key); } catch (e) {}
   return linksList_();
 }
 
