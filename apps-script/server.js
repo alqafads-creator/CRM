@@ -57,7 +57,7 @@ function doPost(e) {
     if (a === 'get') return out_({ ok: true, values: get_(role, p.id, p.range) });
     if (a === 'colors') return out_({ ok: true, colors: colors_() });
     if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }
-    if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p) });
+    if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p, role) });
     if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
     if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
     if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
@@ -253,9 +253,12 @@ function addFollowRow_(fs, dept, staff, vals, color) {
   return 'المتابعة ← قسم ' + name + '، سطر ' + newRow;
 }
 
-function saveReceipt_(d) {
+function saveReceipt_(d, role) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
+    // المدير يختار وين ينزل الوصل، والباقي ينزل بالثلاثة
+    const T = (role === 'admin' || role === 'manager') && d.to ? { money: !!d.to.money, follow: !!d.to.follow, debt: !!d.to.debt } : { money: true, follow: true, debt: true };
+    if (!T.money && !T.follow && !T.debt) throw new Error('اختار شيت واحد على الأقل حتى ينزل بيه الوصل. ما انحفظ شي.');
     const parts = String(d.iso || '').split('-').map(Number);
     if (parts.length !== 3) throw new Error('التاريخ غلط');
     const date = new Date(parts[0], parts[1] - 1, parts[2]);
@@ -288,8 +291,8 @@ function saveReceipt_(d) {
     }
 
     // 1) خاص جدا ← تبويب الشهر (فحص المنصة المجاني ما ينكتب بالفلوس)
-    let no = 'فحص';
-    if (!checkOnly) {
+    let no = checkOnly ? 'فحص' : 'خ-' + Utilities.formatDate(new Date(), 'Asia/Baghdad', 'MMddHHmmss'); // رقم داخلي مخفي
+    if (!checkOnly && T.money) {
     let pm = month, py = parts[0];
     if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
     const moneyId = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? moneyNextId_() : '');
@@ -311,7 +314,7 @@ function saveReceipt_(d) {
 
     // تسديد مديونية: ننقص من شيت ادارة مهام، ونلوّن، وننهي
     if (d.pay && d.pay.rows && d.pay.rows.length) {
-      done.push.apply(done, payDebt_(d, U));
+      if (T.debt) done.push.apply(done, payDebt_(d, U));
       logReceipt_(d, no, 'تسديد', U);
       return { no: no, done: done };
     }
@@ -319,7 +322,7 @@ function saveReceipt_(d) {
     // 2) المتابعة: كل خدمة لقسمها (ترويج ← قسم الموظفة، برمجة ← البرمجة، تصميم ومونتاج ومودل وإعلانات ← الاستوديو)
     const color = (checkOnly || Number(d.rest) > 0) ? COLOR_OWE : COLOR_OK; // فحص منصة مجاني = أصفر
     const dt = month + '\\' + parts[2];
-    if (d.followRow) {
+    if (T.follow && d.followRow) {
       const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
       const row = Number(d.followRow);
       const above = fs.getRange(1, 1, row, 8).getDisplayValues();
@@ -344,14 +347,14 @@ function saveReceipt_(d) {
         done.push('المتابعة ← تحديث سطر العميل ' + row + note);
       }
       rest.forEach(dep => { const v = [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)]; done.push(addFollowRow_(fs, dep, d.staff, v, color)); U.followNew.push(v.slice(0, 5)); });
-    } else if (d.toFollow) {
+    } else if (T.follow && d.toFollow) {
       const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
       ['promo', 'prog', 'studio'].filter(x => groups[x].length).forEach(dep => { const v = [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)];
         done.push(addFollowRow_(fs, dep, d.staff, v, color)); U.followNew.push(v.slice(0, 5)); });
     }
 
     // 3) المديونية ← إذا أكو متبقي
-    if (Number(d.rest) > 0) {
+    if (T.debt && Number(d.rest) > 0) {
       const ds = SpreadsheetApp.openById(DEBT_ID).getSheetByName(DEBT_TAB);
       const vals = ds.getRange(1, 1, ds.getMaxRows(), 5).getDisplayValues();
       let lastD = 0; vals.forEach((r, k) => { if (r.some(v => v.trim())) lastD = k + 1; });

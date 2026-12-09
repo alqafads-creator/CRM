@@ -578,6 +578,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 </div>
 <p class="hint">إذا بقى مبلغ متبقي، العميل ينضاف وحده لشيت المديونية.</p>
 <label class="chk"><input type="checkbox" id="toFollow" checked>إضافة العميل لشيت المتابعة (كل خدمة بقسمها)</label>
+<fieldset id="toW" style="display:none;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0;display:flex;flex-wrap:wrap;gap:8px 22px"><legend style="font-size:13px;color:var(--mute);padding:0 6px">ينزل الوصل بـ (للمدير بس)</legend>
+<label class="chk" style="margin:0"><input type="checkbox" id="toMoney" checked>خاص جدا</label>
+<label class="chk" style="margin:0"><input type="checkbox" id="toFol" checked>شيت المتابعة</label>
+<label class="chk" style="margin:0"><input type="checkbox" id="toDebt" checked>ادارة المهام</label></fieldset>
 <div style="display:flex;flex-wrap:wrap;gap:10px">
 <button class="btn" id="save" type="submit">حفظ الوصل بالشيتات</button>
 <button class="btn ghost" id="pdf" type="button" hidden>حفظ PDF</button>
@@ -619,7 +623,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div class="rule"></div>
 <div class="meta">
 <div><div>اسم العميل / <b id="pClient">……………</b></div><div>اسم الشركة / <b id="pCompany">……………</b></div></div>
-<div style="text-align:left"><div>التاريخ <b id="pDate"></b></div><div>رقم الوصل <b id="pNo">يُحدد عند الحفظ</b></div><div>الموظفة <b id="pStaff"></b></div></div>
+<div style="text-align:left"><div>التاريخ <b id="pDate"></b></div><div hidden>رقم الوصل <b id="pNo"></b></div><div>الموظفة <b id="pStaff"></b></div></div>
 </div>
 <div class="tb"><div class="tr th"><span>ت</span><span>نوع العمل</span><span>المدة</span><span>السعر</span></div><div id="pRows"></div></div>
 <div class="tot"><div id="pSubW" hidden><span>المجموع قبل الخصم</span><b id="pSub"></b></div><div id="pDiscW" hidden><span>الخصم</span><b id="pDisc"></b></div><div><span>المجموع الكلي</span><b id="pTotal"></b></div><div><span>الواصل</span><b id="pPaid"></b></div><div><span>المتبقي</span><b id="pRest"></b></div></div>
@@ -829,7 +833,7 @@ let ctype = 'new', pickedC = null;
 function setCtype(t){
   ctype = t; $('cNew').setAttribute('aria-pressed', String(t === 'new')); $('cOld').setAttribute('aria-pressed', String(t === 'old'));
   $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true; $('owe').hidden = true;
-  $('toFollow').checked = t === 'new'; $('toFollow').closest('label').hidden = t !== 'new';
+  $('toFollow').checked = t === 'new'; $('toFollow').closest('label').hidden = t !== 'new' || isBoss();
   if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); if (!dbLoaded && mcp) loadDebts(); setTimeout(() => $('pickQ').focus(), 50); }
 }
 $('cNew').addEventListener('click', () => setCtype('new'));
@@ -883,7 +887,7 @@ let payMode = false, oweHits = [], oweIqd = 0;
 function setPay(on){
   payMode = !!on && oweIqd > 0;
   $('itemsW').hidden = payMode; $('discW').hidden = payMode; $('payBar').hidden = !payMode;
-  if ($('toFollow').closest('label')) $('toFollow').closest('label').hidden = payMode || ctype !== 'new';
+  if ($('toFollow').closest('label')) $('toFollow').closest('label').hidden = payMode || ctype !== 'new' || isBoss();
   if (payMode) {
     items = [{svc: '', plat: '', work: 'تسديد مبلغ', qty: '', price: String(oweIqd)}]; $('disc').value = '';
     $('payBar').textContent = '';
@@ -917,19 +921,21 @@ $('f').addEventListener('submit', async (ev) => {
   if (p <= 0 && !checkOnly) return showMsg('err', 'اكتب المبلغ الواصل.');
   if (!mcp) return showMsg('err', 'سجّل دخول أول.');
   if (ctype === 'old' && !pickedC) return showMsg('err', 'اختار العميل القديم من البحث أول.');
+  const to = isBoss() ? {money: $('toMoney').checked, follow: $('toFol').checked, debt: $('toDebt').checked} : null;
+  if (to && !to.money && !to.follow && !to.debt) return showMsg('err', 'اختار شيت واحد على الأقل حتى ينزل بيه الوصل.');
   busy = true; $('save').disabled = true; $('save').textContent = 'جاري الحفظ…'; showMsg('', '');
   const done = [];
   try {
     const work = items.filter(r => r.work.trim()).map(r => r.work.trim() + (num(r.qty) ? ' ' + num(r.qty) + (unitOf(r) ? '' : ' ايام') : '')).join(' + ');
     const res = await api('saveReceipt', {client, company, iso, phone: $('phone').value.trim().replace(/^0/, ''), transfer: $('transfer').value,
-      staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && $('toFollow').checked, rest,
+      staff: $('staff').value, paidK: Math.round(p / 100) / 10, work, toFollow: ctype === 'new' && (isBoss() ? $('toFol').checked : $('toFollow').checked), to, rest,
       items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, unit: unitOf(r), price: num(r.price)})), total: totals().t, disc: totals().disc, paid: p, note: ($('note') && $('note').value || '').trim(),
       pay: payMode ? {rows: oweHits.map(d => ({row: d.row, co: d.co, cl: d.cl, iqd: d.iqd}))} : null,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
-    $('pNo').textContent = res.result.no; done.push(...res.result.done); dbLoaded = false;
+    done.push(...res.result.done); dbLoaded = false;
     clLoaded = false;
-    savedOnce = true;
-    showMsg('ok', 'انحفظ الوصل رقم ' + $('pNo').textContent + ':\n' + done.join('\n'));
+    savedOnce = true; ['toMoney', 'toFol', 'toDebt'].forEach(id => { $(id).checked = true; });
+    showMsg('ok', 'انحفظ الوصل:\n' + (done.length ? done.join('\n') : 'بسجل الوصولات بس'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();
   } catch (e) {
     showMsg('err', (done.length ? 'انحفظ: ' + done.join('، ') + '. بس ' : '') + errText(e));
@@ -1188,7 +1194,7 @@ function showInvoice(r, x){
   if (v) {
     const st = document.createElement('strong'); st.className = v.kind === 'قديم' ? 'tdo' : 'tdn2';
     st.textContent = {جديد: '✚ عميل جديد', قديم: '✎ عميل قديم', تسديد: '💵 تسديد مديونية', فحص: '🔍 فحص منصة مجاني'}[v.kind] || v.kind; w.append(st);
-    line('رقم الوصل', v.no); line('الشركة', v.company); line('الفرع', x.br); line('الموظفة', v.staff);
+    line('الشركة', v.company); line('الفرع', x.br); line('الموظفة', v.staff);
     line('الخدمات', (v.items && v.items.length ? v.items.map(i => i.work + (Number(i.qty) ? ' (' + i.qty + (i.unit ? '' : ' يوم') + ')' : '') + ' ' + Number(i.price || 0).toLocaleString('en-US')).join(' + ') : v.work) || '—');
     line('المجموع', iq(v.total)); if (Number(v.disc)) line('الخصم', iq(v.disc));
     line('الواصل', iq(v.paid)); line('المتبقي', Number(v.rest) ? iq(v.rest) : 'ماكو');
@@ -1699,6 +1705,7 @@ async function loadMySlip(){
 }
 
 
+const isBoss = () => ROLE === 'admin' || ROLE === 'manager';
 // ---------- أقسام الشركة + الترحيب ----------
 const DEPTS = {'شهد': 'الإداريين', 'مريم': 'الإداريين', 'سلى': 'الإداريين', 'سبا': 'الإداريين',
   'نور كريم': 'الترويج', 'زهراء محمد': 'الترويج', 'زينب': 'الترويج', 'هدير': 'الترويج',
@@ -1728,6 +1735,7 @@ function setUnlocked(v){
 }
 function applyRole(){
   const adm = ROLE === 'admin';
+  $('toW').style.display = isBoss() ? 'flex' : 'none'; if (isBoss()) $('toFollow').closest('label').hidden = true;
   $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
   const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
@@ -1811,7 +1819,7 @@ async function arOpen(id){
     const t = document.createElement('h3'); t.textContent = 'الوصولات'; t.style.margin = '6px 0 0'; f.append(t);
     const rl = document.createElement('div'); rl.className = 'rl';
     d.receipts.forEach((r, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow';
-      const a = document.createElement('span'); a.textContent = r.no; a.style.fontWeight = '700';
+      const a = document.createElement('span'); a.textContent = r.cl || r.co || ''; a.style.fontWeight = '700';
       const w = document.createElement('span'); w.textContent = r.work || '—';
       const m = document.createElement('b'); m.textContent = kIQD(r.total);
       const sm = document.createElement('small'); sm.textContent = [r.date, r.br, r.staff, 'الواصل ' + kIQD(r.paid), pnum(r.rest) ? 'المتبقي ' + kIQD(r.rest) : '', r.kind].filter(Boolean).join(' · ');
@@ -1860,7 +1868,7 @@ async function shareTo(app, btn){
   const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   const tryShare = (app === 'any' || isMobile) && !!(navigator.canShare && navigator.share);
   const ph = intlPh(c.phone);
-  const msg = 'وصل قاف' + (c.no ? ' رقم ' + c.no : '') + (c.who ? ' – ' + c.who : '');
+  const msg = 'وصل قاف' + (c.who ? ' – ' + c.who : '');
   // يفتح التطبيق مباشرة وقت الضغط (الحاسبة)، وبعدها يجهز الملف
   if (!tryShare && app !== 'any') launch(appUrl(app, ph, msg));
   try {
