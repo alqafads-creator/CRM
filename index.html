@@ -348,16 +348,28 @@ button,input,select{font:inherit;color:inherit}
 <section class="view" id="v-users" hidden>
 <style>.ut{width:100%;border-collapse:collapse;font-size:15px}.ut th{font-size:13px;color:var(--mute);text-align:start;padding:8px 6px;border-bottom:1px solid var(--line)}.ut td{padding:8px 6px;border-bottom:1px solid var(--line)}.ut .in{min-height:38px;padding:6px 10px}</style>
 <div class="cl">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>كل موظف يدخل برمزه، والنظام يعرف منو كتب شنو. الرموز ما تنعرض هنا، تكدر تغيّرها بس.</p></div></div>
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>إدارة الموظفين، والرموز، وملفات الأشهر.</p></div></div>
 <div class="panel" style="flex:none">
-<h2 style="margin:0">إضافة أو تعديل موظف</h2>
-<form id="uF" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end">
-<label class="f">الاسم<input class="in" id="uN" required list="uNames" placeholder="مثلاً زينب"><datalist id="uNames"></datalist></label>
-<label class="f">الدور<select class="in" id="uR"><option value="staff">موظف (خانة اليوم بس)</option><option value="office">إداري (كل أعمدة التواريخ)</option><option value="manager">المديرة (كل الأعمدة)</option></select></label>
-<label class="f">الرمز (أرقام 4–8)<input class="in" id="uP" inputmode="numeric" autocomplete="new-password" type="password" placeholder="اتركه فارغ إذا ما تغيّره"></label>
-<button class="btn" id="uS" type="submit">حفظ</button>
-</form><p class="msg" id="uMsg" role="status" style="margin:0"></p></div>
-<div class="panel" style="overflow-x:auto"><table class="ut"><thead><tr><th>الاسم</th><th>الدور</th><th>الرمز</th><th>الحالة</th><th></th></tr></thead><tbody id="uB"><tr><td colspan="5" class="empty">جاري التحميل…</td></tr></tbody></table></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">الموظفين</h2><button class="btn" id="sfNew" type="button">+ موظف جديد</button></div>
+<form id="sfF" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;border:1px dashed var(--line);border-radius:12px;padding:14px">
+<label class="f">الاسم<input class="in" id="sfN" required></label>
+<label class="f">القسم<select class="in" id="sfD"><option>الترويج</option><option>البرمجة</option><option>الاستوديو</option><option>الكول سنتر</option><option>المنصور</option><option>الإدارة</option></select></label>
+<label class="f">الراتب الأساسي (بالألف)<input class="in" id="sfB" type="number" min="1" step="any" inputmode="decimal" placeholder="مثلاً 600" required></label>
+<label class="f">اسمه بقسم الرواتب بخاص جدا<input class="in" id="sfK" list="sfKs" placeholder="نفس الاسم إذا فارغ"><datalist id="sfKs"></datalist></label>
+<label class="f" style="grid-column:1/-1">رابط شريط راتبه<input class="in" id="sfU" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/..."></label>
+<div style="grid-column:1/-1;display:flex;gap:8px"><button class="btn" id="sfS" type="submit">حفظ</button><button class="btn ghost" id="sfX" type="button">إلغاء</button></div>
+</form>
+<p class="msg" id="sfMsg" role="status" style="margin:0"></p>
+<div style="overflow-x:auto"><table class="ut"><thead><tr><th>الاسم</th><th>القسم</th><th>الأساسي</th><th>بخاص جدا</th><th>الشريط</th><th>الحالة</th><th></th></tr></thead><tbody id="sfT"><tr><td colspan="7" class="empty">جاري التحميل…</td></tr></tbody></table></div>
+</div>
+<div class="panel" style="flex:none">
+<h2 style="margin:0">الرموز</h2>
+<table class="ut"><tbody>
+<tr><td style="width:40%"><b>إنت والمديرة</b><br><small style="color:var(--mute)">كلشي</small></td><td>يتغير من Apps Script، كلّمني إذا تريد تغيّره.</td></tr>
+<tr><td><b>الإداريين</b><br><small style="color:var(--mute)">شهد، مريم، سبا، سلى – أعمدة التواريخ</small></td><td>يتغير من Apps Script، كلّمني إذا تريد تغيّره.</td></tr>
+<tr><td><b>الموظفين</b><br><small style="color:var(--mute)">البرمجة والترويج – عمود اليوم بس</small></td><td><form id="pcF" style="display:flex;gap:8px;flex-wrap:wrap"><input class="in" id="pcP" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد (4–8 أرقام)" style="max-width:220px"><button class="btn" id="pcS" type="submit">تغيير</button></form><p class="msg" id="pcMsg" role="status" style="margin:4px 0 0"></p></td></tr>
+</tbody></table>
+</div>
 <div class="panel" style="flex:none" id="lkP">
 <h2 style="margin:0">ملفات الأشهر</h2>
 <p style="margin:0;font-size:14px;color:var(--mute)" id="lkNow">جاري التحميل…</p>
@@ -1465,36 +1477,38 @@ $('slF').addEventListener('submit', async (ev) => {
 });
 
 
-// ---------- رموز الموظفين (للمالك بس) ----------
-const ROLE_AR = {staff: 'موظف', office: 'إداري', manager: 'المديرة'};
-function renderUsers(list){
-  const b = $('uB'); b.textContent = '';
-  if (!list.length) { const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.className = 'empty'; td.textContent = 'ماكو موظفين بعد. ضيف أول موظف من فوك.'; return; }
-  list.forEach(u => { const tr = b.insertRow();
-    tr.insertCell().textContent = u.name; tr.insertCell().textContent = ROLE_AR[u.role] || u.role;
-    tr.insertCell().textContent = u.hasPin ? '••••' + u.pinEnd : '—';
-    const st = tr.insertCell(); st.textContent = u.active ? 'فعال' : 'موقوف'; st.className = u.active ? 'pos' : 'neg';
-    const c = tr.insertCell(); const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'sdel'; tg.textContent = u.active ? 'إيقاف' : 'تفعيل';
-    tg.addEventListener('click', () => saveUser({name: u.name, role: u.role, active: !u.active}));
-    const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'sdel'; ed.textContent = 'تعديل'; ed.style.marginInlineStart = '6px';
-    ed.addEventListener('click', () => { $('uN').value = u.name; $('uR').value = u.role; $('uP').value = ''; $('uP').focus(); });
-    c.append(tg, ed); });
-}
-async function saveUser(o){
-  const m = $('uMsg'); m.className = 'msg'; m.textContent = 'جاري الحفظ…';
-  try { renderUsers((await api('userSave', o)).users || []); m.className = 'msg ok'; m.textContent = 'انحفظ ✓'; return true; }
-  catch (e) { m.className = 'msg err'; m.textContent = errText(e); return false; }
+// ---------- الموظفين والرموز (للمالك) ----------
+let SF = [], sfEdit = '';
+const sfShow = (o) => { $('sfF').hidden = false; $('sfN').value = o ? o.n : ''; $('sfD').value = o ? o.dept : 'الترويج'; $('sfB').value = o ? o.base : ''; $('sfK').value = o ? o.k : ''; $('sfU').value = ''; $('sfU').placeholder = o ? 'اتركه فارغ إذا ما تغيّر' : 'https://docs.google.com/spreadsheets/d/...'; sfEdit = o ? o.n : ''; $('sfN').focus(); };
+const msgSf = (k, t) => { $('sfMsg').className = 'msg ' + k; $('sfMsg').textContent = t; };
+function renderStaff(){
+  const b = $('sfT'); b.textContent = '';
+  SF.forEach(x => { const tr = b.insertRow(); if (!x.active) tr.style.opacity = '.55';
+    [x.n, x.dept, x.base, x.k].forEach(v => { tr.insertCell().textContent = v; });
+    const l = tr.insertCell(); const a = document.createElement('a'); a.href = 'https://docs.google.com/spreadsheets/d/' + x.id + '/edit'; a.target = '_blank'; a.rel = 'noopener'; a.className = 'lnk'; a.textContent = 'فتح'; l.append(a);
+    const st = tr.insertCell(); st.textContent = x.active ? 'شغال' : 'بطل'; st.className = x.active ? 'pos' : 'neg';
+    const c = tr.insertCell(); const e = document.createElement('button'); e.type = 'button'; e.className = 'sdel'; e.textContent = 'تعديل'; e.addEventListener('click', () => sfShow(x));
+    const t = document.createElement('button'); t.type = 'button'; t.className = 'sdel'; t.style.marginInlineStart = '6px'; t.textContent = x.active ? 'بطل' : 'رجّعه';
+    t.addEventListener('click', async () => { if (x.active && !t.dataset.sure) { t.dataset.sure = 1; t.classList.add('sure'); t.textContent = 'متأكد؟'; return; } t.disabled = true;
+      try { SF = (await api('staffSave', {name: x.n, onlyStatus: true, active: !x.active})).staff; renderStaff(); SAL = null; msgSf('ok', x.active ? 'انشال ' + x.n + ' من الرواتب. ملفه يبقى محفوظ.' : 'رجع ' + x.n + ' للرواتب.'); } catch (er) { t.disabled = false; msgSf('err', errText(er)); } });
+    c.append(e, t); });
 }
 async function usersGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  const dl = $('uNames'); if (!dl.options.length) ['ايلاف','شهد','مينا','هدير','زهراء محمد','نور كريم','زينب','تبارك','مريم ادارة','كاني','رغد','انور','مريم مودل','سجاد','سبا ادارة','سلى مبيعات'].forEach(n => dl.append(new Option(n)));
   loadLinks();
-  try { renderUsers((await api('users')).users || []); } catch (e) { $('uB').textContent = ''; const tr = $('uB').insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.className = 'empty'; td.textContent = errText(e); }
+  try { const j = await api('staffAll'); SF = j.staff || []; renderStaff(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); }
+  catch (e) { $('sfT').textContent = ''; const tr = $('sfT').insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.className = 'empty'; td.textContent = errText(e); }
 }
-$('uF').addEventListener('submit', async (ev) => { ev.preventDefault(); $('uS').disabled = true;
-  const ok = await saveUser({name: $('uN').value.trim(), role: $('uR').value, pin: $('uP').value.trim(), active: true});
-  if (ok) { $('uN').value = ''; $('uP').value = ''; $('uR').value = 'staff'; } $('uS').disabled = false; });
-
+$('sfNew').addEventListener('click', () => sfShow(null));
+$('sfX').addEventListener('click', () => { $('sfF').hidden = true; });
+$('sfF').addEventListener('submit', async (ev) => { ev.preventDefault(); $('sfS').disabled = true; msgSf('', 'جاري الفحص والحفظ…');
+  try { SF = (await api('staffSave', {oldName: sfEdit, name: $('sfN').value.trim(), dept: $('sfD').value, base: $('sfB').value, k: $('sfK').value.trim() || $('sfN').value.trim(), url: $('sfU').value.trim(), active: true})).staff;
+    renderStaff(); $('sfF').hidden = true; SAL = null; msgSf('ok', 'انحفظ ✓ يطلع بصفحة أشرطة الرواتب.'); }
+  catch (e) { msgSf('err', errText(e)); } finally { $('sfS').disabled = false; } });
+$('pcF').addEventListener('submit', async (ev) => { ev.preventDefault(); const v = $('pcP').value.trim(); const m = $('pcMsg');
+  if (!/^\d{4,8}$/.test(v)) { m.className = 'msg err'; m.textContent = 'الرمز لازم أرقام من 4 لـ 8'; return; }
+  $('pcS').disabled = true; try { await api('userSave', {name: 'الموظفين', role: 'staff', pin: v, active: true}); m.className = 'msg ok'; m.textContent = 'تغيّر ✓ بلّغ الموظفين بالرمز الجديد.'; $('pcP').value = ''; }
+  catch (e) { m.className = 'msg err'; m.textContent = errText(e); } finally { $('pcS').disabled = false; } });
 
 // ---------- ربط ملفات الأشهر (للمالك) ----------
 function renderLinks(L){
