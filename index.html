@@ -176,8 +176,24 @@ button,input,select{font:inherit;color:inherit}
 <label class="f q">بحث<input class="in" id="clQ" type="search" placeholder="الشركة، العميل أو الرقم"></label>
 <label class="f">الموظفة<select class="in" id="clStaff"><option value="">الكل</option></select></label>
 <label class="f">التحويل<select class="in" id="clBranch"><option value="">الكل</option><option>زيونة</option><option>منصور</option><option>اونلاين</option></select></label>
-<label class="f">الترتيب<select class="in" id="clSort"><option value="new">الأحدث أولاً</option><option value="old">بلا متابعة من فترة</option><option value="sheet">ترتيب الشيت</option></select></label>
+<label class="f">الترتيب<select class="in" id="clSort"><option value="sheet">ترتيب الشيت</option><option value="new">الأحدث أولاً</option><option value="old">بلا متابعة من فترة</option></select></label>
 </div>
+<style>
+.shw{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:12px;background:#fff}
+.sh{border-collapse:separate;border-spacing:0;font-size:13px;color:#1E1A28;min-width:100%}
+.sh th,.sh td{border-bottom:1px solid #D9DCE3;border-left:1px solid #E6E8EE;padding:5px 7px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:start}
+.sh thead th{position:sticky;top:0;z-index:3;background:#2B2137;color:#fff;font-weight:600}
+.sh .c0{position:sticky;right:0;z-index:2;min-width:150px;font-weight:600}
+.sh thead .c0{z-index:4}
+.sh td.c0{background:inherit}
+.sh tr.sec td{background:#EDEFF4;font-weight:700;color:#2B2137}
+.sh td.d{min-width:90px;max-width:160px}.sh td.today,.sh th.today{outline:2px solid #B3202A;outline-offset:-2px}
+.sh td.ed{cursor:pointer}.sh td.ed:hover{box-shadow:inset 0 0 0 2px #2B2137}
+.sh td.ro{cursor:default}
+.shnote{font-size:13px;color:var(--mute);margin:0}
+</style>
+<p class="shnote" id="shNote"></p>
+<div class="shw" id="shW"><table class="sh" id="shT"><tbody><tr><td class="empty">جاري التحميل…</td></tr></tbody></table></div>
 <style>
 .colors{display:flex;flex-wrap:wrap;gap:10px}
 .cbtn{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 16px 6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
@@ -216,7 +232,7 @@ button,input,select{font:inherit;color:inherit}
 <div style="grid-column:1/-1;display:flex;gap:8px"><button class="btn" type="submit" id="dEditSave">حفظ التعديل</button><button class="btn ghost" type="button" id="dEditX">إلغاء</button></div>
 </form>
 <div style="display:flex;flex-direction:column;gap:8px">
-<label class="f" id="dDayW" hidden>يوم المتابعة<select class="in" id="dDay"></select></label>
+<label class="f" id="dDayW" hidden>يوم المتابعة<select class="in" id="dNoteDay"></select></label>
 <label class="f"><span>متابعة يوم <span id="dToday"></span></span><input class="in" id="dNote" placeholder="اكتب الملاحظة"></label>
 <div class="qs" id="dQuick"></div>
 <button class="btn" id="dSave" type="button">حفظ المتابعة</button>
@@ -972,24 +988,38 @@ function renderClients(){
     && (!clColor || c.color === clColor) && (!clStat || (clStat === '__none' ? !c.last : (c.last && c.last.v === clStat))));
   if (so === 'new') list = list.slice().sort((a, b) => pd(b.date) - pd(a.date));
   if (so === 'old') list = list.slice().sort((a, b) => (a.last ? a.last.d : 0) - (b.last ? b.last.d : 0));
-  const box = $('clList'); box.textContent = '';
-  const filtered = !!(q || st || br || clColor || clStat); box.hidden = false;
-  if (!filtered) { box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ابحث باسم العميل أو الشركة أو الرقم، أو اختار لون أو حالة، حتى تطلع العملاء وتكتب المتابعة.'})); $('clMore').hidden = true; return; }
-  if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ماكو عملاء بهالفلتر.'}));
-  list.slice(0, clShown).forEach(c => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'cc'; if (c.rgb) b.style.borderInlineStart = '6px solid rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')';
-    const t = document.createElement('div'); t.className = 't';
-    const n = document.createElement('b'); n.textContent = c.co || c.cl;
-    const tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = c.br || '—';
-    tg.setAttribute('style', c.br === 'زيونة' ? TAGS.zayouna[1] : c.br === 'منصور' ? TAGS.mansour[1] : TAGS.online[1]);
-    t.append(n, tg);
-    const s1 = document.createElement('div'); s1.className = 's'; s1.textContent = [c.cl, c.work].filter(Boolean).join(' · ');
-    const s2 = document.createElement('div'); s2.className = 's'; s2.textContent = (c.sec || c.staff) + (c.date ? ' · بدأ ' + c.date : '');
-    const st2 = document.createElement('span'); st2.className = 'st' + (c.last ? '' : ' none'); st2.textContent = c.last ? '12/' + c.last.d + ' – ' + c.last.v : 'ماكو متابعة هالشهر';
-    b.append(t, s1, s2, st2); b.addEventListener('click', () => openClient(c)); box.append(b);
-  });
-  $('clMore').hidden = true;
+  renderSheet(list);
 }
+function canEditDay(d){ const t = todayD(); return ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office' || (ROLE === 'staff' && t.m === 12 && d === t.d); }
+function renderSheet(list){
+  const T = $('shT'); T.textContent = ''; const t = todayD();
+  const hd = T.createTHead().insertRow();
+  const cols = ['اسم الشركة', 'التحويل', 'اسم العميل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة', 'تأكيد الهوية'];
+  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (!i) th.className = 'c0'; hd.append(th); });
+  for (let d = 1; d <= 31; d++) { const th = document.createElement('th'); th.textContent = '12-' + d; if (t.m === 12 && d === t.d) th.className = 'today'; hd.append(th); }
+  const th = document.createElement('th'); th.textContent = 'الانتهاء'; hd.append(th);
+  const body = T.createTBody(); let sec = null;
+  const sorted = $('clSort').value === 'sheet' ? list.slice().sort((a, b) => a.row - b.row) : list;
+  if (!sorted.length) { const r = body.insertRow(); const c = r.insertCell(); c.colSpan = 40; c.className = 'empty'; c.textContent = 'ماكو عملاء بهالفلتر.'; }
+  sorted.forEach(c => {
+    if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; const h = r.insertCell(); h.className = 'c0'; h.textContent = c.sec || '—'; const f = r.insertCell(); f.colSpan = 39; }
+    const r = body.insertRow(); const bg = c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'; r.style.background = bg;
+    [c.co, c.br0 || c.br, c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
+      const td = r.insertCell(); td.textContent = v || ''; td.title = v || ''; if (!i) { td.className = 'c0 ed'; td.style.background = bg; td.addEventListener('click', () => openClient(c)); } });
+    for (let d = 1; d <= 31; d++) {
+      const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
+      td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === 12 && d === t.d ? ' today' : '');
+      if (ok) td.addEventListener('click', () => openClient(c, d));
+    }
+    const ex = r.insertCell(); ex.textContent = c.exp || '';
+  });
+  const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
+    : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ: اضغط على خانة اليوم المطلوب.'
+    : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
+  txt($('shNote'), rule);
+  if (!renderSheet.scrolled) { const th = T.querySelector('th.today'); if (th) { const w = $('shW'); w.scrollLeft = th.offsetLeft - w.clientWidth / 2; renderSheet.scrolled = true; } }
+}
+
 
 const CATS = [
   ['تم الترويج', /تم\s*(ال)?ترويج/, 1], ['رفع حملة', /رفع\s*حمل/, 1], ['متابعة', /متا+بع/], ['انتظار منشور', /انتظار\s*منشور/],
@@ -1121,14 +1151,14 @@ function renderDaily(){
   });
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
-function openClient(c){
+function openClient(c, pickDay){
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
     .forEach(([k, v]) => { if (!v) return; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('div'); b.textContent = v; if (k === 'الرقم') b.dir = 'ltr', b.style.textAlign = 'right'; kv.append(a, b); });
   const {m, d} = todayD(); const anyDay = ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office';
-  const ds = $('dDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option('12-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = '12/' + ds.value; }); }
-  $('dDayW').hidden = !anyDay; ds.value = m === 12 ? d : 1; $('dToday').textContent = anyDay ? '12/' + ds.value : m + '/' + d;
+  const ds = $('dNoteDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option('12-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = '12/' + ds.value; }); }
+  $('dDayW').hidden = !anyDay; ds.value = (pickDay || (m === 12 ? d : 1)); $('dToday').textContent = anyDay ? '12/' + ds.value : m + '/' + d;
   $('dEdit').hidden = !(ROLE === 'admin' || ROLE === 'manager'); $('dEditF').hidden = true;
   const ok = m === 12 || anyDay; $('dSave').disabled = !ok; $('dNote').disabled = !ok;
   if (!ok) { $('dMsg').className = 'msg err'; $('dMsg').textContent = 'هذا شيت شهر 12. المتابعة تنكتب بس بأيام شهر 12.'; }
@@ -1146,7 +1176,7 @@ QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'butto
 $('dSave').addEventListener('click', async () => {
   const c = cur, note = $('dNote').value.trim(); if (!c || !note || busy) return;
   const t = todayD(); const anyDay = ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office';
-  const d = anyDay ? Number($('dDay').value) : t.d; if (!anyDay && t.m !== 12) return;
+  const d = anyDay ? Number($('dNoteDay').value) : t.d; if (!anyDay && t.m !== 12) return;
   busy = true; $('dSave').disabled = true; $('dSave').textContent = 'جاري الحفظ…';
   try {
     const val = (await api('saveNote', {row: c.row, co: c.co, ph: c.ph, day: d, note})).result.value;
@@ -1460,8 +1490,8 @@ function setUnlocked(v){
 function applyRole(){
   const adm = ROLE === 'admin';
   $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
-  $('clSheetLink').hidden = !(adm || ROLE === 'manager'); // الشيت نفسه للمالك والمديرة بس
-  { const bf = $('bigFollow'), sheet = adm || ROLE === 'manager';
+  $('clSheetLink').hidden = !adm; // الشيت نفسه للمالك والمديرة بس (نفس الرمز)
+  { const bf = $('bigFollow'), sheet = adm;
     if (!bf.dataset.sheet) bf.dataset.sheet = bf.href;
     bf.href = sheet ? bf.dataset.sheet : '#clients'; if (sheet) bf.target = '_blank'; else bf.removeAttribute('target');
     bf.querySelector('small').textContent = sheet ? 'يفتح شيت المتابعة مباشرة' : 'يفتح صفحة متابعة العملاء'; }

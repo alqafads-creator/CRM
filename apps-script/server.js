@@ -63,7 +63,7 @@ function auth_(pin) {
   if (fails >= 10) throw new Error('محاولات كثيرة. انتظر 10 دقايق.');
   pin = String(pin || '').trim();
   if (pin && pin === ADMIN_PIN) return { role: 'admin', name: '' };
-  if (pin && pin === STAFF_PIN) return { role: 'staff', name: '' };
+  if (pin && pin === STAFF_PIN) return { role: 'office', name: '' }; // رمز الإداريين (شهد، مريم، سبا، سلى): كل أعمدة التواريخ
   if (pin) { const u = userRows_().find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: u.name }; }
   cache.put('fails', String(fails + 1), 600);
   throw new Error('الرمز غلط');
