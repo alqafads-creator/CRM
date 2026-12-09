@@ -1577,7 +1577,13 @@ function renderPP(){
       try { const j = await api('userPin', {name: u.name}); pinCell.textContent = j.pin; pinCell.dir = 'ltr'; pinCell.style.color = '#B3202A';
         setTimeout(() => { pinCell.textContent = '••' + u.pinEnd; pinCell.style.color = ''; pv.disabled = false; }, 10000); }
       catch (e) { pv.disabled = false; ppMsg('err', errText(e)); } });
-    c.append(ch, tg, pv); });
+    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'sdel'; dl.style.marginInlineStart = '6px'; dl.textContent = 'حذف'; dl.hidden = !!u.group;
+    dl.addEventListener('click', async () => {
+      if (!dl.dataset.sure) { dl.dataset.sure = 1; dl.classList.add('sure'); dl.textContent = 'متأكد؟'; setTimeout(() => { if (dl.isConnected && !dl.disabled) { delete dl.dataset.sure; dl.classList.remove('sure'); dl.textContent = 'حذف'; } }, 4000); return; }
+      dl.disabled = true;
+      try { PP = (await api('userSave', {name: u.name, role: u.role, remove: true})).users || []; renderPP(); ppMsg('ok', 'انحذف ' + u.name + ' ورمزه.'); }
+      catch (e) { dl.disabled = false; delete dl.dataset.sure; dl.classList.remove('sure'); dl.textContent = 'حذف'; ppMsg('err', errText(e)); } });
+    c.append(ch, tg, pv, dl); });
 }
 async function loadPP(){
   const dl = $('ppNames'); if (!dl.options.length && typeof SF !== 'undefined') SF.filter(x => x.active).forEach(x => dl.append(new Option(x.n))); $('ppN').addEventListener('input', () => { const g = GROUP_NAMES.includes($('ppN').value.trim()); $('ppR').disabled = g; });

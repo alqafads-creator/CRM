@@ -607,6 +607,7 @@ function users_() {
 }
 function userSave_(p) {
   const name = String(p.name || '').trim(); if (!name) throw new Error('اكتب الاسم');
+  if (GROUPS_[name] && p.remove) { p.remove = false; p.active = false; } // الرمز المشترك ما ينحذف حتى ما يرجع القديم، ينوقف بس
   const role = GROUPS_[name] || (['admin', 'manager', 'office', 'staff'].indexOf(p.role) >= 0 ? p.role : 'staff'); // المالك بس يوصل هنا (need_ admin)
   const pin = String(p.pin || '').trim();
   if (pin && !/^\d{4,8}$/.test(pin)) throw new Error('الرمز لازم يكون أرقام، من 4 لـ 8');
@@ -617,7 +618,7 @@ function userSave_(p) {
     const all = userRows_();
     if (pin && all.some(u => u.pin === pin && u.name !== name)) throw new Error('هذا الرمز مستخدم لموظف ثاني، اختار غيره');
     // ما نخلي النظام بدون مدير: لازم يبقى رمز مدير واحد شغال على الأقل
-    const after = all.map(u => u.name === name ? { role: role, active: p.active !== false, pin: pin || u.pin } : u);
+    const after = p.remove ? all.filter(u => u.name !== name) : all.map(u => u.name === name ? { role: role, active: p.active !== false, pin: pin || u.pin } : u);
     if (!after.some(u => (u.role === 'admin' || u.role === 'manager') && u.active && u.pin) && all.some(u => (u.role === 'admin' || u.role === 'manager') && u.active && u.pin)) throw new Error('لازم يبقى رمز مدير واحد شغال على الأقل، حتى ما تنقفل برا النظام');
     const vals = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues() : [];
     const i = vals.findIndex(r => r[0].trim() === name);
