@@ -1093,6 +1093,19 @@ function showInvoice(r, x){
     if (c) { line('الخدمة (من المتابعة)', c.work); line('الموظفة', c.sec || c.staff); }
     line('ملاحظة', 'هذا الوصل انحفظ قبل تفعيل سجل الوصولات، فتفاصيل الفاتورة الكاملة مو موجودة.');
   }
+  if (ROLE === 'admin') {
+    const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'sdel'; cb.style.cssText = 'align-self:flex-start;margin-top:6px'; cb.textContent = 'إلغاء الوصل';
+    const msg = document.createElement('div'); msg.className = 'msg'; msg.setAttribute('role', 'status');
+    cb.addEventListener('click', async () => {
+      if (!cb.dataset.sure) { cb.dataset.sure = '1'; cb.classList.add('sure'); cb.textContent = 'متأكد؟ ينمسح من كل الشيتات'; setTimeout(() => { if (cb.isConnected && cb.dataset.sure && !cb.disabled) { delete cb.dataset.sure; cb.classList.remove('sure'); cb.textContent = 'إلغاء الوصل'; } }, 5000); return; }
+      cb.disabled = true; cb.textContent = 'جاري الإلغاء…';
+      const d = Number($('tdDay').value) || todayD().d;
+      try { const res = (await api('cancelReceipt', {iso: '2026-12-' + String(d).padStart(2, '0'), no: (x.inv && x.inv.no) || '', br: x.br, row: x.row, name: x.name})).result;
+        msg.className = 'msg ok'; msg.textContent = 'انلغى الوصل ✓\n' + (res.done || []).join('\n'); msg.style.whiteSpace = 'pre-line'; cb.remove(); clLoaded = false; dbLoaded = false; setTimeout(loadReceiptsDay, 2500); }
+      catch (e) { cb.disabled = false; delete cb.dataset.sure; cb.classList.remove('sure'); cb.textContent = 'إلغاء الوصل'; msg.className = 'msg err'; msg.textContent = errText(e); }
+    });
+    w.append(cb, msg);
+  }
   r.after(w);
 }
 $('rcRe').addEventListener('click', loadReceiptsDay);

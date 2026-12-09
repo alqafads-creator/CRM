@@ -40,6 +40,7 @@ function doPost(e) {
     if (a === 'colors') return out_({ ok: true, colors: colors_() });
     if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p) });
+    if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
     if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
     if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
     if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }
@@ -164,7 +165,7 @@ function saveReceipt_(d) {
     const date = new Date(parts[0], parts[1] - 1, parts[2]);
     const month = parts[1];
     const b = BLOCKS[d.transfer]; if (!b) throw new Error('نوع التحويل غير معروف');
-    const done = [];
+    const done = []; const U = { followNew: [] }; // سجل التراجع (لإلغاء الوصل)
     const groups = (d.pay && d.pay.rows && d.pay.rows.length) ? null : splitWork_(d);
     const CHECK_RE = /فحص\s*منص/;
     const its = (d.items && d.items.length) ? d.items.filter(x => String(x.work || '').trim()) : [];
@@ -207,14 +208,15 @@ function saveReceipt_(d) {
     if (i < 0) throw new Error('ما بقى سطر فارغ بالقسم');
     const rowNo = first + i;
     tab.getRange(rowNo, b.col, 1, 3).setValues([[d.client || d.company, date, Number(d.paidK) || 0]]);
+    U.money = { id: moneyId, tab: tab.getName(), row: rowNo, col: b.col, name: String(d.client || d.company) };
     no = b.pre + '-' + (String(seqs[i][0]).trim() || (i + 1));
     done.push('خاص جدا ← ' + tab.getName() + '، سطر ' + rowNo);
     }
 
     // تسديد مديونية: ننقص من شيت ادارة مهام، ونلوّن، وننهي
     if (d.pay && d.pay.rows && d.pay.rows.length) {
-      done.push.apply(done, payDebt_(d));
-      logReceipt_(d, no, 'تسديد');
+      done.push.apply(done, payDebt_(d, U));
+      logReceipt_(d, no, 'تسديد', U);
       return { no: no, done: done };
     }
 
@@ -228,6 +230,7 @@ function saveReceipt_(d) {
       let own = 'promo'; for (let k = row - 2; k >= 0; k--) if (isHdr_(above[k])) { own = hdrDept_(above[k][4]) || 'promo'; break; }
       const mine = groups[own], rest = ['promo', 'prog', 'studio'].filter(x => x !== own && groups[x].length);
       if (mine.length || !rest.length) {
+        U.followUpd = { row: row, co: String(d.followCo || ''), ph: String(d.phone || ''), prev: fs.getRange(row, 2, 1, 6).getValues()[0], prevBg: fs.getRange(row, 1).getBackground(), dayCol: 8 + parts[2], prevDay: fs.getRange(row, 8 + parts[2]).getValue() };
         const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
         const newWork = mine.join(' + ');
         const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
@@ -244,11 +247,11 @@ function saveReceipt_(d) {
         }
         done.push('المتابعة ← تحديث سطر العميل ' + row + note);
       }
-      rest.forEach(dep => done.push(addFollowRow_(fs, dep, d.staff, [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)], color)));
+      rest.forEach(dep => { const v = [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)]; done.push(addFollowRow_(fs, dep, d.staff, v, color)); U.followNew.push(v.slice(0, 5)); });
     } else if (d.toFollow) {
       const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
-      ['promo', 'prog', 'studio'].filter(x => groups[x].length).forEach(dep =>
-        done.push(addFollowRow_(fs, dep, d.staff, [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)], color)));
+      ['promo', 'prog', 'studio'].filter(x => groups[x].length).forEach(dep => { const v = [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)];
+        done.push(addFollowRow_(fs, dep, d.staff, v, color)); U.followNew.push(v.slice(0, 5)); });
     }
 
     // 3) المديونية ← إذا أكو متبقي
@@ -260,9 +263,10 @@ function saveReceipt_(d) {
       const restTxt = Math.round(Number(d.rest)).toLocaleString('en-US').replace(/,/g, '.');
       ds.getRange(dr, 1, 1, 5).setValues([[d.company, b.short, d.client, restTxt, ['وصل ' + no, month + '/' + parts[2], d.work, d.staff].filter(String).join(' · ')]]);
       ds.getRange(dr, 1, 1, 5).setBackground(COLOR_OWE);
+      U.debt = { row: dr, co: String(d.company || ''), cl: String(d.client || '') };
       done.push('المديونية ← سطر ' + dr);
     }
-    logReceipt_(d, no, checkOnly ? 'فحص' : (d.followRow ? 'قديم' : 'جديد'));
+    logReceipt_(d, no, checkOnly ? 'فحص' : (d.followRow ? 'قديم' : 'جديد'), U);
     return { no: no, done: done };
   } finally { lock.releaseLock(); }
 }
@@ -328,13 +332,15 @@ function archiveClient_(id) {
 
 
 // ---------- تسديد المديونية ----------
-function payDebt_(d) {
+function payDebt_(d, U) {
+  if (U) U.pay = [];
   const out = [], ds = SpreadsheetApp.openById(DEBT_ID).getSheetByName(DEBT_TAB);
   let left = Math.round(Number(d.paid) || 0), remainAll = 0;
   d.pay.rows.forEach(r => {
     const row = Number(r.row);
     const cur = ds.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(r.co || '').trim() || cur[2].trim() !== String(r.cl || '').trim()) { out.push('سطر المديونية ' + row + ' تحرّك، ما انلمس'); remainAll += Number(r.iqd) || 0; return; }
+    if (U) U.pay.push({ row: row, co: cur[0].trim(), cl: cur[2].trim(), prev: cur[3], prevBg: ds.getRange(row, 1).getBackground() });
     const owed = Math.round(Number(r.iqd) || 0);
     const pay = Math.min(left, owed); left -= pay;
     const rem = owed - pay; remainAll += rem;
@@ -350,6 +356,7 @@ function payDebt_(d) {
   });
   if (d.followRow) {
     const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+    if (U) U.payFollow = { row: Number(d.followRow), co: String(d.followCo || ''), ph: String(d.followPh || ''), prevBg: fs.getRange(Number(d.followRow), 1).getBackground() };
     fs.getRange(Number(d.followRow), 1, 1, FOLLOW_COLS).setBackground(remainAll > 0 ? COLOR_OWE : COLOR_OK);
     out.push('المتابعة ← سطر العميل صار ' + (remainAll > 0 ? 'أصفر (بقى عليه ' + remainAll.toLocaleString('en-US') + ')' : 'أبيض'));
   }
@@ -497,10 +504,10 @@ function logSheet_() {
   }
   return sh;
 }
-function logReceipt_(d, no, kind) {
+function logReceipt_(d, no, kind, U) {
   try {
     logSheet_().appendRow([new Date(), no, String(d.iso || ''), (BLOCKS[d.transfer] || {}).short || '', d.client || '', d.company || '', d.phone || '',
-      d.work || '', JSON.stringify(d.items || []), Number(d.total) || 0, Number(d.disc) || 0, Number(d.paid) || 0, Number(d.rest) || 0, d.staff || '', kind, d.note || '']);
+      d.work || '', JSON.stringify(d.items || []), Number(d.total) || 0, Number(d.disc) || 0, Number(d.paid) || 0, Number(d.rest) || 0, d.staff || '', kind, d.note || '', JSON.stringify(U || {})]);
   } catch (e) { /* السجل ما يوكف الحفظ */ }
 }
 function receiptsDay_(p) {
@@ -593,5 +600,66 @@ function saveRow_(p) {
     const map = { co: 1, br: 2, cl: 3, ph: 4, work: 5, date: 6, staff: 7, idc: 8, exp: FOLLOW_COLS };
     Object.keys(f).forEach(k => { if (map[k]) sh.getRange(row, map[k]).setValue(String(f[k] == null ? '' : f[k])); });
     return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+
+// ================= إلغاء وصل (للمالك والمديرة) =================
+function findFollowRow_(fs, co, ph, hint) {
+  const v = fs.getRange(1, 1, fs.getLastRow(), 4).getDisplayValues();
+  const ok = (k) => v[k] && v[k][0].trim() === String(co).trim() && v[k][3].trim() === String(ph).trim();
+  if (hint && ok(hint - 1)) return hint;
+  for (let d = 1; d < 60; d++) { if (ok(hint - 1 + d)) return hint + d; if (ok(hint - 1 - d)) return hint - d; }
+  const k = v.findIndex((r, i) => ok(i)); return k >= 0 ? k + 1 : 0;
+}
+function cancelReceipt_(p) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const out = []; const iso = String(p.iso || ''); const no = String(p.no || '');
+    const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName(LOG_TAB);
+    let li = -1, r = null, U = null;
+    if (lg && lg.getLastRow() > 1 && no) {
+      const rows = lg.getRange(2, 1, lg.getLastRow() - 1, 17).getValues();
+      li = rows.findIndex(x => String(x[1]) === no && String(x[2]) === iso && String(x[14]).indexOf('ملغي') < 0);
+      if (li >= 0) { r = rows[li]; try { U = JSON.parse(r[16] || '{}'); } catch (e) { U = {}; } }
+    }
+    // 1) خاص جدا
+    const m = U && U.money ? U.money : (p.br && p.row ? (() => { const k = Object.keys(BLOCKS).find(x => BLOCKS[x].short === p.br); const parts = iso.split('-').map(Number); let pm = parts[1], py = parts[0]; if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
+        const id = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? MONEY_NEXT_ID : ''); const t = id && SpreadsheetApp.openById(id).getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
+        return k && t ? { id: id, tab: t.getName(), row: Number(p.row), col: BLOCKS[k].col, name: String(p.name || '') } : null; })() : null);
+    if (m) {
+      const t = SpreadsheetApp.openById(m.id).getSheetByName(m.tab); const c = t.getRange(m.row, m.col, 1, 3);
+      if (String(c.getDisplayValues()[0][0]).trim() === String(m.name).trim()) { c.clearContent(); out.push('خاص جدا ← انمسح سطر ' + m.row); }
+      else out.push('خاص جدا ← السطر تغيّر، ما انلمس');
+    }
+    // 2) المديونية
+    const ds = SpreadsheetApp.openById(DEBT_ID).getSheetByName(DEBT_TAB);
+    if (U && U.debt) {
+      const cur = ds.getRange(U.debt.row, 1, 1, 5).getDisplayValues()[0];
+      if (cur[0].trim() === U.debt.co.trim() && cur[2].trim() === U.debt.cl.trim()) { ds.getRange(U.debt.row, 1, 1, 5).clearContent().setBackground(null); out.push('المديونية ← انمسح سطر ' + U.debt.row); }
+      else out.push('المديونية ← السطر تغيّر، ما انلمس');
+    } else if (no && !U) {
+      const v = ds.getRange(1, 1, ds.getLastRow(), 5).getDisplayValues();
+      v.forEach((x, k) => { if (String(x[4]).indexOf('وصل ' + no + ' ·') === 0) { ds.getRange(k + 1, 1, 1, 5).clearContent().setBackground(null); out.push('المديونية ← انمسح سطر ' + (k + 1)); } });
+    }
+    if (U && U.pay) U.pay.forEach(x => { const cur = ds.getRange(x.row, 1, 1, 4).getDisplayValues()[0];
+      if (cur[0].trim() === x.co && cur[2].trim() === x.cl) { ds.getRange(x.row, 4).setValue(x.prev); ds.getRange(x.row, 1, 1, 5).setBackground(x.prevBg); out.push('المديونية ← رجع مبلغ سطر ' + x.row + ' إلى ' + x.prev); } });
+    // 3) المتابعة
+    if (U && (U.followUpd || U.payFollow || (U.followNew && U.followNew.length))) {
+      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      if (U.followNew && U.followNew.length) {
+        const v = fs.getRange(1, 1, fs.getLastRow(), 5).getDisplayValues(); const del = [];
+        U.followNew.forEach(n => { const k = v.findIndex((x, i) => del.indexOf(i) < 0 && x[0].trim() === String(n[0]).trim() && x[2].trim() === String(n[2]).trim() && x[3].trim() === String(n[3]).trim() && x[4].trim() === String(n[4]).trim()); if (k >= 0) del.push(k); });
+        del.sort((a, b) => b - a).forEach(k => { fs.deleteRow(k + 1); out.push('المتابعة ← انمسح سطر ' + (k + 1)); });
+      }
+      if (U.followUpd) { const f = U.followUpd; const row = findFollowRow_(fs, f.co, f.ph, f.row);
+        if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg); out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
+        else out.push('المتابعة ← ما لكيت سطر العميل، صلحه بيدك'); }
+      if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); } }
+    } else if (!U) out.push('المتابعة ← هذا وصل قديم قبل سجل التراجع، صلح سطر المتابعة بيدك إذا انضاف');
+    // 4) السجل
+    if (li >= 0) { lg.getRange(li + 2, 15).setValue('ملغي (' + r[14] + ')'); lg.getRange(li + 2, 16).setValue(String(r[15] || '') + ' | ألغاه ' + ((USER_ && USER_.name) || 'الإدارة') + ' ' + Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM-dd HH:mm')); }
+    else if (lg) lg.appendRow([new Date(), no || '—', iso, p.br || '', p.name || '', '', '', '', '', 0, 0, 0, 0, '', 'ملغي', 'إلغاء وصل قديم بدون تفاصيل', '']);
+    return { done: out };
   } finally { lock.releaseLock(); }
 }
