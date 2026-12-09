@@ -81,7 +81,7 @@ function auth_(pin) {
   if (fails >= 10) throw new Error('محاولات كثيرة. انتظر 10 دقايق.');
   pin = String(pin || '').trim();
   const rows = pin ? userRows_() : [];
-  const set = (role) => rows.some(r => r.role === role && r.active && r.pin && GROUPS_[r.name]); // رمز المجموعة انغيّر من التطبيق
+  const set = (role) => rows.some(r => GROUPS_[r.name] === role); // رمز المجموعة صار بالجدول (انغيّر أو انوقف) فالقديم ما يشتغل
   if (pin) { const u = rows.find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: GROUPS_[u.name] ? '' : u.name }; }
   if (pin && pin === ADMIN_PIN && !set('admin')) return { role: 'admin', name: '' };
   if (pin && pin === STAFF_PIN && !set('office')) return { role: 'office', name: '' }; // رمز الإداريين (شهد، مريم، سبا، سلى): كل أعمدة التواريخ
