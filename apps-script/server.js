@@ -597,10 +597,17 @@ function userRows_() {
   c.put('qaf_users', JSON.stringify(rows), 120);
   return rows;
 }
-function users_() { CacheService.getScriptCache().remove('qaf_users'); return userRows_().map(u => ({ name: u.name, role: u.role, active: u.active, hasPin: !!u.pin, pinEnd: u.pin ? u.pin.slice(-2) : '' })); }
+function users_() {
+  CacheService.getScriptCache().remove('qaf_users');
+  // الرموز المشتركة القديمة تنحفظ بالجدول مرة وحدة حتى تنعرض وتتغير من نفس المكان
+  const rows0 = userRows_(); const sh = usersSheet_(); let added = false;
+  [['المدير', ADMIN_PIN, 'admin'], ['الإداريين', STAFF_PIN, 'office']].forEach(([n, pin, role]) => { if (pin && !rows0.some(r => r.name === n)) { sh.appendRow([n, "'" + pin, role, 'نعم']); added = true; } });
+  if (added) CacheService.getScriptCache().remove('qaf_users');
+  return userRows_().map(u => ({ name: u.name, role: u.role, active: u.active, hasPin: !!u.pin, pinEnd: u.pin ? u.pin.slice(-2) : '', group: !!GROUPS_[u.name] }));
+}
 function userSave_(p) {
   const name = String(p.name || '').trim(); if (!name) throw new Error('اكتب الاسم');
-  const role = ['admin', 'manager', 'office', 'staff'].indexOf(p.role) >= 0 ? p.role : 'staff'; // المالك بس يوصل هنا (need_ admin)
+  const role = GROUPS_[name] || (['admin', 'manager', 'office', 'staff'].indexOf(p.role) >= 0 ? p.role : 'staff'); // المالك بس يوصل هنا (need_ admin)
   const pin = String(p.pin || '').trim();
   if (pin && !/^\d{4,8}$/.test(pin)) throw new Error('الرمز لازم يكون أرقام، من 4 لـ 8');
   if (pin && !GROUPS_[name] && (pin === ADMIN_PIN || pin === STAFF_PIN)) throw new Error('هذا الرمز مستخدم، اختار غيره');
@@ -609,6 +616,9 @@ function userSave_(p) {
     const sh = usersSheet_(); CacheService.getScriptCache().remove('qaf_users');
     const all = userRows_();
     if (pin && all.some(u => u.pin === pin && u.name !== name)) throw new Error('هذا الرمز مستخدم لموظف ثاني، اختار غيره');
+    // ما نخلي النظام بدون مدير: لازم يبقى رمز مدير واحد شغال على الأقل
+    const after = all.map(u => u.name === name ? { role: role, active: p.active !== false, pin: pin || u.pin } : u);
+    if (!after.some(u => (u.role === 'admin' || u.role === 'manager') && u.active && u.pin) && all.some(u => (u.role === 'admin' || u.role === 'manager') && u.active && u.pin)) throw new Error('لازم يبقى رمز مدير واحد شغال على الأقل، حتى ما تنقفل برا النظام');
     const vals = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues() : [];
     const i = vals.findIndex(r => r[0].trim() === name);
     if (p.remove) { if (i >= 0) sh.deleteRow(i + 2); }

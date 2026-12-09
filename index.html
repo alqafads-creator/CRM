@@ -366,16 +366,15 @@ button,input,select{font:inherit;color:inherit}
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>الرموز الشخصية، وملفات الأشهر.</p></div></div>
 <div class="panel" style="flex:none">
 <h2 style="margin:0">رموز شخصية</h2>
-<p style="margin:0;font-size:13px;color:var(--mute)">كل شخص برمزه وصلاحيته: <b>موظف</b> يشوف متابعة العملاء (عمود اليوم) وشريط راتبه بس، <b>إداري</b> التواريخ ورقم العميل والوصل والمديونية، <b>مدير</b> كلشي. وكل شي يكتبه ينكتب عليه اسمه.</p>
+<p style="margin:0;font-size:13px;color:var(--mute)">رموز الكل: المدراء والإداريين والموظفين، والرموز المشتركة القديمة. كل شخص برمزه وصلاحيته: <b>موظف</b> يشوف متابعة العملاء (عمود اليوم) وشريط راتبه بس، <b>إداري</b> التواريخ ورقم العميل والوصل والمديونية، <b>مدير</b> كلشي. وكل شي يكتبه ينكتب عليه اسمه.</p>
 <form id="ppF" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<select class="in" id="ppN" style="max-width:200px" required><option value="">اختار الموظف…</option></select>
+<input class="in" id="ppN" list="ppNames" style="max-width:200px" placeholder="اختار أو اكتب الاسم" required><datalist id="ppNames"></datalist>
 <select class="in" id="ppR" style="max-width:150px"><option value="staff">موظف</option><option value="office">إداري</option><option value="admin">مدير</option></select>
 <input class="in" id="ppA" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز" style="max-width:150px">
 <input class="in" id="ppB" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:150px">
 <button class="btn" id="ppS" type="submit">حفظ</button></form>
 <p class="msg" id="ppMsg" role="status" style="margin:0"></p>
 <table class="ut"><thead><tr><th>الاسم</th><th>الصلاحية</th><th>الرمز</th><th>الحالة</th><th></th></tr></thead><tbody id="ppT"><tr><td colspan="5" class="empty">جاري التحميل…</td></tr></tbody></table>
-<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px"><span style="font-size:14px">رمز الموظفين المشترك: <b id="shSt">…</b></span><button class="sdel" type="button" id="shT">إيقاف المشترك</button></div>
 </div>
 <div class="panel" style="flex:none" id="lkP">
 <h2 style="margin:0">ملفات الأشهر</h2>
@@ -1563,13 +1562,13 @@ const GROUP_NAMES = ['المدير', 'الإداريين', 'الموظفين'];
 let PP = [];
 const ppMsg = (k, t) => { $('ppMsg').className = 'msg ' + k; $('ppMsg').textContent = t; };
 function renderPP(){
-  const b = $('ppT'); b.textContent = ''; const list = PP.filter(u => !GROUP_NAMES.includes(u.name));
+  const b = $('ppT'); b.textContent = ''; const order = {admin: 0, manager: 0, office: 1, staff: 2}; const list = PP.slice().sort((x, y) => (order[x.role] - order[y.role]) || (y.group - x.group));
   if (!list.length) { const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.className = 'empty'; td.textContent = 'ماكو رموز شخصية بعد.'; }
   list.forEach(u => { const tr = b.insertRow(); if (!u.active) tr.style.opacity = '.55';
-    tr.insertCell().textContent = u.name; tr.insertCell().textContent = ({staff: 'موظف', office: 'إداري', admin: 'مدير', manager: 'المديرة'})[u.role] || u.role; tr.insertCell().textContent = u.hasPin ? '••' + u.pinEnd : '—';
+    tr.insertCell().textContent = u.name + (u.group ? ' (مشترك)' : ''); tr.insertCell().textContent = ({staff: 'موظف', office: 'إداري', admin: 'مدير', manager: 'المديرة'})[u.role] || u.role; tr.insertCell().textContent = u.hasPin ? '••' + u.pinEnd : '—';
     const st = tr.insertCell(); st.textContent = u.active ? 'فعال' : 'موقوف'; st.className = u.active ? 'pos' : 'neg';
     const c = tr.insertCell(); const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'sdel'; ch.textContent = 'تعديل';
-    ch.addEventListener('click', () => { $('ppN').value = u.name; $('ppR').value = u.role === 'manager' ? 'admin' : u.role; $('ppA').value = ''; $('ppB').value = ''; $('ppA').focus(); });
+    ch.addEventListener('click', () => { $('ppN').value = u.name; $('ppR').value = u.role === 'manager' ? 'admin' : u.role; $('ppR').disabled = !!u.group; $('ppA').value = ''; $('ppB').value = ''; $('ppA').focus(); });
     const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'sdel'; tg.style.marginInlineStart = '6px'; tg.textContent = u.active ? 'إيقاف' : 'تفعيل';
     tg.addEventListener('click', async () => { tg.disabled = true; try { PP = (await api('userSave', {name: u.name, role: u.role, active: !u.active})).users || []; renderPP(); ppMsg('ok', u.active ? 'انوقف رمز ' + u.name + '.' : 'رجع رمز ' + u.name + '.'); } catch (e) { tg.disabled = false; ppMsg('err', errText(e)); } });
     const pv = document.createElement('button'); pv.type = 'button'; pv.className = 'sdel'; pv.style.marginInlineStart = '6px'; pv.textContent = 'معاينة'; pv.hidden = !u.hasPin;
@@ -1579,11 +1578,9 @@ function renderPP(){
         setTimeout(() => { pinCell.textContent = '••' + u.pinEnd; pinCell.style.color = ''; pv.disabled = false; }, 10000); }
       catch (e) { pv.disabled = false; ppMsg('err', errText(e)); } });
     c.append(ch, tg, pv); });
-  const g = PP.find(u => u.name === 'الموظفين'); const on = g && g.active && g.hasPin;
-  $('shSt').textContent = on ? 'شغال' : 'موقوف'; $('shSt').className = on ? 'pos' : 'neg'; $('shT').textContent = on ? 'إيقاف المشترك' : 'تشغيل المشترك'; $('shT').hidden = !g;
 }
 async function loadPP(){
-  const sel = $('ppN'); if (sel.options.length <= 1 && typeof SF !== 'undefined') SF.filter(x => x.active).forEach(x => sel.append(new Option(x.n + ' – ' + x.dept, x.n)));
+  const dl = $('ppNames'); if (!dl.options.length && typeof SF !== 'undefined') SF.filter(x => x.active).forEach(x => dl.append(new Option(x.n))); $('ppN').addEventListener('input', () => { const g = GROUP_NAMES.includes($('ppN').value.trim()); $('ppR').disabled = g; });
   try { PP = (await api('users')).users || []; renderPP(); } catch (e) { ppMsg('err', errText(e)); }
 }
 $('ppF').addEventListener('submit', async (ev) => { ev.preventDefault(); const n = $('ppN').value, v = $('ppA').value.trim();
@@ -1591,10 +1588,7 @@ $('ppF').addEventListener('submit', async (ev) => { ev.preventDefault(); const n
   if (!n) return ppMsg('err', 'اختار الموظف'); if (!(exists && !v) && !/^\d{4,8}$/.test(v)) return ppMsg('err', 'الرمز لازم أرقام من 4 لـ 8'); if (v !== $('ppB').value.trim()) return ppMsg('err', 'الرمزين مو نفس الشي');
   $('ppS').disabled = true; try { PP = (await api('userSave', {name: n, role: $('ppR').value, pin: v || undefined, active: true})).users || []; renderPP(); $('ppA').value = ''; $('ppB').value = ''; ppMsg('ok', 'انحفظ ✓ ' + n + ' (' + $('ppR').selectedOptions[0].text + ') يدخل برمزه هسه.'); }
   catch (e) { ppMsg('err', errText(e)); } finally { $('ppS').disabled = false; } });
-$('shT').addEventListener('click', async () => { const g = PP.find(u => u.name === 'الموظفين'); if (!g) return; const on = g.active;
-  if (on && !$('shT').dataset.sure) { $('shT').dataset.sure = 1; $('shT').classList.add('sure'); $('shT').textContent = 'متأكد؟ اللي ما عنده رمز شخصي ما يكدر يدخل'; return; }
-  delete $('shT').dataset.sure; $('shT').classList.remove('sure'); $('shT').disabled = true;
-  try { PP = (await api('userSave', {name: 'الموظفين', role: 'staff', active: !on})).users || []; renderPP(); } catch (e) { ppMsg('err', errText(e)); } finally { $('shT').disabled = false; } });
+
 
 // ---------- ربط ملفات الأشهر (للمالك) ----------
 function renderLinks(L){
