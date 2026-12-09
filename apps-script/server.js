@@ -32,7 +32,9 @@ function doPost(e) {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
-    if (a === 'login') return out_({ ok: true, role: role, name: who.name || '' });
+    if (a === 'login') { const fm = followInfo_(); return out_({ ok: true, role: role, name: who.name || '', follow: fm }); }
+    if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
+    if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
     if (a === 'saveRow') { if (role !== 'admin' && role !== 'manager') throw new Error('تعديل بيانات العميل للمديرة بس'); return out_({ ok: true, result: saveRow_(p) }); }
@@ -76,7 +78,7 @@ function need_(role, want) {
 
 function get_(role, id, range) {
   if (id === MONEY_ID) need_(role, 'admin');
-  else if (id !== FOLLOW_ID && id !== DEBT_ID) throw new Error('شيت غير مسموح');
+  else if (id !== followId_() && id !== FOLLOW_ID && id !== DEBT_ID) throw new Error('شيت غير مسموح');
   const m = String(range || '').match(/^'?(.+?)'?!([A-Z]+\d+:[A-Z]+\d+)$/);
   if (!m) throw new Error('نطاق غير صحيح');
   const ssx = SpreadsheetApp.openById(id);
@@ -92,14 +94,14 @@ function get_(role, id, range) {
 }
 
 function colors_() {
-  const sh = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+  const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
   return sh.getRange(1, 1, sh.getLastRow(), 1).getBackgrounds().map(r => r[0]);
 }
 
 function saveNote_(p, role, name) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const sh = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     const row = Number(p.row), day = Number(p.day);
     if (!(row > 4) || !(day >= 1 && day <= 31)) throw new Error('بيانات ناقصة');
     // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
@@ -187,7 +189,7 @@ function saveReceipt_(d) {
 
     // تأكد من سطر العميل المشترك قبل ما نكتب أي شي
     if (d.followRow) {
-      const cur = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB).getRange(Number(d.followRow), 1, 1, 4).getDisplayValues()[0];
+      const cur = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB).getRange(Number(d.followRow), 1, 1, 4).getDisplayValues()[0];
       if (cur[0].trim() !== String(d.followCo || '') || cur[3].trim() !== String(d.followPh || '')) throw new Error('سطر العميل بشيت المتابعة تحرّك. حدّث الصفحة واختار العميل مرة ثانية. ما انحفظ شي.');
     }
 
@@ -196,7 +198,7 @@ function saveReceipt_(d) {
     if (!checkOnly) {
     let pm = month, py = parts[0];
     if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
-    const moneyId = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? MONEY_NEXT_ID : '');
+    const moneyId = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? moneyNextId_() : '');
     if (!moneyId) throw new Error('ملف خاص جدا لسنة ' + py + ' مو مضبوط بالخادم. ما انحفظ شي.');
     const ss = SpreadsheetApp.openById(moneyId);
     const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
@@ -224,7 +226,7 @@ function saveReceipt_(d) {
     const color = (checkOnly || Number(d.rest) > 0) ? COLOR_OWE : COLOR_OK; // فحص منصة مجاني = أصفر
     const dt = month + '\\' + parts[2];
     if (d.followRow) {
-      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
       const row = Number(d.followRow);
       const above = fs.getRange(1, 1, row, 8).getDisplayValues();
       let own = 'promo'; for (let k = row - 2; k >= 0; k--) if (isHdr_(above[k])) { own = hdrDept_(above[k][4]) || 'promo'; break; }
@@ -249,7 +251,7 @@ function saveReceipt_(d) {
       }
       rest.forEach(dep => { const v = [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)]; done.push(addFollowRow_(fs, dep, d.staff, v, color)); U.followNew.push(v.slice(0, 5)); });
     } else if (d.toFollow) {
-      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
       ['promo', 'prog', 'studio'].filter(x => groups[x].length).forEach(dep => { const v = [d.company || d.client, b.short, d.client, d.phone, groups[dep].join(' + '), dt, deptStaff_(dep, d.staff)];
         done.push(addFollowRow_(fs, dep, d.staff, v, color)); U.followNew.push(v.slice(0, 5)); });
     }
@@ -355,7 +357,7 @@ function payDebt_(d, U) {
     }
   });
   if (d.followRow) {
-    const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+    const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     if (U) U.payFollow = { row: Number(d.followRow), co: String(d.followCo || ''), ph: String(d.followPh || ''), prevBg: fs.getRange(Number(d.followRow), 1).getBackground() };
     fs.getRange(Number(d.followRow), 1, 1, FOLLOW_COLS).setBackground(remainAll > 0 ? COLOR_OWE : COLOR_OK);
     out.push('المتابعة ← سطر العميل صار ' + (remainAll > 0 ? 'أصفر (بقى عليه ' + remainAll.toLocaleString('en-US') + ')' : 'أبيض'));
@@ -420,7 +422,7 @@ function readSlip_(tab, cfgBase) {
   const ded = items.filter(x => x.ded).reduce((a, x) => a + x.amount, 0);
   return { base: base, items: items, add: add, ded: ded, net: base + add - ded, free: free >= 0 ? free + 1 : 0, adjRow: adj >= 0 ? adj + 1 : 0, totRow: tot + 1, netRow: net + 1, hasBase: !!cfgBase || String(d[tot][3]).trim() !== '' };
 }
-function moneyIdFor_(year) { return year === MONEY_YEAR ? MONEY_ID : (year === MONEY_YEAR + 1 ? MONEY_NEXT_ID : ''); }
+function moneyIdFor_(year) { return year === MONEY_YEAR ? MONEY_ID : (year === MONEY_YEAR + 1 ? moneyNextId_() : ''); }
 function salaryCells_(year, month) {
   const id = moneyIdFor_(year); if (!id) return null;
   const tab = SpreadsheetApp.openById(id).getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + month);
@@ -513,7 +515,7 @@ function logReceipt_(d, no, kind, U) {
 function receiptsDay_(p) {
   const parts = String(p.iso || '').split('-').map(Number); if (parts.length !== 3) throw new Error('التاريخ غلط');
   let pm = parts[1], py = parts[0]; if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
-  const id = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? MONEY_NEXT_ID : '');
+  const id = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? moneyNextId_() : '');
   if (!id) throw new Error('ملف خاص جدا لسنة ' + py + ' مو مضبوط');
   const ss = SpreadsheetApp.openById(id);
   const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
@@ -592,7 +594,7 @@ function userSave_(p) {
 function saveRow_(p) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const sh = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     const row = Number(p.row); if (!(row > 4)) throw new Error('بيانات ناقصة');
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co0 || '') || cur[3].trim() !== String(p.ph0 || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
@@ -625,7 +627,7 @@ function cancelReceipt_(p) {
     }
     // 1) خاص جدا
     const m = U && U.money ? U.money : (p.br && p.row ? (() => { const k = Object.keys(BLOCKS).find(x => BLOCKS[x].short === p.br); const parts = iso.split('-').map(Number); let pm = parts[1], py = parts[0]; if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
-        const id = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? MONEY_NEXT_ID : ''); const t = id && SpreadsheetApp.openById(id).getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
+        const id = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? moneyNextId_() : ''); const t = id && SpreadsheetApp.openById(id).getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
         return k && t ? { id: id, tab: t.getName(), row: Number(p.row), col: BLOCKS[k].col, name: String(p.name || '') } : null; })() : null);
     if (m) {
       const t = SpreadsheetApp.openById(m.id).getSheetByName(m.tab); const c = t.getRange(m.row, m.col, 1, 3);
@@ -646,7 +648,7 @@ function cancelReceipt_(p) {
       if (cur[0].trim() === x.co && cur[2].trim() === x.cl) { ds.getRange(x.row, 4).setValue(x.prev); ds.getRange(x.row, 1, 1, 5).setBackground(x.prevBg); out.push('المديونية ← رجع مبلغ سطر ' + x.row + ' إلى ' + x.prev); } });
     // 3) المتابعة
     if (U && (U.followUpd || U.payFollow || (U.followNew && U.followNew.length))) {
-      const fs = SpreadsheetApp.openById(FOLLOW_ID).getSheetByName(FOLLOW_TAB);
+      const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
       if (U.followNew && U.followNew.length) {
         const v = fs.getRange(1, 1, fs.getLastRow(), 5).getDisplayValues(); const del = [];
         U.followNew.forEach(n => { const k = v.findIndex((x, i) => del.indexOf(i) < 0 && x[0].trim() === String(n[0]).trim() && x[2].trim() === String(n[2]).trim() && x[3].trim() === String(n[3]).trim() && x[4].trim() === String(n[4]).trim()); if (k >= 0) del.push(k); });
@@ -662,4 +664,55 @@ function cancelReceipt_(p) {
     else if (lg) lg.appendRow([new Date(), no || '—', iso, p.br || '', p.name || '', '', '', '', '', 0, 0, 0, 0, '', 'ملغي', 'إلغاء وصل قديم بدون تفاصيل', '']);
     return { done: out };
   } finally { lock.releaseLock(); }
+}
+
+
+// ================= روابط الملفات الشهرية (متابعة كل شهر + خاص جدا للسنة الجاية) =================
+const CFG_TAB = 'الإعدادات';
+function cfg_() {
+  const c = CacheService.getScriptCache(); const hit = c.get('qaf_cfg'); if (hit) return JSON.parse(hit);
+  const sh = SpreadsheetApp.openById(MONEY_ID).getSheetByName(CFG_TAB); const o = {};
+  if (sh && sh.getLastRow() > 0) sh.getRange(1, 1, sh.getLastRow(), 2).getDisplayValues().forEach(r => { if (r[0]) o[r[0].trim()] = r[1].trim(); });
+  c.put('qaf_cfg', JSON.stringify(o), 120); return o;
+}
+function ym_(d) { const t = Utilities.formatDate(d || new Date(), 'Asia/Baghdad', 'yyyy-MM'); return t; }
+// ملف المتابعة: ملف الشهر الحالي إذا انربط، وإلا آخر شهر مربوط قبله، وإلا ملف 12- 2026
+function followPick_() {
+  const cfg = cfg_(); const now = ym_();
+  const keys = Object.keys(cfg).filter(k => /^follow:\d{4}-\d{2}$/.test(k) && k.slice(7) <= now).sort();
+  if (keys.length) { const k = keys[keys.length - 1]; return { id: cfg[k], key: k.slice(7) }; }
+  return { id: FOLLOW_ID, key: '2026-12' };
+}
+function followId_() { return followPick_().id; }
+function followInfo_() { const f = followPick_(); const [y, m] = f.key.split('-').map(Number); return { id: f.id, y: y, m: m, current: f.key === ym_() }; }
+function moneyNextId_() { return cfg_()['money:' + (MONEY_YEAR + 1)] || MONEY_NEXT_ID; }
+function cfgSheet_() {
+  const ss = SpreadsheetApp.openById(MONEY_ID); let sh = ss.getSheetByName(CFG_TAB);
+  if (!sh) { sh = ss.insertSheet(CFG_TAB); sh.hideSheet(); try { const pr = sh.protect().setDescription('إعدادات النظام'); pr.removeEditors(pr.getEditors()); } catch (e) {} }
+  return sh;
+}
+function linksList_() {
+  CacheService.getScriptCache().remove('qaf_cfg'); const cfg = cfg_(); const f = followInfo_();
+  return { cfg: cfg, active: f, moneyNext: moneyNextId_(), year: MONEY_YEAR };
+}
+function setLink_(p) {
+  const m = String(p.url || '').match(/\/d\/([a-zA-Z0-9_-]{20,})/) || String(p.url || '').match(/^([a-zA-Z0-9_-]{30,})$/);
+  if (!m) throw new Error('الرابط مو رابط شيت. انسخ الرابط من شريط العنوان بـ Google Sheets.');
+  const id = m[1]; let ss;
+  try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error('ما أكدر أفتح هذا الشيت. تأكد إنه مشارك ويه الحساب اللي بيه خاص جدا.'); }
+  let key;
+  if (p.kind === 'follow') {
+    if (!/^\d{4}-\d{2}$/.test(String(p.key || ''))) throw new Error('اختار الشهر');
+    if (!ss.getSheetByName(FOLLOW_TAB)) throw new Error('هذا الملف ما بيه تبويب اسمه «' + FOLLOW_TAB + '». سمّي التبويب «' + FOLLOW_TAB + '» مثل ملف شهر 12.');
+    key = 'follow:' + p.key;
+  } else if (p.kind === 'money') {
+    const need = ['شهر1', 'شهر2'];
+    if (!ss.getSheets().some(s => need.indexOf(s.getName().replace(/\s/g, '')) >= 0)) throw new Error('هذا الملف ما بيه تبويب «شهر 1». سوّي تبويبات الأشهر مثل خاص جدا 2026.');
+    key = 'money:' + (MONEY_YEAR + 1);
+  } else throw new Error('نوع غير معروف');
+  const sh = cfgSheet_(); const v = sh.getLastRow() > 0 ? sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues() : [];
+  const i = v.findIndex(r => r[0].trim() === key);
+  if (i >= 0) sh.getRange(i + 1, 2).setValue(id); else sh.appendRow([key, id]);
+  CacheService.getScriptCache().remove('qaf_cfg');
+  return linksList_();
 }
