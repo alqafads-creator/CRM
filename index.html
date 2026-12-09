@@ -362,19 +362,9 @@ button,input,select{font:inherit;color:inherit}
 <section class="view" id="v-users" hidden>
 <style>.ut{width:100%;border-collapse:collapse;font-size:15px}.ut th{font-size:13px;color:var(--mute);text-align:start;padding:8px 6px;border-bottom:1px solid var(--line)}.ut td{padding:8px 6px;border-bottom:1px solid var(--line)}.ut .in{min-height:38px;padding:6px 10px}</style>
 <div class="cl">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>الرموز، وملفات الأشهر.</p></div></div>
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>الرموز الشخصية، وملفات الأشهر.</p></div></div>
 <div class="panel" style="flex:none">
-<h2 style="margin:0">الرموز</h2>
-<p style="margin:0;font-size:13px;color:var(--mute)">الرمز القديم يبطل فوراً، وكل واحد داخل بيه يطلع ويحتاج الجديد. أرقام من 4 لـ 8.</p>
-<table class="ut"><tbody>
-<tr><td style="width:34%"><b>المدير</b><br><small style="color:var(--mute)">إنت والمديرة – كلشي</small><br><small>الرمز الحالي ينتهي بـ <b class="cdEnd" data-w="admin">…</b></small></td>
-<td><form class="cdF" data-w="admin" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد" style="max-width:170px" required><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:170px" required><button class="btn" type="submit">تغيير</button></form><p class="msg cdMsg" role="status" style="margin:4px 0 0"></p></td></tr>
-<tr><td style="width:34%"><b>الإداريين</b><br><small style="color:var(--mute)">شهد، مريم، سبا، سلى – أعمدة التواريخ ورقم العميل</small><br><small>الرمز الحالي ينتهي بـ <b class="cdEnd" data-w="office">…</b></small></td>
-<td><form class="cdF" data-w="office" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد" style="max-width:170px" required><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:170px" required><button class="btn" type="submit">تغيير</button></form><p class="msg cdMsg" role="status" style="margin:4px 0 0"></p></td></tr>
-<tr><td style="width:34%"><b>الموظفين</b><br><small style="color:var(--mute)">البرمجة والترويج – عمود اليوم بس</small><br><small>الرمز الحالي ينتهي بـ <b class="cdEnd" data-w="staff">…</b></small></td>
-<td><form class="cdF" data-w="staff" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="الرمز الجديد" style="max-width:170px" required><input class="in" type="password" inputmode="numeric" autocomplete="new-password" placeholder="أعد كتابته" style="max-width:170px" required><button class="btn" type="submit">تغيير</button></form><p class="msg cdMsg" role="status" style="margin:4px 0 0"></p></td></tr>
-</tbody></table>
-<h3 style="margin:8px 0 0;font-size:16px">رموز شخصية</h3>
+<h2 style="margin:0">رموز شخصية</h2>
 <p style="margin:0;font-size:13px;color:var(--mute)">كل شخص برمزه وصلاحيته: <b>موظف</b> يشوف متابعة العملاء (عمود اليوم) وشريط راتبه بس، <b>إداري</b> التواريخ ورقم العميل والوصل والمديونية، <b>مدير</b> كلشي. وكل شي يكتبه ينكتب عليه اسمه.</p>
 <form id="ppF" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
 <select class="in" id="ppN" style="max-width:200px" required><option value="">اختار الموظف…</option></select>
@@ -1541,7 +1531,7 @@ function renderStaff(){
 }
 async function usersGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  loadLinks(); loadCodes();
+  loadLinks();
   try { const j = await api('staffAll'); SF = j.staff || []; renderStaff(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); loadPP(); }
   catch (e) { $('sfT').textContent = ''; const tr = $('sfT').insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.className = 'empty'; td.textContent = errText(e); }
 }
@@ -1596,7 +1586,7 @@ $('ppF').addEventListener('submit', async (ev) => { ev.preventDefault(); const n
 $('shT').addEventListener('click', async () => { const g = PP.find(u => u.name === 'الموظفين'); if (!g) return; const on = g.active;
   if (on && !$('shT').dataset.sure) { $('shT').dataset.sure = 1; $('shT').classList.add('sure'); $('shT').textContent = 'متأكد؟ اللي ما عنده رمز شخصي ما يكدر يدخل'; return; }
   delete $('shT').dataset.sure; $('shT').classList.remove('sure'); $('shT').disabled = true;
-  try { PP = (await api('userSave', {name: 'الموظفين', role: 'staff', active: !on})).users || []; renderPP(); loadCodes(); } catch (e) { ppMsg('err', errText(e)); } finally { $('shT').disabled = false; } });
+  try { PP = (await api('userSave', {name: 'الموظفين', role: 'staff', active: !on})).users || []; renderPP(); } catch (e) { ppMsg('err', errText(e)); } finally { $('shT').disabled = false; } });
 
 // ---------- ربط ملفات الأشهر (للمالك) ----------
 function renderLinks(L){
