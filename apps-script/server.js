@@ -976,7 +976,12 @@ function attIpSave_(p, who, role) {
   return attIps_();
 }
 function attBranch_(ip) { ip = String(ip || '').trim(); const f = attIps_().find(x => x.ip === ip); return f ? f.name : ''; }
-const attLive_ = () => cfg_()['att:live'] || ''; // تاريخ بدء الخصومات (yyyy-MM-dd). فارغ = تجربة للمدير بس
+function attLive_() { // تاريخ بدء الخصومات (yyyy-MM-dd). فارغ = تجربة للمدير بس
+  const v = String(cfg_()['att:live'] || '').replace(/^'/, '').trim(); if (!v) return '';
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+  return v;
+}
 function attSecret_() {
   const pr = PropertiesService.getScriptProperties(); let s = pr.getProperty('att_secret');
   if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('att_secret', s); }
