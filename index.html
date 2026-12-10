@@ -460,11 +460,8 @@ button,input,select{font:inherit;color:inherit}
 </div>
 <div id="attAdm" hidden style="display:flex;flex-direction:column;gap:16px">
 <div class="panel"><h2 style="margin:0">طلبات الإجازة</h2><div id="admLv" style="display:flex;flex-direction:column;gap:8px"></div></div>
-<div class="panel"><h2 style="margin:0">حضور اليوم <small id="admDay" style="font-weight:400;color:var(--mute)"></small></h2><div style="overflow:auto"><table class="attT" id="admToday"></table></div></div>
-<div class="panel"><h2 style="margin:0">خصومات الشهر <small id="admPer" style="font-weight:400;color:var(--mute)"></small></h2>
-<p id="admLive" style="margin:0;font-size:13px"></p>
-<div style="overflow:auto"><table class="attT" id="admMonth"></table></div>
-<button type="button" class="btn ghost" id="admSync">نزّل الخصومات بالشرائط هسه</button><p class="msg" id="admMsg" role="status" style="margin:0"></p></div>
+<div class="panel"><h2 style="margin:0">الحضور <small id="admDay" style="font-weight:400;color:var(--mute)"></small></h2><p id="admLive" style="margin:0;font-size:13px"></p><div style="overflow:auto"><table class="attT" id="admToday"></table></div><p class="msg" id="admMsg" role="status" style="margin:0"></p></div>
+
 
 </div>
 </div>
@@ -1888,21 +1885,32 @@ function attRenderIps(ips){
 async function attLoadBoard(){ try { attRenderBoard((await api('attBoard', {})).board); } catch (e) { attSay('admMsg', 'err', attErr(e)); } }
 function attRenderBoard(b){
   const d = (x) => x.slice(5).replace('-', '/');
-  txt($('admDay'), d(b.day) + ' · ' + b.now); txt($('admPer'), 'شهر ' + b.month + ' (' + d(b.period.from) + ' ← ' + d(b.period.to) + ')');
+  txt($('admDay'), d(b.day) + ' · ' + b.now + ' · خصومات شهر ' + b.month + ' (' + d(b.period.from) + ' ← ' + d(b.period.to) + ')');
   txt($('admLive'), b.live ? 'الخصومات شغالة من ' + d(b.live) + '، وتنزل بالشرائط وحدها.' : 'فترة تجربة: الخيار ظاهر إلك وإلى إيلاف بس، وما ينخصم شي من الشرائط.');
-  $('admLive').style.color = b.live ? '#2E7D32' : '#8A6D00'; $('admSync').hidden = !b.live;
+  $('admLive').style.color = b.live ? '#2E7D32' : '#8A6D00';
   const lv = $('admLv'); lv.textContent = '';
   if (!b.pending.length) lv.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو طلبات بانتظار'}));
   b.pending.forEach(l => lv.append(lvRow(l, true)));
   b.recent.slice(0, 6).forEach(l => lv.append(lvRow(l, true)));
   const mk = (tb, head, rows) => { tb.textContent = ''; const h = tb.insertRow(); head.forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); }); rows.forEach(r => { const tr = tb.insertRow(); r.forEach(c => { const td = tr.insertCell(); if (c instanceof Node) td.append(c); else if (c && typeof c === 'object') { td.textContent = c.t; td.className = c.c || ''; } else td.textContent = c == null ? '' : c; }); }); };
-  const t = b.people.map(p => [p.name, p.dept, p.onLeave ? {t: 'إجازة', c: 'ok'} : (p.inn ? {t: p.inn, c: p.late ? 'bad' : 'ok'} : {t: 'ما بصم', c: 'bad'}), p.out || '—', p.late ? {t: p.late + ' ألف', c: 'bad'} : '—', p.br || '']);
-  b.test.forEach(x => t.push([x.name, '', x.kind === 'دخول' ? x.time : '', x.kind === 'خروج' ? x.time : '', '', x.br]));
-  mk($('admToday'), ['الموظف', 'القسم', 'الدخول', 'الخروج', 'التأخير', 'الفرع'], t);
-  const exBtn = (p, day) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.textContent = '🛡 ' + d(day.slice(0, 10)); bt.title = 'عذر لهاليوم';
+  const exBtn = (p, lbl, day) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.textContent = lbl + ' ' + d(day.slice(0, 10)) + ' 🛡'; bt.title = 'عذر لهاليوم';
     bt.addEventListener('click', async () => { if (attBusy || !confirm('تعذر ' + p.name + ' يوم ' + d(day.slice(0, 10)) + '؟ الخصم ينشال من شريطه.')) return; attBusy = true; try { attRenderBoard((await api('attExcuse', {name: p.name, day: day.slice(0, 10)})).board); } catch (e) { alert(attErr(e)); } finally { attBusy = false; } }); return bt; };
-  const cell = (p, arr) => { const w = document.createElement('div'); w.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;justify-content:center'; arr.forEach(x => w.append(exBtn(p, x))); if (!arr.length) w.textContent = '—'; return w; };
-  mk($('admMonth'), ['الموظف', 'التأخير', 'الغياب', 'نسيان بصمة خروج', 'المجموع'], b.people.map(p => [p.name, cell(p, p.month.late), cell(p, p.month.absent), cell(p, p.month.forgot), p.month.total ? {t: p.month.total + ' ألف', c: 'bad'} : '—']));
+  const tb = $('admToday'); tb.textContent = '';
+  const h = tb.insertRow(); ['الموظف', 'القسم', 'دخول اليوم', 'خروج اليوم', 'تأخير اليوم', 'خصومات الشهر'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
+  const cellT = (tr, t, c) => { const td = tr.insertCell(); td.textContent = t; if (c) td.className = c; return td; };
+  b.people.forEach(p => {
+    const tr = tb.insertRow(); cellT(tr, p.name); cellT(tr, p.dept);
+    if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, p.inn, p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
+    cellT(tr, p.out || '—'); cellT(tr, p.late ? p.late + ' ألف' : '—', p.late ? 'bad' : '');
+    const m = p.month, td = tr.insertCell();
+    if (!m.total) { td.textContent = '—'; return; }
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.style.cssText = 'color:#C62828;font-weight:800;font-size:14px;opacity:1'; bt.textContent = m.total + ' ألف ▾'; td.append(bt);
+    const dr = tb.insertRow(); dr.hidden = true; const dc = dr.insertCell(); dc.colSpan = 6;
+    const w = document.createElement('div'); w.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:4px'; dc.append(w);
+    m.late.forEach(x => w.append(exBtn(p, 'تأخير', x))); m.absent.forEach(x => w.append(exBtn(p, 'غياب', x))); m.forgot.forEach(x => w.append(exBtn(p, 'نسيان خروج', x)));
+    bt.addEventListener('click', () => { dr.hidden = !dr.hidden; bt.textContent = m.total + ' ألف ' + (dr.hidden ? '▾' : '▴'); });
+  });
+  b.test.forEach(x => { const tr = tb.insertRow(); cellT(tr, x.name); cellT(tr, ''); cellT(tr, x.kind === 'دخول' ? x.time : ''); cellT(tr, x.kind === 'خروج' ? x.time : ''); cellT(tr, ''); cellT(tr, ''); });
 }
 document.addEventListener('DOMContentLoaded', () => {
   $('attBIn').addEventListener('click', () => attScan('in'));
@@ -1910,7 +1918,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('attStop').addEventListener('click', () => { attStopScan(); attSay('attMsg', '', ''); });
   $('attQrGo').addEventListener('click', attQrStart);
   $('ipAdd').addEventListener('click', async () => { try { attIpC = null; const ip = await myIp(); attRenderIps((await api('attIp', {ip, name: $('ipName').value.trim()})).ips); $('ipName').value = ''; } catch (e) { alert(attErr(e)); } });
-  $('admSync').addEventListener('click', async () => { attSay('admMsg', '', 'جاري التنزيل بالشرائط…'); try { const r = await api('attSync', {}); attRenderBoard(r.board); const bad = r.sync.filter(x => x.err); attSay('admMsg', bad.length ? 'err' : 'ok', bad.length ? 'ما نزل عند: ' + bad.map(x => x.name + ' (' + x.err + ')').join('، ') : 'نزلت الخصومات بكل الشرائط ✓'); } catch (e) { attSay('admMsg', 'err', attErr(e)); } });
   $('attLvF').addEventListener('submit', async (ev) => { ev.preventDefault(); if (attBusy) return; attBusy = true;
     try { ATT = (await api('leaveReq', {from: $('lvFrom').value, to: $('lvTo').value || $('lvFrom').value, reason: $('lvWhy').value.trim()})).att; attRenderMe(); $('attLvF').reset(); attSay('lvMsg', 'ok', 'انرسل الطلب للمدير ✓'); if (ROLE === 'admin') attLoadBoard(); }
     catch (e) { attSay('lvMsg', 'err', attErr(e)); } finally { attBusy = false; } });
