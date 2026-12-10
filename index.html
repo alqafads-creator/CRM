@@ -101,7 +101,7 @@ button,input,select{font:inherit;color:inherit}
 <a href="#salary" id="n-salary" hidden>أشرطة الرواتب</a>
 <a href="#budget" id="n-budget">ميزانية الشركة</a>
 <a href="#newcl" id="n-newcl" hidden>جرد اليوم</a>
-<a href="#users" id="n-users" hidden>الرموز والملفات</a>
+<a href="#users" id="n-users" hidden>⚙️ الإعدادات</a>
 <a href="#" id="logout" style="margin-top:12px">تسجيل خروج</a>
 </div>
 </nav>
@@ -387,8 +387,24 @@ button,input,select{font:inherit;color:inherit}
 <section class="view" id="v-users" hidden>
 <style>.ut{width:100%;border-collapse:collapse;font-size:15px}.ut th{font-size:13px;color:var(--mute);text-align:start;padding:8px 6px;border-bottom:1px solid var(--line)}.ut td{padding:8px 6px;border-bottom:1px solid var(--line)}.ut .in{min-height:38px;padding:6px 10px}</style>
 <div class="cl">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">الرموز والملفات</h1><p>الرموز الشخصية، وملفات الأشهر.</p></div></div>
-<div class="panel" style="flex:none">
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">⚙️ الإعدادات</h1></div></div>
+<style>.stabs{display:flex;flex-wrap:wrap;gap:8px}.stabs button{padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:15px;font-weight:700;cursor:pointer}.stabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.nsI{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px}.nsI .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.nsI .r .sp{flex:1}
+.nsI details{font-size:13px}.nsI button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer;color:inherit;font-size:12px}</style>
+<div class="stabs" role="tablist"><button type="button" role="tab" data-st="notif" aria-selected="true">📢 الإشعارات</button><button type="button" role="tab" data-st="codes" aria-selected="false">🔑 الرموز</button><button type="button" role="tab" data-st="files" aria-selected="false">📁 ملفات الأشهر</button></div>
+<div class="panel" style="flex:none" id="st-notif" data-stp>
+<h2 style="margin:0">إرسال إشعار</h2>
+<form id="nsF" style="display:flex;flex-direction:column;gap:10px">
+<textarea class="in" id="nsT" rows="3" maxlength="400" placeholder="اكتب الإشعار…" required style="resize:vertical;min-height:80px"></textarea>
+<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<label class="f" style="min-width:220px">لمن<select class="in" id="nsTo"><option value="all">الكل</option><optgroup label="الأقسام"><option value="dept:الإداريين">الإداريين</option><option value="dept:الترويج">الترويج</option><option value="dept:البرمجة والحسابات">البرمجة والحسابات</option><option value="dept:الاستوديو">الاستوديو</option><option value="dept:الكول سنتر">الكول سنتر</option></optgroup><optgroup label="موظف" id="nsPeople"></optgroup></select></label>
+<label class="chk" style="margin:0"><input type="checkbox" id="nsPin">📌 تثبيت (يبقى لحد ما تشيله)</label>
+<button class="btn" type="submit" id="nsS">إرسال</button></div></form>
+<p class="msg" id="nsMsg" role="status" style="margin:0"></p>
+<h2 style="margin:8px 0 0">الإشعارات اللي دزيتها</h2>
+<div id="nsL" style="display:flex;flex-direction:column;gap:8px"><div class="empty">جاري التحميل…</div></div>
+</div>
+<div class="panel" style="flex:none" id="st-codes" data-stp hidden>
 <h2 style="margin:0">رموز شخصية</h2>
 <p style="margin:0;font-size:13px;color:var(--mute)">تختار الاسم والقسم، والصلاحية تنضبط وحدها: <b>الإداريين</b> الوصل والمتابعة (التواريخ ورقم العميل) والمديونية، <b>الترويج والبرمجة</b> المتابعة (عمود اليوم)، <b>الاستوديو والكول سنتر</b> شريط الراتب بس، <b>مدير</b> كلشي. والكل يشوف شريط راتبه.<span hidden> <b>موظف</b> يشوف متابعة العملاء (عمود اليوم) وشريط راتبه بس، <b>إداري</b> التواريخ ورقم العميل والوصل والمديونية، <b>مدير</b> كلشي. وكل شي يكتبه ينكتب عليه اسمه.</span></p>
 <form id="ppF" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -400,7 +416,7 @@ button,input,select{font:inherit;color:inherit}
 <p class="msg" id="ppMsg" role="status" style="margin:0"></p>
 <table class="ut"><thead><tr><th>الاسم</th><th>القسم</th><th>الرمز</th><th>الحالة</th><th></th></tr></thead><tbody id="ppT"><tr><td colspan="5" class="empty">جاري التحميل…</td></tr></tbody></table>
 </div>
-<div class="panel" style="flex:none" id="lkP">
+<div class="panel" style="flex:none" id="lkP" data-stp hidden>
 <h2 style="margin:0">ملفات الأشهر</h2>
 <p style="margin:0;font-size:14px;color:var(--mute)" id="lkNow">جاري التحميل…</p>
 <form id="lkF" style="display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr) auto;gap:12px;align-items:end">
@@ -1664,7 +1680,7 @@ function renderStaff(){
 }
 async function usersGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  loadLinks();
+  loadLinks(); if (!$('st-notif').hidden) nsLoad();
   try { const j = await api('staffAll'); SF = j.staff || []; renderStaff(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); loadPP(); }
   catch (e) { $('sfT').textContent = ''; const tr = $('sfT').insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.className = 'empty'; td.textContent = errText(e); }
 }
@@ -1951,14 +1967,14 @@ function nfRender(){
   $('nfN').hidden = !un; $('nfN').textContent = un > 9 ? '9+' : String(un);
   const L = $('nfL'); L.textContent = '';
   if (!NF.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو إشعارات بعد'}));
-  NF.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nfI' + (Number(x.id) > seen ? ' new' : ''); b.append(document.createTextNode(x.text), Object.assign(document.createElement('small'), {textContent: nfAgo(x.t)}));
+  NF.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nfI' + (Number(x.id) > seen ? ' new' : ''); b.append(document.createTextNode((x.pin ? '📌 ' : '') + x.text), Object.assign(document.createElement('small'), {textContent: nfAgo(x.t)}));
     b.addEventListener('click', () => { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); if (x.link) location.hash = x.link; }); L.append(b); });
   const d = $('nfDesk'); if (!('Notification' in window)) d.hidden = true; else d.textContent = nfDeskOn() ? '🔕 إطفاء الإشعارات' : '🔔 تشغيل الإشعارات';
 }
 async function nfPoll(){
   if (!ROLE) return;
   try {
-    const r = (await api('notif', {})).notif; NF = r.items.filter(x => Date.now() - x.t < 864e5); // آخر 24 ساعة بس
+    const r = (await api('notif', {})).notif; NF = r.items.filter(x => x.pin || Date.now() - x.t < 864e5); // آخر 24 ساعة + المثبّت
     const last = nfGet(':pop'); const fresh = NF.filter(x => Number(x.id) > last);
     if (NF.length) nfSet(':pop', Math.max(last, ...NF.map(x => Number(x.id))));
     if (!nfFirst && fresh.length && nfDeskOn()) fresh.slice(0, 5).reverse().forEach(x => { try { const n = new Notification('قاف', {body: x.text, icon: 'logo.png', tag: x.id}); n.onclick = () => { window.focus(); if (x.link) location.hash = x.link; n.close(); }; } catch (_) {} });
@@ -1968,7 +1984,7 @@ async function nfPoll(){
 function nfStart(){ $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfPoll, 60000); }
 document.addEventListener('DOMContentLoaded', () => {
   $('nfB').addEventListener('click', (e) => { e.stopPropagation(); const p = $('nfP'); p.hidden = !p.hidden; $('nfB').setAttribute('aria-expanded', String(!p.hidden));
-    if (!p.hidden) { nfRender(); if (NF.length) nfSet(':seen', Math.max(...NF.map(x => Number(x.id)))); setTimeout(() => { $('nfN').hidden = true; }, 400); } });
+    if (!p.hidden) { nfRender(); if (NF.length) nfSet(':seen', Math.max(...NF.map(x => Number(x.id)))); { const ids = NF.filter(x => x.man).map(x => x.id).filter(id => !nfGet(':s' + id)); if (ids.length && USERNAME) { ids.forEach(id => nfSet(':s' + id, 1)); api('notifSeen', {ids}).catch(() => {}); } } setTimeout(() => { $('nfN').hidden = true; }, 400); } });
   $('nfP').addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', () => { if (!$('nfP').hidden) { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); nfRender(); } });
   $('nfDesk').addEventListener('click', async () => {
@@ -1978,6 +1994,39 @@ document.addEventListener('DOMContentLoaded', () => {
     else alert('المتصفح مانع الإشعارات. اسمح بيها من إعدادات الموقع (القفل جنب الرابط).');
     nfRender(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ROLE) nfPoll(); });
+});
+
+
+// ---------- الإعدادات: التبويبات + إرسال الإشعارات ----------
+function stShow(k){ document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.st === k))); $('st-notif').hidden = k !== 'notif'; $('st-codes').hidden = k !== 'codes'; $('lkP').hidden = k !== 'files'; if (k === 'notif') nsLoad(); }
+const nsToName = (to) => to === 'all' ? 'الكل' : to === 'office' ? 'المدير والإداريين' : to.replace(/^dept:/, 'قسم ').replace(/^name:/, '');
+async function nsLoad(){
+  try { const u = (await api('users')).users || []; const g = $('nsPeople'); g.textContent = ''; u.filter(x => !x.group && x.active).forEach(x => g.append(new Option(x.name, 'name:' + x.name))); } catch (_) {}
+  try { nsRender((await api('notifSent', {})).sent); } catch (e) { $('nsL').textContent = errText(e); }
+}
+function nsRender(list){
+  const L = $('nsL'); L.textContent = '';
+  if (!list.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'بعدك ما دزيت أي إشعار'}));
+  list.forEach(x => {
+    const w = document.createElement('div'); w.className = 'nsI';
+    w.append(Object.assign(document.createElement('b'), {textContent: (x.pin ? '📌 ' : '') + x.text}));
+    const r = document.createElement('div'); r.className = 'r';
+    r.append(Object.assign(document.createElement('span'), {textContent: 'إلى: ' + nsToName(x.to)}), Object.assign(document.createElement('span'), {textContent: nfAgo(x.t)}), Object.assign(document.createElement('span'), {className: 'sp'}));
+    const pin = document.createElement('button'); pin.type = 'button'; pin.textContent = x.pin ? 'إلغاء التثبيت' : '📌 تثبيت';
+    pin.addEventListener('click', async () => { pin.disabled = true; try { nsRender((await api('notifEdit', {id: x.id, pin: !x.pin})).sent); } catch (e) { alert(errText(e)); pin.disabled = false; } });
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = 'حذف';
+    del.addEventListener('click', async () => { if (!confirm('تحذف هالإشعار من عندهم؟')) return; del.disabled = true; try { nsRender((await api('notifEdit', {id: x.id, del: true})).sent); } catch (e) { alert(errText(e)); del.disabled = false; } });
+    r.append(pin, del); w.append(r);
+    const tot = x.seen.length + x.notSeen.length; const d = document.createElement('details');
+    d.append(Object.assign(document.createElement('summary'), {textContent: '👁 شافه ' + x.seen.length + ' من ' + tot}));
+    d.append(Object.assign(document.createElement('div'), {textContent: 'شافوه: ' + (x.seen.join('، ') || '—')}), Object.assign(document.createElement('div'), {textContent: 'بعد ما شافوه: ' + (x.notSeen.join('، ') || '—')}));
+    w.append(d); L.append(w); });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.stabs button').forEach(b => b.addEventListener('click', () => stShow(b.dataset.st)));
+  $('nsF').addEventListener('submit', async (e) => { e.preventDefault(); const t = $('nsT').value.trim(); if (!t) return; $('nsS').disabled = true;
+    try { nsRender((await api('notifSend', {text: t, to: $('nsTo').value, pin: $('nsPin').checked})).sent); $('nsT').value = ''; $('nsPin').checked = false; $('nsMsg').className = 'msg ok'; $('nsMsg').textContent = 'انرسل ✓ يوصلهم خلال دقيقة.'; nfPoll(); }
+    catch (er) { $('nsMsg').className = 'msg err'; $('nsMsg').textContent = errText(er); } finally { $('nsS').disabled = false; } });
 });
 
 // ---------- أقسام الشركة + الترحيب ----------

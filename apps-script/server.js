@@ -34,8 +34,8 @@ function doPost(e) {
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
-    if (role === 'slip' && ['login', 'mySlip', 'notif', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
-    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
+    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_() }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
@@ -44,6 +44,10 @@ function doPost(e) {
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
+    if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
+    if (a === 'notifSend') { need_(role, 'admin'); return out_({ ok: true, sent: notifSend_(p) }); }
+    if (a === 'notifSent') { need_(role, 'admin'); return out_({ ok: true, sent: notifSent_() }); }
+    if (a === 'notifEdit') { need_(role, 'admin'); return out_({ ok: true, sent: notifEdit_(p) }); }
     if (a === 'attMe') return out_({ ok: true, att: attMe_(who, role) });
     if (a === 'attPunch') return out_({ ok: true, punch: attPunch_(p, who, role), att: attMe_(who, role) });
     if (a === 'leaveReq') return out_({ ok: true, att: leaveReq_(p, who, role) });
@@ -1224,11 +1228,50 @@ function notifList_(who, role) {
   if (hit) all = JSON.parse(hit);
   else {
     const sh = notifSheet_(); const n = sh.getLastRow() - 1;
-    all = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 199), 1, Math.min(n, 200), 5).getValues().map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : (Number(String(r[0]).slice(0, 13)) || 0), to: String(r[2]), text: String(r[3]), link: String(r[4]) })) : [];
+    all = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 299), 1, Math.min(n, 300), 6).getValues().filter(r => String(r[0]) && String(r[3])).map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : (Number(String(r[0]).slice(0, 13)) || 0), to: String(r[2]), text: String(r[3]), link: String(r[4]), k: String(r[5]) })) : [];
     try { c.put('qaf_notif', JSON.stringify(all), 60); } catch (e) {}
   }
   const boss = role === 'admin' || role === 'manager', office = boss || role === 'office';
-  const mine = all.filter(x => x.to === 'all' || (x.to === 'boss' && boss) || (x.to === 'office' && office) || (x.to === 'name:' + (who.name || '') && who.name));
+  const mine = all.filter(x => notifFor_(x.to, who, role));
   const day = Date.now() - 864e5;
-  return { now: Date.now(), items: mine.filter(x => x.t > day).slice(-40).reverse().map(x => ({ id: x.id, t: x.t, text: x.text, link: x.link })) };
+  return { now: Date.now(), items: mine.filter(x => x.t > day || x.k === 'manual-pin').slice(-40).reverse().map(x => ({ id: x.id, t: x.t, text: x.text, link: x.link, pin: x.k === 'manual-pin', man: x.k.indexOf('manual') === 0 })) };
+}
+
+function notifFor_(to, who, role) {
+  const boss = role === 'admin' || role === 'manager', office = boss || role === 'office';
+  if (to === 'all') return true; if (to === 'boss') return boss; if (to === 'office') return office;
+  if (to.indexOf('dept:') === 0) return boss || (who.dept || '') === to.slice(5);
+  if (to.indexOf('name:') === 0) return !!who.name && who.name === to.slice(5);
+  return false;
+}
+const SEEN_TAB = 'قراءة الإشعارات';
+function notifSeen_(p, who) {
+  const name = who.name || ''; if (!name) return; const ids = (p.ids || []).map(String).filter(x => /^\d+$/.test(x)).slice(0, 20); if (!ids.length) return;
+  const sh = hidden_(SEEN_TAB, ['id', 'الاسم', 'الوقت']); const n = sh.getLastRow() - 1;
+  const have = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 1500), 1, Math.min(n, 1501), 2).getDisplayValues().map(r => r[0] + '|' + r[1]) : [];
+  ids.filter(id => have.indexOf(id + '|' + name) < 0).forEach(id => sh.appendRow(["'" + id, name, new Date()]));
+}
+function notifSend_(p) {
+  const text = String(p.text || '').trim(); if (!text) throw new Error('اكتب نص الإشعار'); if (text.length > 400) throw new Error('النص طويل، خليه أقصر');
+  const to = String(p.to || 'all'); if (!/^(all|office|dept:.+|name:.+)$/.test(to)) throw new Error('اختار لمن');
+  const sh = notifSheet_(); sh.appendRow([String(Date.now()) + String(Math.floor(Math.random() * 90 + 10)), new Date(), to, '📢 ' + text, '', p.pin ? 'manual-pin' : 'manual']);
+  CacheService.getScriptCache().remove('qaf_notif'); return notifSent_();
+}
+function notifRecipients_(to) {
+  return userRows_().filter(u => !GROUPS_[u.name] && u.active).filter(u => notifFor_(to, { name: u.name, dept: u.dept || '' }, u.role)).map(u => u.name);
+}
+function notifSent_() {
+  const sh = notifSheet_(); const n = sh.getLastRow() - 1; if (n < 1) return [];
+  const rows = sh.getRange(2, 1, n, 6).getValues().filter(r => String(r[5]).indexOf('manual') === 0 && String(r[3]));
+  const ss = SpreadsheetApp.openById(MONEY_ID).getSheetByName(SEEN_TAB); const k = ss ? ss.getLastRow() - 1 : 0;
+  const seen = k > 0 ? ss.getRange(2, 1, k, 2).getDisplayValues() : [];
+  return rows.slice(-50).reverse().map(r => { const id = String(r[0]); const rec = notifRecipients_(String(r[2])); const by = seen.filter(x => x[0] === id).map(x => x[1]);
+    return { id: id, t: r[1] instanceof Date ? r[1].getTime() : Number(id.slice(0, 13)), to: String(r[2]), text: String(r[3]).replace(/^📢 /, ''), pin: String(r[5]) === 'manual-pin',
+      seen: rec.filter(x => by.indexOf(x) >= 0), notSeen: rec.filter(x => by.indexOf(x) < 0) }; });
+}
+function notifEdit_(p) {
+  const sh = notifSheet_(); const n = sh.getLastRow() - 1; if (n < 1) throw new Error('ماكو إشعارات');
+  const ids = sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])); const i = ids.indexOf(String(p.id)); if (i < 0) throw new Error('الإشعار مو موجود');
+  if (p.del) sh.deleteRow(i + 2); else sh.getRange(i + 2, 6).setValue(p.pin ? 'manual-pin' : 'manual');
+  CacheService.getScriptCache().remove('qaf_notif'); return notifSent_();
 }
