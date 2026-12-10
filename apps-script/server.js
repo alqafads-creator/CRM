@@ -34,8 +34,8 @@ function doPost(e) {
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
-    if (role === 'slip' && ['login', 'mySlip', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
-    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    if (role === 'slip' && ['login', 'mySlip', 'notif', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
+    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_() }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
@@ -43,6 +43,7 @@ function doPost(e) {
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
+    if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
     if (a === 'attMe') return out_({ ok: true, att: attMe_(who, role) });
     if (a === 'attPunch') return out_({ ok: true, punch: attPunch_(p, who, role), att: attMe_(who, role) });
     if (a === 'leaveReq') return out_({ ok: true, att: leaveReq_(p, who, role) });
@@ -324,6 +325,7 @@ function saveReceipt_(d, role) {
     if (d.pay && d.pay.rows && d.pay.rows.length) {
       if (T.debt) done.push.apply(done, payDebt_(d, U));
       logReceipt_(d, no, 'تسديد', U);
+      notifyReceipt_(d, 'تسديد');
       return { no: no, done: done };
     }
 
@@ -374,6 +376,7 @@ function saveReceipt_(d, role) {
       done.push('المديونية ← سطر ' + dr);
     }
     logReceipt_(d, no, checkOnly ? 'فحص' : (d.followRow ? 'قديم' : 'جديد'), U);
+    notifyReceipt_(d, checkOnly ? 'فحص' : (d.followRow ? 'قديم' : 'جديد'));
     return { no: no, done: done };
   } finally { lock.releaseLock(); }
 }
@@ -1129,6 +1132,7 @@ function leaveReq_(p, who, role) {
   if (!reason) throw new Error('اكتب سبب الإجازة');
   const sh = leaveSheet_(); const id = 'L' + Date.now().toString(36);
   sh.appendRow([id, u.name, "'" + from, "'" + to, reason, 'بانتظار', '', new Date()]);
+  notify_('boss', '🌴 طلب إجازة: ' + u.name + ' · ' + from.slice(5).replace('-', '/') + (to !== from ? ' ← ' + to.slice(5).replace('-', '/') : '') + ' · ' + reason, '#att');
   return attMe_(who, role);
 }
 function leaveDecide_(p) {
@@ -1136,6 +1140,7 @@ function leaveDecide_(p) {
   const v = sh.getRange(2, 1, n, 6).getDisplayValues(); const i = v.findIndex(r => r[0] === String(p.id));
   if (i < 0) throw new Error('الطلب مو موجود');
   sh.getRange(i + 2, 6, 1, 2).setValues([[p.ok ? 'موافق' : 'مرفوض', 'المدير']]);
+  notify_('name:' + v[i][1], (p.ok ? '✅ تمت الموافقة على إجازتك ' : '❌ انرفضت إجازتك ') + String(v[i][2]).slice(5).replace('-', '/') + (v[i][3] && v[i][3] !== v[i][2] ? ' ← ' + String(v[i][3]).slice(5).replace('-', '/') : ''), '#att');
   if (attLive_()) try { attSyncOne_(v[i][1]); } catch (e) {}
   return attBoard_();
 }
@@ -1161,4 +1166,68 @@ function attBoard_() {
   const test = data.punches.filter(x => x.day === day && !people.some(p => p.name === x.name));
   return { day: day, now: fmt_(new Date(), 'HH:mm'), live: attLive_(), month: sm.m, period: per, ips: attIps_(), people: people, test: test,
     pending: data.leaves.filter(x => x.status === 'بانتظار'), recent: data.leaves.filter(x => x.status !== 'بانتظار').slice(-15).reverse() };
+}
+
+
+// ================= الإشعارات (جرس أعلى البرنامج) =================
+// المستلم: all = الكل، boss = المدير، office = المدير والإداريين، name:X = شخص
+const NOTIF_TAB = 'الإشعارات';
+const notifSheet_ = () => hidden_(NOTIF_TAB, ['id', 'الوقت', 'إلى', 'النص', 'الرابط', 'مفتاح']);
+function notify_(to, text, link, key) {
+  try {
+    const sh = notifSheet_();
+    if (key) { const n = sh.getLastRow() - 1; if (n > 0 && sh.getRange(Math.max(2, sh.getLastRow() - 300), 6, Math.min(n, 301), 1).getDisplayValues().some(r => r[0] === key)) return; }
+    sh.appendRow([String(Date.now()) + String(Math.floor(Math.random() * 90 + 10)), new Date(), to, text, link || '', key || '']);
+    if (sh.getLastRow() > 1500) sh.deleteRows(2, 500);
+    CacheService.getScriptCache().remove('qaf_notif');
+  } catch (e) {}
+}
+const kIqd_ = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+function notifyReceipt_(d, kind) {
+  const who = String(d.company || d.client || '').trim(); const staff = String(d.staff || '').trim();
+  if (kind === 'جديد' || kind === 'فحص') notify_('all', '👤 تم إضافة عميل جديد: ' + who + (d.work ? ' · ' + d.work : '') + (staff ? ' · ' + staff : ''), '#clients');
+  if (kind === 'تسديد') notify_('office', '💰 تسديد مديونية: ' + who + ' · ' + kIqd_(d.paid) + ' د.ع', '#debts');
+  else notify_('boss', '🧾 وصل جديد: ' + who + ' · ' + kIqd_(d.paid) + ' د.ع' + (staff ? ' · ' + staff : ''), '#newcl');
+}
+// إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
+function notifAuto_() {
+  const c = CacheService.getScriptCache(); if (c.get('qaf_notif_auto')) return; c.put('qaf_notif_auto', '1', 300);
+  const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), m = minOf_(fmt_(now, 'HH:mm')), fri = fmt_(now, 'u') === '5';
+  try {
+    const live = attLive_();
+    if (live && day >= live && !fri && m >= 630 && m <= ATT_RULE.inClose) {
+      const data = attData_(day, day);
+      attPeople_().forEach(u => {
+        const r = attRule_(u); if (m < r.grace + 15) return;
+        if (data.punches.some(x => x.day === day && x.name === u.name && x.kind === 'دخول')) return;
+        if (data.leaves.some(x => x.name === u.name && (x.status === 'موافق' || x.status === 'عذر') && day >= x.from && day <= (x.to || x.from))) return;
+        notify_('boss', '⏰ ' + u.name + ' ما بصم لحد ' + h12_(r.grace + 15), '#att', 'np:' + day + ':' + u.name);
+      });
+    }
+  } catch (e) {}
+  try {
+    if (m < 540) return; // بعد 9 الصبح
+    const t = new Date(now.getTime() + 864e5); const tm = Number(fmt_(t, 'M')), td = Number(fmt_(t, 'd'));
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB); if (!sh) return;
+    const v = sh.getRange(1, 1, sh.getLastRow(), FOLLOW_COLS).getDisplayValues();
+    v.forEach((r, i) => {
+      if (i < 4) return; const e = String(r[FOLLOW_COLS - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
+      if (!e || Number(e[1]) !== tm || Number(e[2]) !== td) return;
+      const staff = String(r[6] || '').trim(); if (!staff) return;
+      notify_('name:' + staff, '📅 اشتراك ينتهي باجر: ' + (r[0] || r[2]).trim() + (r[4] ? ' · ' + r[4].trim() : ''), '#clients', 'exp:' + day + ':' + (i + 1));
+    });
+  } catch (e) {}
+}
+function notifList_(who, role) {
+  notifAuto_();
+  const c = CacheService.getScriptCache(); let all = null; const hit = c.get('qaf_notif');
+  if (hit) all = JSON.parse(hit);
+  else {
+    const sh = notifSheet_(); const n = sh.getLastRow() - 1;
+    all = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 199), 1, Math.min(n, 200), 5).getValues().map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : 0, to: String(r[2]), text: String(r[3]), link: String(r[4]) })) : [];
+    try { c.put('qaf_notif', JSON.stringify(all), 60); } catch (e) {}
+  }
+  const boss = role === 'admin' || role === 'manager', office = boss || role === 'office';
+  const mine = all.filter(x => x.to === 'all' || (x.to === 'boss' && boss) || (x.to === 'office' && office) || (x.to === 'name:' + (who.name || '') && who.name));
+  return { now: Date.now(), items: mine.slice(-40).reverse().map(x => ({ id: x.id, t: x.t, text: x.text, link: x.link })) };
 }

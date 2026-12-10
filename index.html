@@ -27,6 +27,20 @@ button,input,select{font:inherit;color:inherit}
 </style>
 </head>
 <body>
+<div id="nfW" hidden>
+<style>
+#nfW{position:fixed;top:12px;left:16px;z-index:60}
+#nfB{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);font-size:22px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+#nfN{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#D32F2F;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center}
+#nfP{position:absolute;top:54px;left:0;width:min(92vw,380px);max-height:70vh;overflow:auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:8px;display:flex;flex-direction:column;gap:4px}
+#nfP .h{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;gap:8px}
+#nfP .h button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;color:inherit}
+.nfI{display:block;text-align:right;width:100%;border:0;background:transparent;padding:10px;border-radius:10px;cursor:pointer;color:inherit;font-size:14px;line-height:1.6}
+.nfI:hover{background:var(--bg,#f3f4f6)}.nfI.new{background:#FFF8E1}.nfI small{display:block;color:var(--mute);font-size:11px}
+</style>
+<button type="button" id="nfB" aria-label="الإشعارات" aria-expanded="false">🔔<span id="nfN" hidden>0</span></button>
+<div id="nfP" hidden role="dialog" aria-label="الإشعارات"><div class="h"><b>الإشعارات</b><button type="button" id="nfDesk">🖥 تشغيل إشعارات الحاسبة</button></div><div id="nfL"></div></div>
+</div>
 <style>
 .shell{display:flex;flex-wrap:wrap;min-height:100vh}
 .side{flex:1 1 230px;max-width:250px;background:var(--navy);color:#E9E6F0;padding:24px 14px;display:flex;flex-direction:column;gap:22px}
@@ -1924,6 +1938,48 @@ document.addEventListener('DOMContentLoaded', () => {
     catch (e) { attSay('lvMsg', 'err', attErr(e)); } finally { attBusy = false; } });
 });
 
+
+// ---------- الإشعارات (الجرس) ----------
+let NF = [], nfT = 0, nfFirst = true;
+const nfKey = () => 'qafNf:' + ROLE + ':' + (USERNAME || '');
+const nfGet = (k) => { try { return Number(localStorage.getItem(nfKey() + k) || 0); } catch (_) { return 0; } };
+const nfSet = (k, v) => { try { localStorage.setItem(nfKey() + k, String(v)); } catch (_) {} };
+const nfAgo = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'هسه'; if (m < 60) return 'قبل ' + m + ' دقيقة'; const h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' ساعة'; const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
+function nfDeskOn(){ return 'Notification' in window && Notification.permission === 'granted' && nfGet(':desk') !== 2; }
+function nfRender(){
+  const seen = nfGet(':seen'); const un = NF.filter(x => Number(x.id) > seen).length;
+  $('nfN').hidden = !un; $('nfN').textContent = un > 9 ? '9+' : String(un);
+  const L = $('nfL'); L.textContent = '';
+  if (!NF.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو إشعارات بعد'}));
+  NF.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nfI' + (Number(x.id) > seen ? ' new' : ''); b.append(document.createTextNode(x.text), Object.assign(document.createElement('small'), {textContent: nfAgo(x.t)}));
+    b.addEventListener('click', () => { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); if (x.link) location.hash = x.link; }); L.append(b); });
+  const d = $('nfDesk'); if (!('Notification' in window)) d.hidden = true; else d.textContent = nfDeskOn() ? '🖥 إطفاء إشعارات الحاسبة' : '🖥 تشغيل إشعارات الحاسبة';
+}
+async function nfPoll(){
+  if (!ROLE) return;
+  try {
+    const r = (await api('notif', {})).notif; NF = r.items;
+    const last = nfGet(':pop'); const fresh = NF.filter(x => Number(x.id) > last);
+    if (NF.length) nfSet(':pop', Math.max(last, ...NF.map(x => Number(x.id))));
+    if (!nfFirst && fresh.length && nfDeskOn()) fresh.slice(0, 5).reverse().forEach(x => { try { const n = new Notification('قاف', {body: x.text, icon: 'logo.png', tag: x.id}); n.onclick = () => { window.focus(); if (x.link) location.hash = x.link; n.close(); }; } catch (_) {} });
+    nfFirst = false; nfRender();
+  } catch (_) {}
+}
+function nfStart(){ $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfPoll, 60000); }
+document.addEventListener('DOMContentLoaded', () => {
+  $('nfB').addEventListener('click', (e) => { e.stopPropagation(); const p = $('nfP'); p.hidden = !p.hidden; $('nfB').setAttribute('aria-expanded', String(!p.hidden));
+    if (!p.hidden) { nfRender(); if (NF.length) nfSet(':seen', Math.max(...NF.map(x => Number(x.id)))); setTimeout(() => { $('nfN').hidden = true; }, 400); } });
+  $('nfP').addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', () => { if (!$('nfP').hidden) { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); nfRender(); } });
+  $('nfDesk').addEventListener('click', async () => {
+    if (nfDeskOn()) { nfSet(':desk', 2); nfRender(); return; }
+    let p = Notification.permission; if (p !== 'granted') p = await Notification.requestPermission();
+    if (p === 'granted') { nfSet(':desk', 1); try { new Notification('قاف', {body: 'تم تشغيل الإشعارات ✓', icon: 'logo.png'}); } catch (_) {} }
+    else alert('المتصفح مانع الإشعارات. اسمح بيها من إعدادات الموقع (القفل جنب الرابط).');
+    nfRender(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ROLE) nfPoll(); });
+});
+
 // ---------- أقسام الشركة + الترحيب ----------
 const DEPTS = {'شهد': 'الإداريين', 'مريم': 'الإداريين', 'سلى': 'الإداريين', 'سبا': 'الإداريين',
   'نور كريم': 'الترويج', 'زهراء محمد': 'الترويج', 'زينب': 'الترويج', 'هدير': 'الترويج',
@@ -1975,7 +2031,7 @@ async function doLogin(pin){
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}
-  $('login').hidden = true; applyRole(); setUnlocked(ROLE === 'admin');
+  $('login').hidden = true; applyRole(); setUnlocked(ROLE === 'admin'); nfStart();
   clLoaded = false; dbLoaded = false; route();
 }
 $('loginF').addEventListener('submit', async (ev) => {
