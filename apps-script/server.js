@@ -51,8 +51,8 @@ function doPost(e) {
     if (a === 'leaveDecide') { need_(role, 'admin'); return out_({ ok: true, board: leaveDecide_(p) }); }
     if (a === 'attExcuse') { need_(role, 'admin'); return out_({ ok: true, board: attExcuse_(p) }); }
     if (a === 'attSync') { need_(role, 'admin'); return out_({ ok: true, sync: attSyncAll_(), board: attBoard_() }); }
-    if (a === 'attIp') { need_(role, 'admin'); const ip = String(p.ip || '').trim(); if (!/^[\d.:a-fA-F]+$/.test(ip)) throw new Error('العنوان غلط');
-      cfgSet_('att:ip:' + ip, p.remove ? null : (String(p.name || '').trim() || 'الشركة')); return out_({ ok: true, board: attBoard_() }); }
+    if (a === 'attIp') { const ips = attIpSave_(p, who, role); return out_({ ok: true, ips: ips }); }
+    if (a === 'attIps') { if (role !== 'admin' && role !== 'office') throw new Error('للإداريين والمدير بس'); return out_({ ok: true, ips: attIps_() }); }
     if (a === 'userPin') { need_(role, 'admin'); CacheService.getScriptCache().remove('qaf_users'); const u = userRows_().find(x => x.name === String(p.name || '').trim()); if (!u || !u.pin) throw new Error('ماكو رمز لهالشخص'); return out_({ ok: true, pin: u.pin }); }
     if (a === 'codes') { need_(role, 'admin'); return out_({ ok: true, codes: codes_() }); }
     if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
@@ -962,7 +962,17 @@ function cfgSet_(key, val) {
   else if (i >= 0) sh.getRange(i + 1, 2).setValue(val); else sh.appendRow([key, val]);
   CacheService.getScriptCache().remove('qaf_cfg');
 }
-function attIps_() { const c = cfg_(); return Object.keys(c).filter(k => k.indexOf('att:ip:') === 0).map(k => ({ ip: k.slice(7), name: c[k] })); }
+function attIps_() { const c = cfg_(); return Object.keys(c).filter(k => k.indexOf('att:ip:') === 0).map(k => { const v = String(c[k]).split('|'); return { ip: k.slice(7), name: v[0], by: v[1] || '', at: v[2] || '' }; }); }
+// تسجيل شبكة واي فاي (الإداريين والمدير). نفس الاسم = يبدّل العنوان القديم
+function attIpSave_(p, who, role) {
+  if (role !== 'admin' && role !== 'office') throw new Error('تسجيل الواي فاي للإداريين والمدير بس');
+  const ip = String(p.ip || '').trim(); if (!/^[\d.:a-fA-F]+$/.test(ip)) throw new Error('العنوان غلط');
+  if (p.remove) { if (role !== 'admin') throw new Error('الحذف للمدير بس'); cfgSet_('att:ip:' + ip, null); return attIps_(); }
+  const name = String(p.name || '').trim().replace(/\|/g, ' '); if (!name) throw new Error('اكتب اسم الشبكة (مثلاً qaf)');
+  attIps_().filter(x => x.name === name && x.ip !== ip).forEach(x => cfgSet_('att:ip:' + x.ip, null));
+  cfgSet_('att:ip:' + ip, [name, who.name || (role === 'admin' ? 'المدير' : 'الإداريين'), fmt_(new Date(), 'MM/dd HH:mm')].join('|'));
+  return attIps_();
+}
 function attBranch_(ip) { ip = String(ip || '').trim(); const f = attIps_().find(x => x.ip === ip); return f ? f.name : ''; }
 const attLive_ = () => cfg_()['att:live'] || ''; // تاريخ بدء الخصومات (yyyy-MM-dd). فارغ = تجربة للمدير بس
 function attSecret_() {
