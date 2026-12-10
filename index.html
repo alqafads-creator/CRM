@@ -39,7 +39,7 @@ button,input,select{font:inherit;color:inherit}
 .nfI:hover{background:var(--bg,#f3f4f6)}.nfI.new{background:#FFF8E1}.nfI small{display:block;color:var(--mute);font-size:11px}
 </style>
 <button type="button" id="nfB" aria-label="الإشعارات" aria-expanded="false">🔔<span id="nfN" hidden>0</span></button>
-<div id="nfP" hidden role="dialog" aria-label="الإشعارات"><div class="h"><b>الإشعارات</b><button type="button" id="nfDesk">🖥 تشغيل إشعارات الحاسبة</button></div><div id="nfL"></div></div>
+<div id="nfP" hidden role="dialog" aria-label="الإشعارات"><div class="h"><b>الإشعارات</b><button type="button" id="nfDesk">🔔 تشغيل الإشعارات</button></div><div id="nfL"></div></div>
 </div>
 <style>
 .shell{display:flex;flex-wrap:wrap;min-height:100vh}
@@ -1953,12 +1953,12 @@ function nfRender(){
   if (!NF.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو إشعارات بعد'}));
   NF.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nfI' + (Number(x.id) > seen ? ' new' : ''); b.append(document.createTextNode(x.text), Object.assign(document.createElement('small'), {textContent: nfAgo(x.t)}));
     b.addEventListener('click', () => { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); if (x.link) location.hash = x.link; }); L.append(b); });
-  const d = $('nfDesk'); if (!('Notification' in window)) d.hidden = true; else d.textContent = nfDeskOn() ? '🖥 إطفاء إشعارات الحاسبة' : '🖥 تشغيل إشعارات الحاسبة';
+  const d = $('nfDesk'); if (!('Notification' in window)) d.hidden = true; else d.textContent = nfDeskOn() ? '🔕 إطفاء الإشعارات' : '🔔 تشغيل الإشعارات';
 }
 async function nfPoll(){
   if (!ROLE) return;
   try {
-    const r = (await api('notif', {})).notif; NF = r.items;
+    const r = (await api('notif', {})).notif; NF = r.items.filter(x => Date.now() - x.t < 864e5); // آخر 24 ساعة بس
     const last = nfGet(':pop'); const fresh = NF.filter(x => Number(x.id) > last);
     if (NF.length) nfSet(':pop', Math.max(last, ...NF.map(x => Number(x.id))));
     if (!nfFirst && fresh.length && nfDeskOn()) fresh.slice(0, 5).reverse().forEach(x => { try { const n = new Notification('قاف', {body: x.text, icon: 'logo.png', tag: x.id}); n.onclick = () => { window.focus(); if (x.link) location.hash = x.link; n.close(); }; } catch (_) {} });

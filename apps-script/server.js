@@ -1229,5 +1229,6 @@ function notifList_(who, role) {
   }
   const boss = role === 'admin' || role === 'manager', office = boss || role === 'office';
   const mine = all.filter(x => x.to === 'all' || (x.to === 'boss' && boss) || (x.to === 'office' && office) || (x.to === 'name:' + (who.name || '') && who.name));
-  return { now: Date.now(), items: mine.slice(-40).reverse().map(x => ({ id: x.id, t: x.t, text: x.text, link: x.link })) };
+  const day = Date.now() - 864e5;
+  return { now: Date.now(), items: mine.filter(x => x.t > day).slice(-40).reverse().map(x => ({ id: x.id, t: x.t, text: x.text, link: x.link })) };
 }
