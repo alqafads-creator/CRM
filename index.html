@@ -124,7 +124,7 @@ button,input,select{font:inherit;color:inherit}
 </div>
 <div id="homeBody" hidden style="display:contents">
 <div class="hhead">
-<div><h1 id="hello">هلا</h1><p id="hsub">إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع</p></div>
+<div><h1 id="hello">هلا</h1><p id="hQuote" style="margin:4px 0 8px;font-size:17px;font-weight:600;color:var(--brown,#B0602E)"></p><p id="hsub">إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع</p></div>
 <div class="acts"><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
 </div>
 <div class="kpis">
@@ -135,8 +135,8 @@ button,input,select{font:inherit;color:inherit}
 <div class="kpi"><span>الصرفيات</span><b id="k-exp">…</b><small>قاصة + بطاقة</small></div>
 </div>
 <div class="panels">
-<div class="panel"><h2>آخر الوصولات</h2><div id="last"><div class="empty">جاري التحميل…</div></div></div>
-<div class="panel"><h2>عملاء الشهر حسب الموظفة</h2><p style="margin:0;font-size:13px;color:var(--mute)">العملاء اللي تاريخهم بشهر 12 بشيت المتابعة</p><div id="staffc" style="display:flex;flex-direction:column;gap:12px"><div class="empty">جاري التحميل…</div></div></div>
+<div class="panel" hidden style="display:none"><h2>آخر الوصولات</h2><div id="last"><div class="empty">جاري التحميل…</div></div></div>
+<div class="panel" style="grid-column:1/-1"><h2>عملاء الشهر حسب الموظفة</h2><p style="margin:0;font-size:13px;color:var(--mute)">العملاء اللي تاريخهم بشهر 12 بشيت المتابعة</p><div id="staffc" style="display:flex;flex-direction:column;gap:12px"><div class="empty">جاري التحميل…</div></div></div>
 </div>
 </div>
 </section>
@@ -1964,7 +1964,8 @@ function applyRole(){
     if (!bf.dataset.sheet) bf.dataset.sheet = bf.href;
     bf.href = sheet ? bf.dataset.sheet : '#clients'; if (sheet) bf.target = '_blank'; else bf.removeAttribute('target');
     bf.querySelector('small').textContent = sheet ? 'يفتح شيت المتابعة مباشرة' : 'يفتح صفحة متابعة العملاء'; }
-  $('hello').textContent = ('هلا ' + (USERNAME || (adm ? 'محسن' : ''))).trim();
+  $('hello').textContent = USERNAME ? 'هلا ' + USERNAME : (adm ? 'هلا بالمدير' : 'هلا');
+  { const day = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5); $('hQuote').textContent = '✨ ' + QUOTES[day % QUOTES.length]; }
   $('hsub').textContent = adm ? $('hsub').textContent : 'اختار القسم من القائمة';
   setConn('ok', adm ? 'مربوط – حساب الإدارة' : 'مربوط – ' + (USERNAME || 'حساب الموظفين') + ({manager: ' (المديرة)', office: ' (إداري)'}[ROLE] || ''));
 }
