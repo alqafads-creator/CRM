@@ -1775,6 +1775,7 @@ async function myIp(){
   if (!ip) throw new Error('ما كدرت أعرف عنوان الإنترنت. تأكد من الاتصال وجرب مرة ثانية.');
   attIpC = {ip, t: Date.now()}; return ip;
 }
+const t12 = (x) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(x || '')); if (!m) return x; const h = +m[1]; return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' ص' : ' م'); };
 const attErr = (e) => e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ');
 function attStopAll(){ attStopScan(); clearInterval(attQrT); attQrT = 0; if ($('attQr')) $('attQr').hidden = true; }
 function attSay(id, cls, t){ const m = $(id); m.className = 'msg ' + cls; m.textContent = t; }
@@ -1790,8 +1791,8 @@ async function attLoadMe(){
 }
 function attRenderMe(){
   const a = ATT; txt($('attSub'), a.name + ' · ' + a.day.split('-').reverse().slice(0, 2).join('/') + (a.live ? '' : ' · تجربة'));
-  txt($('attIn'), a.inn || '—'); txt($('attOut'), a.out || '—');
-  txt($('attWin'), 'دخول ' + a.win.inFrom + '–' + a.win.inTo + ' · خروج ' + a.win.outFrom + '–' + a.win.outTo);
+  txt($('attIn'), a.inn ? t12(a.inn) : '—'); txt($('attOut'), a.out ? t12(a.out) : '—');
+  txt($('attWin'), 'دخول ' + t12(a.win.inFrom) + ' – ' + t12(a.win.inTo) + ' · خروج ' + t12(a.win.outFrom) + ' – ' + t12(a.win.outTo));
   $('attBIn').disabled = !!a.inn || a.friday; $('attBOut').disabled = !a.inn || !!a.out || a.friday;
   if (a.friday) attSay('attMsg', '', 'اليوم جمعة، عطلة 🌴');
   const box = $('lvMine'); box.textContent = '';
@@ -1840,7 +1841,7 @@ async function attScan(kind){
       try {
         const res = await api('attPunch', {kind, slot: Number(m[1]), token: m[2], ip: await ipP});
         ATT = res.att; attRenderMe(); const p = res.punch;
-        attSay('attMsg', p.late ? 'err' : 'ok', 'تم ✓ ' + p.kind + ' الساعة ' + p.time + ' · ' + p.branch + (p.late ? ' · تأخير، خصم ' + p.late + ' ألف' : ''));
+        attSay('attMsg', p.late ? 'err' : 'ok', 'تم ✓ ' + p.kind + ' الساعة ' + t12(p.time) + ' · ' + p.branch + (p.late ? ' · تأخير، خصم ' + p.late + ' ألف' : ''));
         if (ROLE === 'admin') attLoadBoard();
       } catch (e) { attSay('attMsg', 'err', attErr(e)); }
       finally { attBusy = false; }
@@ -1885,7 +1886,7 @@ function attRenderIps(ips){
 async function attLoadBoard(){ try { attRenderBoard((await api('attBoard', {})).board); } catch (e) { attSay('admMsg', 'err', attErr(e)); } }
 function attRenderBoard(b){
   const d = (x) => x.slice(5).replace('-', '/');
-  txt($('admDay'), d(b.day) + ' · ' + b.now + ' · خصومات شهر ' + b.month + ' (' + d(b.period.from) + ' ← ' + d(b.period.to) + ')');
+  txt($('admDay'), d(b.day) + ' · ' + t12(b.now) + ' · خصومات شهر ' + b.month + ' (' + d(b.period.from) + ' ← ' + d(b.period.to) + ')');
   txt($('admLive'), b.live ? 'الخصومات شغالة من ' + d(b.live) + '، وتنزل بالشرائط وحدها.' : 'فترة تجربة: الخيار ظاهر إلك وإلى إيلاف بس، وما ينخصم شي من الشرائط.');
   $('admLive').style.color = b.live ? '#2E7D32' : '#8A6D00';
   const lv = $('admLv'); lv.textContent = '';
@@ -1900,8 +1901,8 @@ function attRenderBoard(b){
   const cellT = (tr, t, c) => { const td = tr.insertCell(); td.textContent = t; if (c) td.className = c; return td; };
   b.people.forEach(p => {
     const tr = tb.insertRow(); cellT(tr, p.name); cellT(tr, p.dept);
-    if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, p.inn, p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
-    cellT(tr, p.out || '—'); cellT(tr, p.late ? p.late + ' ألف' : '—', p.late ? 'bad' : '');
+    if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, t12(p.inn), p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
+    cellT(tr, p.out ? t12(p.out) : '—'); cellT(tr, p.late ? p.late + ' ألف' : '—', p.late ? 'bad' : '');
     const m = p.month, td = tr.insertCell();
     if (!m.total) { td.textContent = '—'; return; }
     const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.style.cssText = 'color:#C62828;font-weight:800;font-size:14px;opacity:1'; bt.textContent = m.total + ' ألف ▾'; td.append(bt);
@@ -1910,7 +1911,7 @@ function attRenderBoard(b){
     m.late.forEach(x => w.append(exBtn(p, 'تأخير', x))); m.absent.forEach(x => w.append(exBtn(p, 'غياب', x))); m.forgot.forEach(x => w.append(exBtn(p, 'نسيان خروج', x)));
     bt.addEventListener('click', () => { dr.hidden = !dr.hidden; bt.textContent = m.total + ' ألف ' + (dr.hidden ? '▾' : '▴'); });
   });
-  b.test.forEach(x => { const tr = tb.insertRow(); cellT(tr, x.name); cellT(tr, ''); cellT(tr, x.kind === 'دخول' ? x.time : ''); cellT(tr, x.kind === 'خروج' ? x.time : ''); cellT(tr, ''); cellT(tr, ''); });
+  b.test.forEach(x => { const tr = tb.insertRow(); cellT(tr, x.name); cellT(tr, ''); cellT(tr, x.kind === 'دخول' ? t12(x.time) : ''); cellT(tr, x.kind === 'خروج' ? t12(x.time) : ''); cellT(tr, ''); cellT(tr, ''); });
 }
 document.addEventListener('DOMContentLoaded', () => {
   $('attBIn').addEventListener('click', () => attScan('in'));

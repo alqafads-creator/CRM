@@ -947,6 +947,8 @@ const ATT_RULE = {
 const fmt_ = (d, f) => Utilities.formatDate(d, TZ_, f);
 const minOf_ = (hhmm) => { const m = String(hhmm || '').match(/(\d+):(\d+)/); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
 const hhmm_ = (m) => ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2);
+const h12_ = (m) => { const h = Math.floor(m / 60); return ((h % 12) || 12) + ':' + ('0' + (m % 60)).slice(-2) + (h < 12 ? ' ص' : ' م'); };
+const t12_ = (t) => { const m = minOf_(t); return m < 0 ? t : h12_(m); };
 function hidden_(name, head) {
   const ss = SpreadsheetApp.openById(MONEY_ID); let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.hideSheet(); sh.getRange(1, 1, 1, head.length).setValues([head]); sh.setFrozenRows(1);
@@ -1016,14 +1018,14 @@ function attPunch_(p, who, role) {
   if (String(p.token || '') !== attToken_(attDayKey_(day), slot)) throw new Error('الباركود مو صحيح. امسح باركود البرنامج من لابتوب الإدارية.');
   if (fmt_(new Date(), 'u') === '5') throw new Error('اليوم جمعة، عطلة.');
   const now = new Date(), t = fmt_(now, 'HH:mm'), m = minOf_(t), r = attRule_(u);
-  if (kind === 'دخول' && (m < ATT_RULE.inOpen || m > ATT_RULE.inClose)) throw new Error('بصمة الدخول تنفتح من ' + hhmm_(ATT_RULE.inOpen) + ' لحد ' + hhmm_(ATT_RULE.inClose) + '. بعد ' + hhmm_(ATT_RULE.inClose) + ' ينحسب غياب.');
-  if (kind === 'خروج' && (m < r.end - 15 || m > r.end + 120)) throw new Error('بصمة الخروج تنفتح من ' + hhmm_(r.end - 15) + ' لحد ' + hhmm_(r.end + 120) + '.');
+  if (kind === 'دخول' && (m < ATT_RULE.inOpen || m > ATT_RULE.inClose)) throw new Error('بصمة الدخول تنفتح من ' + h12_(ATT_RULE.inOpen) + ' لحد ' + h12_(ATT_RULE.inClose) + '. بعد ' + h12_(ATT_RULE.inClose) + ' ينحسب غياب.');
+  if (kind === 'خروج' && (m < r.end - 15 || m > r.end + 120)) throw new Error('بصمة الخروج تنفتح من ' + h12_(r.end - 15) + ' لحد ' + h12_(r.end + 120) + '.');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = attSheet_(); const n = sh.getLastRow() - 1;
     const today = n > 0 ? sh.getRange(2, 1, n, 4).getDisplayValues().filter(x => x[0] === day && x[1] === u.name) : [];
     const had = today.find(x => x[2] === kind);
-    if (had) throw new Error('بصمت ' + kind + ' اليوم الساعة ' + had[3] + '.');
+    if (had) throw new Error('بصمت ' + kind + ' اليوم الساعة ' + t12_(had[3]) + '.');
     if (kind === 'خروج' && !today.some(x => x[2] === 'دخول')) throw new Error('ماكو بصمة دخول اليوم. كلم الإدارة.');
     sh.appendRow(["'" + day, u.name, kind, "'" + t, now, String(p.ip || ''), br]);
   } finally { lock.releaseLock(); }
