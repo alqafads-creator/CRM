@@ -1059,7 +1059,7 @@ const promoDays = (w) => { w = String(w || ''); let m = w.match(/(\d+)\s*(يوم
 const splitNote = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
 function canDelPart(d, part){
   if (ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office') return true;
-  const t = todayD(); return ROLE === 'staff' && t.m === FM && d === t.d && !!USERNAME && part.includes(USERNAME);
+  const t = todayD(); return ROLE === 'staff' && t.m === FM && d === t.d;
 }
 async function delPart(c, d, part, btn){
   if (busy || !confirm('تحذف «' + part + '» من يوم ' + FM + '/' + d + '؟')) return;

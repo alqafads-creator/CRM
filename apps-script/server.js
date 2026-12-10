@@ -136,7 +136,6 @@ function saveNote_(p, role, name) {
     // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
     const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
     if (role === 'staff' && day !== today) throw new Error('تكدر تكتب بخانة اليوم (' + today + ') بس');
-    if (name && p.note && String(p.note).indexOf(name) < 0) p.note = String(p.note) + '/' + name;
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
     const cell = sh.getRange(row, 8 + day);
@@ -204,7 +203,6 @@ function delNote_(p, role, name) {
     if (role === 'staff') {
       const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
       if (day !== today) throw new Error('تكدر تحذف من خانة اليوم بس');
-      if (!name || part.indexOf(name) < 0) throw new Error('تكدر تحذف اللي كتبته إنت بس');
     }
     const cell = sh.getRange(row, 8 + day);
     const parts = String(cell.getDisplayValue() || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
