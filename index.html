@@ -83,6 +83,7 @@ button,input,select{font:inherit;color:inherit}
 <a href="#clients" id="n-clients">متابعة العملاء</a>
 <a href="#debts" id="n-debts">مديونية العملاء</a>
 <a href="#myslip" id="n-myslip" hidden>شريط راتبي</a>
+<a href="#att" id="n-att" hidden>بصمة الحضور</a>
 <a href="#salary" id="n-salary" hidden>أشرطة الرواتب</a>
 <a href="#budget" id="n-budget">ميزانية الشركة</a>
 <a href="#newcl" id="n-newcl" hidden>جرد اليوم</a>
@@ -409,6 +410,64 @@ button,input,select{font:inherit;color:inherit}
 <div class="panel"><h2 style="margin:0">التفاصيل</h2><div id="msList"><div class="empty">جاري التحميل…</div></div><p style="margin:0;font-size:13px;color:var(--mute)">المبالغ بالألف دينار. إذا عندك سؤال عن شي بالشريط، كلّم الإدارة.</p></div>
 </div>
 </section>
+<section class="view" id="v-att" hidden>
+<style>
+.att{display:flex;flex-direction:column;gap:16px;max-width:980px}
+.attBtns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.attBtns button{padding:22px 10px;border-radius:16px;border:0;font-size:20px;font-weight:800;color:#fff;cursor:pointer}
+.attBtns .in{background:#2E7D32}.attBtns .out{background:#B71C1C}.attBtns button:disabled{opacity:.45;cursor:not-allowed}
+.attSt{display:flex;flex-wrap:wrap;gap:10px}.attSt div{flex:1;min-width:140px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.attSt span{display:block;font-size:12px;color:var(--mute)}.attSt b{font-size:20px}
+.scan{position:relative;max-width:420px;margin:auto;width:100%}.scan video{width:100%;border-radius:16px;background:#000}
+.scan .frame{position:absolute;inset:18%;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.qrBox{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px;border-radius:16px;background:#fff;border:1px solid var(--line);color:#111}
+.qrBox canvas{width:min(78vw,380px);height:auto;image-rendering:pixelated}
+.qrBar{height:6px;width:min(78vw,380px);background:#eee;border-radius:3px;overflow:hidden}.qrBar i{display:block;height:100%;background:#1F4E9E;transition:width 1s linear}
+.attT{width:100%;border-collapse:collapse;font-size:14px}.attT th,.attT td{border:1px solid var(--line);padding:6px 8px;text-align:center}.attT th{background:var(--bg,#f3f4f6)}
+.attT .bad{color:#C62828;font-weight:700}.attT .ok{color:#2E7D32;font-weight:700}
+.lvRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px}
+.lvRow b{min-width:90px}.lvRow .sp{flex:1}
+.pill{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#eee}.pill.y{background:#FFF3CD;color:#8A6D00}.pill.g{background:#E8F5E9;color:#2E7D32}.pill.r{background:#FFEBEE;color:#C62828}
+</style>
+<div class="att">
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">بصمة الحضور</h1><p id="attSub">…</p></div></div>
+<div class="panel" id="attMeP">
+<div class="attSt"><div><span>الدخول</span><b id="attIn">—</b></div><div><span>الخروج</span><b id="attOut">—</b></div><div><span>أوقات البصمة</span><b id="attWin" style="font-size:14px">—</b></div></div>
+<div class="attBtns"><button type="button" class="in" id="attBIn">بصمة دخول</button><button type="button" class="out" id="attBOut">بصمة خروج</button></div>
+<div class="scan" id="attScan" hidden><video id="attVid" playsinline muted></video><div class="frame"></div><button type="button" class="btn ghost" id="attStop" style="margin-top:8px;width:100%">إلغاء</button></div>
+<p class="msg" id="attMsg" role="status" style="margin:0"></p>
+</div>
+<div class="panel" id="attQrP" hidden>
+<h2 style="margin:0">باركود الحضور</h2>
+<p style="margin:0;font-size:13px;color:var(--mute)">خلي هالصفحة مفتوحة على اللابتوب. الموظف يضغط «بصمة دخول» أو «بصمة خروج» بموبايله ويمسح الباركود. الباركود يتغير كل 15 ثانية، ويشتغل بس على واي فاي الشركة.</p>
+<button type="button" class="btn" id="attQrGo">اعرض الباركود</button>
+<div class="qrBox" id="attQr" hidden><b id="attQrBr"></b><div id="attQrC"></div><div class="qrBar"><i id="attQrBar"></i></div><small id="attQrT"></small></div>
+<p class="msg" id="attQrMsg" role="status" style="margin:0"></p>
+</div>
+<div class="panel" id="attLvP">
+<h2 style="margin:0">طلب إجازة</h2>
+<form id="attLvF" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+<label class="f">من<input class="in" type="date" id="lvFrom" required></label>
+<label class="f">إلى<input class="in" type="date" id="lvTo"></label>
+<label class="f" style="flex:1;min-width:220px">السبب<input class="in" id="lvWhy" required placeholder="مثلاً مراجعة طبيب"></label>
+<button class="btn" type="submit">إرسال الطلب</button></form>
+<div id="lvMine" style="display:flex;flex-direction:column;gap:6px"></div>
+<p class="msg" id="lvMsg" role="status" style="margin:0"></p>
+</div>
+<div id="attAdm" hidden style="display:flex;flex-direction:column;gap:16px">
+<div class="panel"><h2 style="margin:0">طلبات الإجازة</h2><div id="admLv" style="display:flex;flex-direction:column;gap:8px"></div></div>
+<div class="panel"><h2 style="margin:0">حضور اليوم <small id="admDay" style="font-weight:400;color:var(--mute)"></small></h2><div style="overflow:auto"><table class="attT" id="admToday"></table></div></div>
+<div class="panel"><h2 style="margin:0">خصومات الشهر <small id="admPer" style="font-weight:400;color:var(--mute)"></small></h2>
+<p id="admLive" style="margin:0;font-size:13px"></p>
+<div style="overflow:auto"><table class="attT" id="admMonth"></table></div>
+<button type="button" class="btn ghost" id="admSync">نزّل الخصومات بالشرائط هسه</button><p class="msg" id="admMsg" role="status" style="margin:0"></p></div>
+<div class="panel"><h2 style="margin:0">واي فاي الشركة</h2>
+<p style="margin:0;font-size:13px;color:var(--mute)">البصمة تنقبل بس من عناوين الإنترنت المسجلة هنا. افتح هالصفحة وإنت على واي فاي الفرع واضغط «سجّل».</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end"><label class="f">اسم الفرع<input class="in" id="ipName" placeholder="زيونة"></label><button type="button" class="btn" id="ipAdd">سجّل واي فاي هذا الفرع</button><span id="ipNow" style="font-size:13px;color:var(--mute)"></span></div>
+<div id="ipList" style="display:flex;flex-direction:column;gap:6px"></div></div>
+</div>
+</div>
+</section>
 <section class="view" id="v-welcome" hidden>
 <style>
 .wbox{max-width:760px;margin:6vh auto 0;display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center}
@@ -673,7 +732,7 @@ const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
 const fmt = (n) => n.toLocaleString('en-US') + ' د.ع';
 const days = (n) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوم';
 let items = [{svc:'',plat:'',work:'',qty:'',price:''}];
-let mcp = null, busy = false, unlocked = false, savedOnce = false, USERNAME = '', USERDEPT = '';
+let mcp = null, busy = false, unlocked = false, savedOnce = false, USERNAME = '', USERDEPT = '', ATTON = false;
 
 const today = new Date();
 $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
@@ -1481,11 +1540,12 @@ async function loadYear(){
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip'})[location.hash] || 'home';
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att'})[location.hash] || 'home';
   const allowR = {manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
-  if (allowR && !allowR.includes(r)) { location.hash = '#home'; return; }
+  if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON)) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
+  if (r !== 'att') attStopAll();
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
-  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
@@ -1493,6 +1553,7 @@ function route(){
   if (r === 'newcl') newclGate();
   if (r === 'users') usersGate();
   if (r === 'myslip') loadMySlip();
+  if (r === 'att') attOpen();
 }
 
 
@@ -1706,6 +1767,150 @@ async function loadMySlip(){
 
 
 const isBoss = () => ROLE === 'admin' || ROLE === 'manager';
+
+// ---------- بصمة الحضور ----------
+let ATT = null, attStream = null, attLoop = 0, attQrT = 0, attKeyObj = null, attIpC = null, attBusy = false;
+async function myIp(){
+  if (attIpC && Date.now() - attIpC.t < 60000) return attIpC.ip;
+  let ip = '';
+  try { const r = await fetch('https://api.ipify.org?format=json', {cache: 'no-store'}); ip = (await r.json()).ip; } catch (_) {}
+  if (!ip) throw new Error('ما كدرت أعرف عنوان الإنترنت. تأكد من الاتصال وجرب مرة ثانية.');
+  attIpC = {ip, t: Date.now()}; return ip;
+}
+const attErr = (e) => e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ');
+function attStopAll(){ attStopScan(); clearInterval(attQrT); attQrT = 0; if ($('attQr')) $('attQr').hidden = true; }
+function attSay(id, cls, t){ const m = $(id); m.className = 'msg ' + cls; m.textContent = t; }
+async function attOpen(){
+  const boss = ROLE === 'admin';
+  $('attQrP').hidden = !(ROLE === 'office' || boss); $('attAdm').hidden = !boss;
+  $('attAdm').style.display = boss ? 'flex' : 'none';
+  attLoadMe(); if (boss) attLoadBoard();
+}
+async function attLoadMe(){
+  try { ATT = (await api('attMe', {})).att; attRenderMe(); } catch (e) { attSay('attMsg', 'err', attErr(e)); }
+}
+function attRenderMe(){
+  const a = ATT; txt($('attSub'), a.name + ' · ' + a.day.split('-').reverse().slice(0, 2).join('/') + (a.live ? '' : ' · تجربة'));
+  txt($('attIn'), a.inn || '—'); txt($('attOut'), a.out || '—');
+  txt($('attWin'), 'دخول ' + a.win.inFrom + '–' + a.win.inTo + ' · خروج ' + a.win.outFrom + '–' + a.win.outTo);
+  $('attBIn').disabled = !!a.inn || a.friday; $('attBOut').disabled = !a.inn || !!a.out || a.friday;
+  if (a.friday) attSay('attMsg', '', 'اليوم جمعة، عطلة 🌴');
+  const box = $('lvMine'); box.textContent = '';
+  a.leaves.forEach(l => box.append(lvRow(l, false)));
+}
+function lvRow(l, admin){
+  const r = document.createElement('div'); r.className = 'lvRow';
+  const d = (x) => x ? x.slice(5).replace('-', '/') : '';
+  r.append(Object.assign(document.createElement('b'), {textContent: admin ? l.name : (d(l.from) + (l.to && l.to !== l.from ? ' ← ' + d(l.to) : ''))}));
+  if (admin) r.append(Object.assign(document.createElement('span'), {textContent: d(l.from) + (l.to && l.to !== l.from ? ' ← ' + d(l.to) : '')}));
+  r.append(Object.assign(document.createElement('span'), {className: 'sp', textContent: l.reason}));
+  const cls = {بانتظار: 'y', موافق: 'g', عذر: 'g', مرفوض: 'r'}[l.status] || '';
+  r.append(Object.assign(document.createElement('span'), {className: 'pill ' + cls, textContent: l.status === 'موافق' ? 'تمت الموافقة' : l.status}));
+  if (admin && l.status === 'بانتظار') [['✅ موافقة', true], ['❌ رفض', false]].forEach(([t, ok]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (ok ? '' : 'ghost'); b.textContent = t;
+    b.addEventListener('click', async () => { if (attBusy) return; attBusy = true; b.disabled = true; try { attRenderBoard((await api('leaveDecide', {id: l.id, ok})).board); } catch (e) { alert(attErr(e)); b.disabled = false; } finally { attBusy = false; } });
+    r.append(b); });
+  return r;
+}
+async function loadScanLib(){
+  if ('BarcodeDetector' in window) { try { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) return 'bd'; } catch (_) {} }
+  if (window.jsQR) return 'js';
+  await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; sc.onload = ok; sc.onerror = () => no(new Error('ما انفتح قارئ الباركود. تأكد من الإنترنت.')); document.head.append(sc); });
+  return 'js';
+}
+function attStopScan(){ cancelAnimationFrame(attLoop); attLoop = 0; if (attStream) { attStream.getTracks().forEach(t => t.stop()); attStream = null; } if ($('attScan')) $('attScan').hidden = true; }
+async function attScan(kind){
+  if (attBusy) return; attSay('attMsg', '', 'جاري فتح الكاميرا…');
+  try {
+    const ipP = myIp(); const lib = await loadScanLib();
+    attStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+    const v = $('attVid'); v.srcObject = attStream; await v.play(); $('attScan').hidden = false;
+    attSay('attMsg', '', 'وجّه الكاميرا على الباركود بلابتوب الإدارية');
+    const bd = lib === 'bd' ? new BarcodeDetector({formats: ['qr_code']}) : null;
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
+    let last = 0;
+    const tick = async (t) => {
+      if (!attStream) return; attLoop = requestAnimationFrame(tick); if (t - last < 250 || !v.videoWidth) return; last = t;
+      let text = '';
+      try {
+        if (bd) { const r = await bd.detect(v); text = r[0] && r[0].rawValue || ''; }
+        else { const w = Math.min(640, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth); cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h); const r = window.jsQR(cx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: 'dontInvert'}); text = r ? r.data : ''; }
+      } catch (_) {}
+      const m = /^QAF1\|(\d+)\|([0-9a-f]{12})$/.exec(text); if (!m || attBusy) return;
+      attBusy = true; attStopScan(); attSay('attMsg', '', 'جاري التسجيل…');
+      try {
+        const res = await api('attPunch', {kind, slot: Number(m[1]), token: m[2], ip: await ipP});
+        ATT = res.att; attRenderMe(); const p = res.punch;
+        attSay('attMsg', p.late ? 'err' : 'ok', 'تم ✓ ' + p.kind + ' الساعة ' + p.time + ' · ' + p.branch + (p.late ? ' · تأخير، خصم ' + p.late + ' ألف' : ''));
+        if (ROLE === 'admin') attLoadBoard();
+      } catch (e) { attSay('attMsg', 'err', attErr(e)); }
+      finally { attBusy = false; }
+    };
+    attLoop = requestAnimationFrame(tick);
+  } catch (e) { attStopScan(); attSay('attMsg', 'err', e && e.name === 'NotAllowedError' ? 'اسمح للبرنامج يستخدم الكاميرا من إعدادات المتصفح.' : attErr(e)); }
+}
+async function hmacHex(key, msg){
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
+  return [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function attQrStart(){
+  attSay('attQrMsg', '', 'جاري التحقق من الواي فاي…'); $('attQrGo').disabled = true;
+  try {
+    const ip = await myIp(); const k = (await api('attKey', {ip})).key; attKeyObj = {key: k.key, day: k.day, off: k.now - Date.now(), br: k.branch};
+    txt($('attQrBr'), 'شركة قاف · ' + k.branch); $('attQr').hidden = false; attSay('attQrMsg', '', '');
+    let lastSlot = -1;
+    const draw = async () => {
+      const now = Date.now() + attKeyObj.off, slot = Math.floor(now / 15000), left = 15 - Math.floor((now % 15000) / 1000);
+      $('attQrBar').style.width = (left / 15 * 100) + '%'; txt($('attQrT'), 'يتغير بعد ' + left + ' ثانية');
+      if (slot === lastSlot) return; lastSlot = slot;
+      if (new Date(now).toLocaleDateString('en-CA', {timeZone: 'Asia/Baghdad'}) !== attKeyObj.day) { clearInterval(attQrT); attQrStart(); return; }
+      const tok = (await hmacHex(attKeyObj.key, String(slot))).slice(0, 12);
+      if (!window.qafQR) return;
+      const c = window.qafQR('QAF1|' + slot + '|' + tok, 10); const box = $('attQrC'); box.textContent = ''; box.append(c);
+    };
+    clearInterval(attQrT); await draw(); attQrT = setInterval(draw, 1000);
+  } catch (e) { attSay('attQrMsg', 'err', attErr(e)); }
+  finally { $('attQrGo').disabled = false; }
+}
+async function attLoadBoard(){ try { attRenderBoard((await api('attBoard', {})).board); } catch (e) { attSay('admMsg', 'err', attErr(e)); } }
+function attRenderBoard(b){
+  const d = (x) => x.slice(5).replace('-', '/');
+  txt($('admDay'), d(b.day) + ' · ' + b.now); txt($('admPer'), 'شهر ' + b.month + ' (' + d(b.period.from) + ' ← ' + d(b.period.to) + ')');
+  txt($('admLive'), b.live ? 'الخصومات شغالة من ' + d(b.live) + '، وتنزل بالشرائط وحدها.' : 'فترة تجربة: الخيار ظاهر إلك وإلى إيلاف بس، وما ينخصم شي من الشرائط.');
+  $('admLive').style.color = b.live ? '#2E7D32' : '#8A6D00'; $('admSync').hidden = !b.live;
+  const lv = $('admLv'); lv.textContent = '';
+  if (!b.pending.length) lv.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو طلبات بانتظار'}));
+  b.pending.forEach(l => lv.append(lvRow(l, true)));
+  b.recent.slice(0, 6).forEach(l => lv.append(lvRow(l, true)));
+  const mk = (tb, head, rows) => { tb.textContent = ''; const h = tb.insertRow(); head.forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); }); rows.forEach(r => { const tr = tb.insertRow(); r.forEach(c => { const td = tr.insertCell(); if (c instanceof Node) td.append(c); else if (c && typeof c === 'object') { td.textContent = c.t; td.className = c.c || ''; } else td.textContent = c == null ? '' : c; }); }); };
+  const t = b.people.map(p => [p.name, p.dept, p.onLeave ? {t: 'إجازة', c: 'ok'} : (p.inn ? {t: p.inn, c: p.late ? 'bad' : 'ok'} : {t: 'ما بصم', c: 'bad'}), p.out || '—', p.late ? {t: p.late + ' ألف', c: 'bad'} : '—', p.br || '']);
+  b.test.forEach(x => t.push([x.name, '', x.kind === 'دخول' ? x.time : '', x.kind === 'خروج' ? x.time : '', '', x.br]));
+  mk($('admToday'), ['الموظف', 'القسم', 'الدخول', 'الخروج', 'التأخير', 'الفرع'], t);
+  const exBtn = (p, day) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.textContent = '🛡 ' + d(day.slice(0, 10)); bt.title = 'عذر لهاليوم';
+    bt.addEventListener('click', async () => { if (attBusy || !confirm('تعذر ' + p.name + ' يوم ' + d(day.slice(0, 10)) + '؟ الخصم ينشال من شريطه.')) return; attBusy = true; try { attRenderBoard((await api('attExcuse', {name: p.name, day: day.slice(0, 10)})).board); } catch (e) { alert(attErr(e)); } finally { attBusy = false; } }); return bt; };
+  const cell = (p, arr) => { const w = document.createElement('div'); w.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;justify-content:center'; arr.forEach(x => w.append(exBtn(p, x))); if (!arr.length) w.textContent = '—'; return w; };
+  mk($('admMonth'), ['الموظف', 'التأخير', 'الغياب', 'نسيان بصمة خروج', 'المجموع'], b.people.map(p => [p.name, cell(p, p.month.late), cell(p, p.month.absent), cell(p, p.month.forgot), p.month.total ? {t: p.month.total + ' ألف', c: 'bad'} : '—']));
+  const il = $('ipList'); il.textContent = '';
+  if (!b.ips.length) il.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو واي فاي مسجل. البصمة ما تشتغل لحد ما تسجل واي فاي الفرع.'}));
+  b.ips.forEach(x => { const r = document.createElement('div'); r.className = 'lvRow'; r.append(Object.assign(document.createElement('b'), {textContent: x.name}), Object.assign(document.createElement('span'), {className: 'sp', textContent: x.ip}));
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost'; del.textContent = 'حذف';
+    del.addEventListener('click', async () => { if (!confirm('تحذف واي فاي ' + x.name + '؟ البصمة من هناك ما تنقبل بعد.')) return; try { attRenderBoard((await api('attIp', {ip: x.ip, remove: true})).board); } catch (e) { alert(attErr(e)); } });
+    r.append(del); il.append(r); });
+  myIp().then(ip => txt($('ipNow'), 'عنوانك هسه: ' + ip + (b.ips.some(x => x.ip === ip) ? ' ✓ مسجل' : ''))).catch(() => {});
+}
+document.addEventListener('DOMContentLoaded', () => {
+  $('attBIn').addEventListener('click', () => attScan('in'));
+  $('attBOut').addEventListener('click', () => attScan('out'));
+  $('attStop').addEventListener('click', () => { attStopScan(); attSay('attMsg', '', ''); });
+  $('attQrGo').addEventListener('click', attQrStart);
+  $('ipAdd').addEventListener('click', async () => { try { const ip = await myIp(); attRenderBoard((await api('attIp', {ip, name: $('ipName').value.trim()})).board); $('ipName').value = ''; } catch (e) { alert(attErr(e)); } });
+  $('admSync').addEventListener('click', async () => { attSay('admMsg', '', 'جاري التنزيل بالشرائط…'); try { const r = await api('attSync', {}); attRenderBoard(r.board); const bad = r.sync.filter(x => x.err); attSay('admMsg', bad.length ? 'err' : 'ok', bad.length ? 'ما نزل عند: ' + bad.map(x => x.name + ' (' + x.err + ')').join('، ') : 'نزلت الخصومات بكل الشرائط ✓'); } catch (e) { attSay('admMsg', 'err', attErr(e)); } });
+  $('attLvF').addEventListener('submit', async (ev) => { ev.preventDefault(); if (attBusy) return; attBusy = true;
+    try { ATT = (await api('leaveReq', {from: $('lvFrom').value, to: $('lvTo').value || $('lvFrom').value, reason: $('lvWhy').value.trim()})).att; attRenderMe(); $('attLvF').reset(); attSay('lvMsg', 'ok', 'انرسل الطلب للمدير ✓'); if (ROLE === 'admin') attLoadBoard(); }
+    catch (e) { attSay('lvMsg', 'err', attErr(e)); } finally { attBusy = false; } });
+});
+
 // ---------- أقسام الشركة + الترحيب ----------
 const DEPTS = {'شهد': 'الإداريين', 'مريم': 'الإداريين', 'سلى': 'الإداريين', 'سبا': 'الإداريين',
   'نور كريم': 'الترويج', 'زهراء محمد': 'الترويج', 'زينب': 'الترويج', 'هدير': 'الترويج',
@@ -1723,8 +1928,8 @@ function renderWelcome(){
   txt($('wQuote'), QUOTES[day % QUOTES.length]);
   txt($('wDept'), USERDEPT ? 'قسم ' + USERDEPT.replace(/^الإداريين$/, 'الإدارة') : '');
   const links = $('wLinks'); links.textContent = '';
-  const can = {office: ['receipt', 'clients', 'debts', 'myslip'], staff: ['clients', 'myslip'], slip: ['myslip'], manager: ['receipt', 'clients', 'debts']}[ROLE] || [];
-  const L = {receipt: ['🧾', 'وصل قبض جديد'], clients: ['📋', 'متابعة العملاء'], debts: ['💳', 'مديونية العملاء'], myslip: ['💰', 'شريط راتبي']};
+  const can = ({office: ['receipt', 'clients', 'debts', 'myslip'], staff: ['clients', 'myslip'], slip: ['myslip'], manager: ['receipt', 'clients', 'debts']}[ROLE] || []).concat(ATTON ? ['att'] : []);
+  const L = {receipt: ['🧾', 'وصل قبض جديد'], clients: ['📋', 'متابعة العملاء'], debts: ['💳', 'مديونية العملاء'], myslip: ['💰', 'شريط راتبي'], att: ['🕘', 'بصمة الحضور']};
   can.filter(k => k !== 'myslip' || USERNAME).forEach(k => { const a = document.createElement('a'); a.href = '#' + k; a.className = 'wl'; a.append(Object.assign(document.createElement('span'), {textContent: L[k][0]}), Object.assign(document.createElement('b'), {textContent: L[k][1]})); links.append(a); });
 }
 
@@ -1740,6 +1945,7 @@ function applyRole(){
   const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
   $('n-myslip').hidden = !(allow && allow.includes('myslip') && USERNAME);
+  $('n-att').hidden = !ATTON;
   $('clSheetLink').hidden = !adm; // الشيت نفسه للمالك والمديرة بس (نفس الرمز)
   { const bf = $('bigFollow'), sheet = adm;
     if (!bf.dataset.sheet) bf.dataset.sheet = bf.href;
@@ -1751,7 +1957,7 @@ function applyRole(){
 }
 async function doLogin(pin){
   PIN = pin; alertGone.done = false; const j = await api('login');
-  ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; mcp = {};
+  ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}
@@ -1902,5 +2108,6 @@ renderItems(); update();
 }
 </script>
 <script src="xmas.js"></script>
+<script src="qr.js" defer></script>
 </body>
 </html>
