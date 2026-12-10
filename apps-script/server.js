@@ -1224,7 +1224,7 @@ function notifList_(who, role) {
   if (hit) all = JSON.parse(hit);
   else {
     const sh = notifSheet_(); const n = sh.getLastRow() - 1;
-    all = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 199), 1, Math.min(n, 200), 5).getValues().map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : 0, to: String(r[2]), text: String(r[3]), link: String(r[4]) })) : [];
+    all = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 199), 1, Math.min(n, 200), 5).getValues().map(r => ({ id: String(r[0]), t: r[1] instanceof Date ? r[1].getTime() : (Number(String(r[0]).slice(0, 13)) || 0), to: String(r[2]), text: String(r[3]), link: String(r[4]) })) : [];
     try { c.put('qaf_notif', JSON.stringify(all), 60); } catch (e) {}
   }
   const boss = role === 'admin' || role === 'manager', office = boss || role === 'office';
