@@ -240,7 +240,7 @@ button,input,select{font:inherit;color:inherit}
 <label class="f"><span>متابعة يوم <span id="dToday"></span></span><input class="in" id="dNote" placeholder="اكتب الملاحظة"></label>
 <div class="qs" id="dQuick"></div>
 <style>
-.wab{border:0;background:#25D366;color:#fff;border-radius:999px;font-size:12px;line-height:1;padding:3px 6px;margin-inline-start:4px;cursor:pointer;vertical-align:middle}.wab:hover{background:#1DA851}
+.wab{border:0;background:#25D366;color:#fff;border-radius:50%;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;cursor:pointer;vertical-align:middle;font-size:12px;font-weight:800;line-height:1}.wab.wl,.wab.rm{width:auto;border-radius:999px;padding:4px 9px 4px 7px;gap:4px}.wab:hover{background:#1DA851}
 .wab.rm{padding:3px 8px;font-weight:800}
 .chip.first{background:#E53935;color:#fff;border-color:#E53935;font-weight:700}
 .nps{display:flex;flex-wrap:wrap;gap:6px}
@@ -1217,7 +1217,7 @@ function renderSheet(list){
       const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
       td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) && d > lastR ? ' endc' : '');
       if (ok) td.addEventListener('click', () => openClient(c, d));
-      if (d === rmd && c.ph && waNum(c.ph) && !c.days.slice(d - 1).some(x => splitNote(x).includes(REMIND))) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wab rm'; b.textContent = '💬 تذكير'; b.title = 'تذكير العميل بانتهاء الاشتراك'; b.addEventListener('click', (e) => { e.stopPropagation(); doRemind(c, d, b); }); td.append(b); }
+      if (d === rmd && c.ph && waNum(c.ph) && !c.days.slice(d - 1).some(x => splitNote(x).includes(REMIND))) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wab rm'; b.innerHTML = WA_SVG; b.append(' تذكير'); b.title = 'تذكير العميل بانتهاء الاشتراك'; b.addEventListener('click', (e) => { e.stopPropagation(); doRemind(c, d, b); }); td.append(b); }
     }
     const ex = r.insertCell(); ex.textContent = c.exp || ''; if (c.exp) ex.className = 'expc';
   });
@@ -2055,8 +2055,9 @@ function openWa(ph, text){
   location.href = 'whatsapp://send?phone=' + n + (t ? '&text=' + t : '');
   setTimeout(() => { window.removeEventListener('blur', mark); if (!left && document.hasFocus()) window.open('https://web.whatsapp.com/send?phone=' + n + (t ? '&text=' + t : ''), '_blank', 'noopener'); }, 1600);
 }
+const WA_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.2.1-.1 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z"/></svg>';
 function waBtn(ph, text, label){
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'wab'; b.textContent = label || '💬'; b.title = 'دردشة واتساب'; b.setAttribute('aria-label', 'فتح دردشة واتساب');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'wab' + (label ? ' wl' : ''); b.innerHTML = WA_SVG; if (label) b.append(' ' + label.replace(/^💬\s*/, '')); b.title = 'دردشة واتساب'; b.setAttribute('aria-label', 'فتح دردشة واتساب');
   b.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); openWa(ph, text); }); return b;
 }
 // مربع التذكير: قبل انتهاء الاشتراك بيومين
