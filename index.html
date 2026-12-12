@@ -2114,8 +2114,8 @@ const setLine = (st) => { const [y, m, d] = st.split('-').map(Number); return '�
 async function ccLoad(rebuild){
   const sel = $('ccDay');
   if (!sel.options.length || rebuild === true) {
-    let st = ''; try { st = (await api('cashCount', {day: isoD(new Date())})).cash.settled || ''; } catch (_) {}
-    $('ccSet').hidden = !st; if (st) $('ccSet').textContent = setLine(st);
+    let st = '', on = ''; try { const cc = (await api('cashCount', {day: isoD(new Date())})).cash; st = cc.settled || ''; on = cc.on || ''; } catch (_) {}
+    $('ccSet').hidden = !on; if (on) $('ccSet').textContent = setLine(on);
     sel.textContent = ''; const opts = [];
     for (let i = 0; i <= 7; i++) { const d = new Date(Date.now() - i * 864e5); if (d.getDay() === 5 || (st && isoD(d) <= st)) continue; opts.push(new Option((d.getMonth() + 1) + '/' + d.getDate() + (i === 0 ? ' (اليوم)' : i === 1 ? ' (أمس)' : ''), isoD(d))); }
     opts.forEach(o => sel.append(o)); sel.selectedIndex = sel.options.length > 1 ? 1 : 0; $('ccS').disabled = !sel.options.length;
@@ -2147,7 +2147,7 @@ async function cashLoad(ym){
     if (!x.list.length) dc.textContent = 'ماكو وصولات';
     c0.addEventListener('click', () => { dr.hidden = !dr.hidden; c0.textContent = m + '/' + d + (dr.hidden ? ' ▾' : ' ▴'); });
   });
-  $('cashSetLine').hidden = !r.settled; if (r.settled) $('cashSetLine').textContent = setLine(r.settled);
+  $('cashSetLine').hidden = !r.on; if (r.on) $('cashSetLine').textContent = setLine(r.on);
   txt($('cbT'), kF(T)); txt($('cbC'), kF(C)); $('cbD').textContent = D === 0 ? '✅ مطابق' : (D < 0 ? 'ناقص ' : 'زايد ') + kF(Math.abs(D)); $('cbD').style.color = D === 0 ? '#2E7D32' : '#C62828';
   $('cashLock').hidden = true; $('cashBody').hidden = false;
 }
@@ -2162,7 +2162,7 @@ document.addEventListener('DOMContentLoaded', () => {
     catch (er) { CASH_SEC = ''; $('cashMsg').className = 'msg err'; $('cashMsg').textContent = errText(er); } finally { $('cashGo').disabled = false; } });
   $('cashOut').addEventListener('click', () => { cashForget(); cashOpen(); });
   $('cashSettle').addEventListener('click', async () => {
-    if (!confirm('تمت المحاسبة؟\nكل الأرقام تصفر وتنحذف أرقام الكاش المعدود كلها، وما ترجع.')) return;
+    if (!confirm('تمت المحاسبة؟\nكل الأيام اللي قبل اليوم تتصفر وتنحذف أرقامها، وما ترجع. اليوم نفسه يبقى مفتوح.')) return;
     $('cashSettle').disabled = true;
     try { await api('cashReport', {secret: CASH_SEC, settle: true}); await cashLoad($('cashYm').value); ccLoad(true); }
     catch (er) { alert(errText(er)); } finally { $('cashSettle').disabled = false; } });

@@ -1348,11 +1348,12 @@ function handRow_(sh, row, on) {
 const CASH_TAB = 'كاش زيونة';
 const cashSheet_ = () => hidden_(CASH_TAB, ['اليوم', 'المعدود', 'وقت الحفظ', 'تعديلات']);
 function cashRows_() { const sh = cashSheet_(); const n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, 4).getDisplayValues().map((r, i) => ({ row: i + 2, day: r[0].replace(/^'/, ''), amt: num_(r[1]), at: r[2], edits: Number(r[3]) || 0 })) : []; }
-const cashSettled_ = () => PropertiesService.getScriptProperties().getProperty('cash_settled') || '';
+const cashSettled_ = () => PropertiesService.getScriptProperties().getProperty('cash_upto') || ''; // آخر يوم محاسَب (اليوم اللي قبل المحاسبة)
+const cashSettledOn_ = () => PropertiesService.getScriptProperties().getProperty('cash_on') || ''; // يوم المحاسبة
 function cashCount_(p) {
   const day = String(p.day || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('اختار اليوم');
   const settled = cashSettled_();
-  if (p.amount === undefined || p.amount === null || p.amount === '') { const r = cashRows_().find(x => x.day === day); return { day: day, amount: r ? r.amt : null, settled: settled }; }
+  if (p.amount === undefined || p.amount === null || p.amount === '') { const r = cashRows_().find(x => x.day === day); return { day: day, amount: r ? r.amt : null, settled: settled, on: cashSettledOn_() }; }
   if (settled && day <= settled) throw new Error('هذا اليوم تمت محاسبته ويا المدير');
   const amt = Math.round(Number(p.amount)); if (!(amt >= 0)) throw new Error('اكتب المبلغ صح');
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
@@ -1380,7 +1381,7 @@ function cashReport_(p) {
   const g = cashGate_(p); if (g === 'setup') return { setup: true };
   if (p.settle) { // تمت المحاسبة: يمسح كل المعدود، والجرد يبدي من اليوم اللي بعده
     const lock = LockService.getScriptLock(); lock.waitLock(15000);
-    try { const sh = cashSheet_(); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent(); PropertiesService.getScriptProperties().setProperty('cash_settled', fmt_(new Date(), 'yyyy-MM-dd')); }
+    try { const sh = cashSheet_(); const upto = fmt_(new Date(Date.now() - 864e5), 'yyyy-MM-dd'); const keep = cashRows_().filter(x => x.day > upto).map(x => ["'" + x.day, x.amt, x.at, x.edits]); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent(); if (keep.length) sh.getRange(2, 1, keep.length, 4).setValues(keep); PropertiesService.getScriptProperties().setProperties({ cash_upto: fmt_(new Date(Date.now() - 864e5), 'yyyy-MM-dd'), cash_on: fmt_(new Date(), 'yyyy-MM-dd') }); }
     finally { lock.releaseLock(); }
   }
   const settled = cashSettled_();
@@ -1399,5 +1400,5 @@ function cashReport_(p) {
   cashRows_().filter(x => x.day.slice(0, 7) === ym && !(settled && x.day <= settled)).forEach(x => { (days[x.day] = days[x.day] || { day: x.day, total: 0, list: [] }).counted = x.amt; days[x.day].edits = x.edits; days[x.day].at = x.at; });
   const list = Object.keys(days).sort().reverse().map(k => days[k]);
   const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(fmt_(d, 'yyyy-MM')); }
-  return { ym: ym, months: months, days: list, settled: settled };
+  return { ym: ym, months: months, days: list, settled: settled, on: cashSettledOn_() };
 }
