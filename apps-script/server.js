@@ -1372,14 +1372,15 @@ function cashGate_(p) {
     if (!/^\d{4,10}$/.test(sec)) throw new Error('الرمز السري لازم يكون من 4 إلى 10 أرقام');
     pr.setProperty('cash_secret', cashHash_(sec)); return 'ok';
   }
-  const c = CacheService.getScriptCache(); const f = Number(c.get('qaf_cash_fail') || 0);
+  if (!sec) return 'locked'; // فتح الصفحة بدون رمز: مو محاولة غلط
+  const c = CacheService.getScriptCache(); const f = Number(c.get('qaf_cash_fail2') || 0);
   if (f >= 5) throw new Error('محاولات غلط هواية. جرّب بعد 10 دقايق.');
-  if (cashHash_(sec) !== saved) { c.put('qaf_cash_fail', String(f + 1), 600); throw new Error('الرمز السري غلط'); }
+  if (cashHash_(sec) !== saved) { c.put('qaf_cash_fail2', String(f + 1), 600); throw new Error('الرمز السري غلط'); }
   if (p.newSecret) { if (!/^\d{4,10}$/.test(String(p.newSecret))) throw new Error('الرمز الجديد لازم يكون من 4 إلى 10 أرقام'); pr.setProperty('cash_secret', cashHash_(p.newSecret)); }
   return 'ok';
 }
 function cashReport_(p) {
-  const g = cashGate_(p); if (g === 'setup') return { setup: true };
+  const g = cashGate_(p); if (g === 'setup') return { setup: true }; if (g === 'locked') return { locked: true };
   if (p.settle) { // تمت المحاسبة: يمسح كل المعدود، والجرد يبدي من اليوم اللي بعده
     const lock = LockService.getScriptLock(); lock.waitLock(15000);
     try { const sh = cashSheet_(); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent(); PropertiesService.getScriptProperties().setProperties({ cash_at: String(Date.now()), cash_on: fmt_(new Date(), 'yyyy-MM-dd') }); }
