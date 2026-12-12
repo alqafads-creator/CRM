@@ -212,8 +212,10 @@ function delNote_(p, role, name) {
     const cell = sh.getRange(row, 8 + day);
     const parts = String(cell.getDisplayValue() || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
     const i = parts.indexOf(part); if (i < 0) throw new Error('هالملاحظة ما موجودة، حدّث الصفحة');
+    if (/^تجديد اشتراك/.test(part) && role !== 'admin' && role !== 'manager') throw new Error('«تجديد اشتراك» ما ينحذف إلا من المدير');
     parts.splice(i, 1); const val = parts.join(' \\ '); cell.setValue(val);
     if (part === END_TXT) cell.setBackground(null).setFontColor(null).setFontWeight(null);
+    if (/^تجديد اشتراك/.test(part)) try { paintRowEnds_(sh, row); } catch (e) {}
     let clearedEnd = false;
     if (/^أول يوم ترويج/.test(part)) {
       const e = String(sh.getRange(row, FOLLOW_COLS).getDisplayValue() || '').trim().match(/^(\d+)\\(\d+)$/);
@@ -355,7 +357,8 @@ function saveReceipt_(d, role) {
           const tag = own === 'promo' ? 'تجديد اشتراك' : 'تعديل: ' + mine.join(' + ');
           const cell = fs.getRange(row, 8 + parts[2]);
           const old = String(cell.getDisplayValue() || '').trim();
-          cell.setValue(old ? old + ' \\ ' + tag : tag);
+          if (own === 'promo') renewRow_(fs, row, parts[2], tag, old, cell, U.followUpd);
+          else cell.setValue(old ? old + ' \\ ' + tag : tag);
           note = ' + «' + tag + '» بيوم ' + month + '-' + parts[2];
         }
         done.push('المتابعة ← تحديث سطر العميل ' + row + note);
@@ -794,7 +797,8 @@ function cancelReceipt_(p) {
         del.sort((a, b) => b - a).forEach(k => { fs.deleteRow(k + 1); out.push('المتابعة ← انمسح سطر ' + (k + 1)); });
       }
       if (U.followUpd) { const f = U.followUpd; const row = findFollowRow_(fs, f.co, f.ph, f.row);
-        if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg); out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
+        if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg);
+          (f.cells || []).forEach(c => fs.getRange(row, c[0]).setValue(c[1])); if (f.exp != null && f.expCleared) fs.getRange(row, FOLLOW_COLS).setValue("'" + f.exp); try { paintRowEnds_(fs, row); } catch (e) {} out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
         else out.push('المتابعة ← ما لكيت سطر العميل، صلحه بيدك'); }
       if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); } }
     } else if (!U) out.push('المتابعة ← هذا وصل قديم قبل سجل التراجع، صلح سطر المتابعة بيدك إذا انضاف');
@@ -1274,4 +1278,32 @@ function notifEdit_(p) {
   const ids = sh.getRange(2, 1, n, 1).getValues().map(r => String(r[0])); const i = ids.indexOf(String(p.id)); if (i < 0) throw new Error('الإشعار مو موجود');
   if (p.del) sh.deleteRow(i + 2); else sh.getRange(i + 2, 6).setValue(p.pin ? 'manual-pin' : 'manual');
   CacheService.getScriptCache().remove('qaf_notif'); return notifSent_();
+}
+
+
+// ---- تجديد اشتراك عميل قديم: الأحمر يصير أبيض، وانتهاء اليوم يتبدل لتجديد اشتراك ----
+const splitCell_ = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
+function renewRow_(fs, row, today, tag, old, cell, U) {
+  const dv = fs.getRange(row, 9, 1, 31).getDisplayValues()[0];
+  U.cells = []; let todayVal = null;
+  dv.forEach((v, k) => {
+    const day = k + 1, ps = splitCell_(v); if (ps.indexOf(END_TXT) < 0) return;
+    if (day === today) todayVal = ps.map(x => x === END_TXT ? tag : x).join(' \\ ');
+    else if (day > today) { U.cells.push([8 + day, v]); fs.getRange(row, 8 + day).setValue(ps.filter(x => x !== END_TXT).join(' \\ ')); }
+  });
+  // تاريخ الانتهاء القديم إذا بعده ما وصل، ينشال (الجديد ينحط مع أول يوم ترويج)
+  const ex = String(fs.getRange(row, FOLLOW_COLS).getDisplayValue() || '').trim(); const m = ex.match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
+  if (m) { const f = followInfo_(); const em = Number(m[1]), ed = Number(m[2]);
+    const later = (em === f.m && ed > today) || (em !== f.m && ((em - f.m + 12) % 12) <= 6 && em !== f.m);
+    if (later) { U.exp = ex; U.expCleared = true; fs.getRange(row, FOLLOW_COLS).clearContent(); } }
+  cell.setValue(todayVal !== null ? todayVal : (old ? old + ' \\ ' + tag : tag));
+  if (todayVal !== null) cell.setBackground('#ffffff').setFontColor(null).setFontWeight(null);
+  SpreadsheetApp.flush(); paintRowEnds_(fs, row);
+}
+// مربعات الانتهاء بعد آخر تجديد تبقى حمرة، واللي قبله تصير بيضة
+function paintRowEnds_(fs, row) {
+  const dv = fs.getRange(row, 9, 1, 31).getDisplayValues()[0]; let last = 0;
+  dv.forEach((v, k) => { if (splitCell_(v).some(x => x.indexOf('تجديد اشتراك') === 0)) last = k + 1; });
+  dv.forEach((v, k) => { const d = k + 1; if (splitCell_(v).indexOf(END_TXT) < 0) return; const c = fs.getRange(row, 8 + d);
+    if (d > last) c.setBackground(END_BG).setFontColor('#ffffff').setFontWeight('bold'); else c.setBackground('#ffffff').setFontColor(null).setFontWeight(null); });
 }

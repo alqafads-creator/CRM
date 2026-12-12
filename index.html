@@ -1087,7 +1087,9 @@ const QUICK = ['أول يوم ترويج', 'متابعة', 'تم الترويج'
 const FIRST = 'أول يوم ترويج', ENDT = 'انتهاء اشتراك';
 const promoDays = (w) => { w = String(w || ''); let m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return +m[1]; if (/شهرين/.test(w)) return 60; m = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (m) return m[1] * 30; return /شهر/.test(w) ? 30 : 0; };
 const splitNote = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
+const lastRenew = (c) => { let l = 0; (c.days || []).forEach((v, k) => { if (splitNote(v).some(x => x.startsWith('تجديد اشتراك'))) l = k + 1; }); return l; };
 function canDelPart(d, part){
+  if (part.startsWith('تجديد اشتراك')) return ROLE === 'admin' || ROLE === 'manager';
   if (ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office') return true;
   const t = todayD(); return ROLE === 'staff' && t.m === FM && d === t.d;
 }
@@ -1203,9 +1205,10 @@ function renderSheet(list){
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
       if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
       if (i === 3 && ROLE === 'office') { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); } });
+    const lastR = lastRenew(c);
     for (let d = 1; d <= 31; d++) {
       const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
-      td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) ? ' endc' : '');
+      td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) && d > lastR ? ' endc' : '');
       if (ok) td.addEventListener('click', () => openClient(c, d));
     }
     const ex = r.insertCell(); ex.textContent = c.exp || ''; if (c.exp) ex.className = 'expc';
@@ -1371,7 +1374,7 @@ function openClient(c, pickDay){
   const h = document.createElement('strong'); h.textContent = 'متابعات شهر ' + FM; tl.append(h);
   if (!c.notes.length) tl.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ماكو متابعات بعد.'}));
   c.notes.slice().reverse().forEach(x => { const r = document.createElement('div'); const e = document.createElement('em'); e.textContent = FM + '/' + x.d; const v = document.createElement('span'); v.className = 'nps';
-    splitNote(x.v).forEach(part => { const b = document.createElement('span'); b.className = 'np' + (part === ENDT ? ' end' : ''); b.append(document.createTextNode(part));
+    splitNote(x.v).forEach(part => { const b = document.createElement('span'); b.className = 'np' + (part === ENDT && x.d > lastRenew(c) ? ' end' : ''); b.append(document.createTextNode(part));
       if (canDelPart(x.d, part)) { const del = document.createElement('button'); del.type = 'button'; del.className = 'npx'; del.textContent = '🗑'; del.title = 'حذف'; del.setAttribute('aria-label', 'حذف ' + part); del.addEventListener('click', () => delPart(c, x.d, part, del)); b.append(del); }
       v.append(b); });
     r.append(e, v); tl.append(r); });
