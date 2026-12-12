@@ -1217,7 +1217,7 @@ function renderSheet(list){
       const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
       td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) && d > lastR ? ' endc' : '');
       if (ok) td.addEventListener('click', () => openClient(c, d));
-      if (t.m === FM && d === t.d && d !== rmd && c.ph && waNum(c.ph) && (isNewToday(c, d) || /تجديد اشتراك/.test(v))) td.append(waBtn(c.ph));
+      if (t.m === FM && d === t.d && d !== rmd && c.ph && waNum(c.ph) && (isNewToday(c, d) || /تجديد اشتراك/.test(v))) { const ren = /تجديد اشتراك/.test(v); td.append(waBtn(c.ph, isPromoC(c) ? (ren ? RENEW_MSG : WELCOME)(stName(c)) : null)); }
       if (d === rmd && c.ph && waNum(c.ph) && !c.days.slice(d - 1).some(x => splitNote(x).includes(REMIND))) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wab'; b.innerHTML = WA_SVG; b.title = 'تذكير العميل بانتهاء الاشتراك'; b.addEventListener('click', (e) => { e.stopPropagation(); doRemind(c, d, b); }); td.append(b); }
     }
     const ex = r.insertCell(); ex.textContent = c.exp || ''; if (c.exp) ex.className = 'expc';
@@ -2063,6 +2063,10 @@ function waBtn(ph, text, label){
 }
 // مربع التذكير: قبل انتهاء الاشتراك بيومين
 const REMIND = 'تم التذكير';
+const isPromoC = (c) => /ترويج/.test(String(c.sec || '')) && !isProg(c) && !/الاستوديو/.test(String(c.sec || ''));
+const stName = (c) => { const n = String(c.staff || '').trim(); return n && !/^(برمجة|الاستوديو)$/.test(n) ? n : (USERNAME || ''); };
+const WELCOME = (n) => 'مرحبا استاذ وياك الموظفة (' + n + ') من قسم الترويج \nراح نكون على تواصل وياك بشكل يومي من الساعة العاشرة(10) am  صباحآ \nإلى الساعة السادسة(6) pm مسآء \nوخلال هذه الوقت راح نقدملك خدماتنا من رفع الحملات الاعلانية  ومتابعة الصفحات بشكل يومي وحل المشاكل التي تخص الترويج \nاهلا وسهلا بيكم ونورتونا .... \nخدمتكم وارضاءكم هدفنا بشركة قاف 🤍\n\n\nاحتاج من حضرتك معلومات :\n\n • الإيميل \n • الباسورد\n • البطاقة المصرفية الي راح نربطها بالحساب\n • رابط المنشور اللي تريده نروّجه\n • ميزانية الترويج المطلوبة\n • عدد أيام الترويج\n • وأي ملاحظة تحب تضيفها استاذ\n\nشاكرين تعاونك الدائم';
+const RENEW_MSG = (n) => 'مرحبا استاذ، وياك الموظفة (' + n + ') من قسم الترويج 🌟\nنشكرك على تجديد اشتراكك ويا شركة قاف، وثقتك بينا تسعدنا 🤍\nنكمل وياك بنفس الأوقات، يومياً من الساعة العاشرة (10) صباحاً إلى الساعة السادسة (6) مساءً، برفع الحملات الإعلانية ومتابعة الصفحات وحل أي مشكلة تخص الترويج.';
 const isNewToday = (c, d) => { const x = String(c.date || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return !!x && +x[1] === FM && +x[2] === d; };
 function remindDay(c){
   const m = String(c.exp || '').match(/^(\d+)\s*[\\\/]\s*(\d+)$/); if (!m) return 0;
