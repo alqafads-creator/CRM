@@ -147,13 +147,14 @@ function saveNote_(p, role, name) {
     const old = String(cell.getDisplayValue() || '').trim();
     const val = old ? old + ' \\ ' + p.note : String(p.note || '');
     cell.setValue(val);
-    let end = null;
+    let end = null, handed = false;
+    if (/^تم تسليم الحساب/.test(String(p.note || ''))) { handRow_(sh, row, true); handed = true; }
     if (/^أول يوم ترويج/.test(String(p.note || ''))) {
       const n = Number(p.days) || promoDays_(sh.getRange(row, 5).getDisplayValue());
       if (!(n >= 1 && n <= 400)) throw new Error('اكتب عدد أيام الاشتراك');
       end = markEnd_(sh, row, day, n);
     }
-    return { value: val, end: end };
+    return { value: val, end: end, handed: handed };
   } finally { lock.releaseLock(); }
 }
 
@@ -216,6 +217,8 @@ function delNote_(p, role, name) {
     parts.splice(i, 1); const val = parts.join(' \\ '); cell.setValue(val);
     if (part === END_TXT) cell.setBackground(null).setFontColor(null).setFontWeight(null);
     if (/^تجديد اشتراك/.test(part)) try { paintRowEnds_(sh, row); } catch (e) {}
+    let unhanded = false;
+    if (/^تم تسليم الحساب/.test(part)) { const all = sh.getRange(row, 9, 1, 31).getDisplayValues()[0]; if (!all.some(v => /تم تسليم الحساب/.test(v))) { handRow_(sh, row, false); unhanded = true; } }
     let clearedEnd = false;
     if (/^أول يوم ترويج/.test(part)) {
       const e = String(sh.getRange(row, FOLLOW_COLS).getDisplayValue() || '').trim().match(/^(\d+)\\(\d+)$/);
@@ -223,7 +226,7 @@ function delNote_(p, role, name) {
       if (e && Number(e[1]) === f.m) unpaintEnd_(sh, row, Number(e[2]));
       sh.getRange(row, FOLLOW_COLS).clearContent(); clearedEnd = true;
     }
-    return { value: val, clearedEnd: clearedEnd };
+    return { value: val, clearedEnd: clearedEnd, unhanded: unhanded };
   } finally { lock.releaseLock(); }
 }
 
@@ -1321,4 +1324,18 @@ function attAutoSync_() {
     if (res.some(x => x.ok)) pr.setProperty('att_auto2', due.map(x => day + x[0]).join(',') + ',' + (done.indexOf(day) >= 0 ? done : ''));
     c.remove('qaf_att_running');
   } catch (e) {}
+}
+
+// «تم تسليم الحساب» (قسم البرمجة): السطر كامل يصير أحمر، ولونه الأصلي ينحفظ بملاحظة على خانة الشركة حتى يرجع إذا انحذف
+const HAND_BG = '#E53935';
+function handRow_(sh, row, on) {
+  const a = sh.getRange(row, 1), rg = sh.getRange(row, 1, 1, FOLLOW_COLS);
+  if (on) {
+    const note = String(a.getNote() || ''); if (note.indexOf('qafbg:') < 0) a.setNote('qafbg:' + (a.getBackground() || '#ffffff'));
+    rg.setBackground(HAND_BG).setFontColor('#ffffff').setFontWeight('bold');
+  } else {
+    const m = String(a.getNote() || '').match(/qafbg:(#[0-9a-fA-F]{6})/);
+    rg.setBackground(m ? m[1] : '#ffffff').setFontColor(null).setFontWeight(null); a.setNote('');
+    try { paintRowEnds_(sh, row); } catch (e) {}
+  }
 }
