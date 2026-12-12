@@ -1314,11 +1314,11 @@ function attAutoSync_() {
     const c = CacheService.getScriptCache(); if (c.get('qaf_att_auto')) return; c.put('qaf_att_auto', '1', 50);
     const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), m = minOf_(fmt_(now, 'HH:mm'));
     const phases = [['a', 0], ['b', ATT_RULE.inClose + 1], ['c', ATT_RULE.endEarly + 121], ['d', ATT_RULE.endLate + 121]].filter(x => m >= x[1]);
-    const pr = PropertiesService.getScriptProperties(); const done = pr.getProperty('att_auto') || '';
+    const pr = PropertiesService.getScriptProperties(); const done = pr.getProperty('att_auto2') || '';
     const due = phases.filter(x => done.indexOf(day + x[0]) < 0); if (!due.length) return;
     if (c.get('qaf_att_running')) return; c.put('qaf_att_running', '1', 300);
     const res = attSyncAll_();
-    if (res.some(x => x.ok)) pr.setProperty('att_auto', due.map(x => day + x[0]).join(',') + ',' + (done.indexOf(day) >= 0 ? done : ''));
+    if (res.some(x => x.ok)) pr.setProperty('att_auto2', due.map(x => day + x[0]).join(',') + ',' + (done.indexOf(day) >= 0 ? done : ''));
     c.remove('qaf_att_running');
   } catch (e) {}
 }
