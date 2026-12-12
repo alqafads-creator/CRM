@@ -1340,7 +1340,7 @@ function renderToday(){
     else if (!list.length) { p.className = 'z'; p.textContent = '—'; }
     else list.forEach((c, i) => { if (i) p.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.textContent = c.cl || c.co; a.title = [c.co, c.sec || c.staff].filter(Boolean).join(' · ');
       const show = () => showDayChange(r, c, d, renSet.has(c)); a.setAttribute('role', 'button');
-      a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); p.append(a); if (c.ph && waNum(c.ph)) p.append(waBtn(c.ph)); });
+      a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); p.append(a); });
     r.append(p); box.append(r);
   };
   row('المجموع', fresh.length + ren.length + edt.length, null, 'sumr');
