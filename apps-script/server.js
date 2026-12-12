@@ -1119,9 +1119,8 @@ function attSyncOne_(name) {
 function attSyncAll_() {
   if (!attLive_()) throw new Error('الخصومات بعدها ما اشتغلت (فترة تجربة).');
   const sm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const per = attPeriod_(sm.m, sm.y); const data = attData_(per.from, per.to);
-  const lock = LockService.getScriptLock(); lock.waitLock(25000);
-  try { return attPeople_().map(u => { try { const x = attSyncSlip_(u, sm.m, sm.y, data); return { name: u.name, ok: !!x.ok, err: x.err || '' }; } catch (e) { return { name: u.name, err: String(e.message || e) }; } }); }
-  finally { lock.releaseLock(); }
+  // بدون قفل عام: كل موظف ملفه منفصل، حتى ما نعطّل الوصولات والبصمات بنفس الوقت
+  return attPeople_().map(u => { try { const x = attSyncSlip_(u, sm.m, sm.y, data); return { name: u.name, ok: !!x.ok, err: x.err || '' }; } catch (e) { return { name: u.name, err: String(e.message || e) }; } });
 }
 // صفحة الموظف
 function attMe_(who, role) {
@@ -1317,7 +1316,9 @@ function attAutoSync_() {
     const phases = [['a', 0], ['b', ATT_RULE.inClose + 1], ['c', ATT_RULE.endEarly + 121], ['d', ATT_RULE.endLate + 121]].filter(x => m >= x[1]);
     const pr = PropertiesService.getScriptProperties(); const done = pr.getProperty('att_auto') || '';
     const due = phases.filter(x => done.indexOf(day + x[0]) < 0); if (!due.length) return;
-    pr.setProperty('att_auto', due.map(x => day + x[0]).join(',') + ',' + (done.indexOf(day) >= 0 ? done : ''));
-    attSyncAll_();
+    if (c.get('qaf_att_running')) return; c.put('qaf_att_running', '1', 300);
+    const res = attSyncAll_();
+    if (res.some(x => x.ok)) pr.setProperty('att_auto', due.map(x => day + x[0]).join(',') + ',' + (done.indexOf(day) >= 0 ? done : ''));
+    c.remove('qaf_att_running');
   } catch (e) {}
 }
