@@ -1217,7 +1217,8 @@ function renderSheet(list){
       const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
       td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) && d > lastR ? ' endc' : '');
       if (ok) td.addEventListener('click', () => openClient(c, d));
-      if (d === rmd && c.ph && waNum(c.ph) && !c.days.slice(d - 1).some(x => splitNote(x).includes(REMIND))) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wab rm'; b.innerHTML = WA_SVG; b.append(' تذكير'); b.title = 'تذكير العميل بانتهاء الاشتراك'; b.addEventListener('click', (e) => { e.stopPropagation(); doRemind(c, d, b); }); td.append(b); }
+      if (t.m === FM && d === t.d && d !== rmd && c.ph && waNum(c.ph) && (isNewToday(c, d) || /تجديد اشتراك/.test(v))) td.append(waBtn(c.ph));
+      if (d === rmd && c.ph && waNum(c.ph) && !c.days.slice(d - 1).some(x => splitNote(x).includes(REMIND))) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wab'; b.innerHTML = WA_SVG; b.title = 'تذكير العميل بانتهاء الاشتراك'; b.addEventListener('click', (e) => { e.stopPropagation(); doRemind(c, d, b); }); td.append(b); }
     }
     const ex = r.insertCell(); ex.textContent = c.exp || ''; if (c.exp) ex.className = 'expc';
   });
@@ -2062,6 +2063,7 @@ function waBtn(ph, text, label){
 }
 // مربع التذكير: قبل انتهاء الاشتراك بيومين
 const REMIND = 'تم التذكير';
+const isNewToday = (c, d) => { const x = String(c.date || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return !!x && +x[1] === FM && +x[2] === d; };
 function remindDay(c){
   const m = String(c.exp || '').match(/^(\d+)\s*[\\\/]\s*(\d+)$/); if (!m) return 0;
   const em = +m[1], ed = +m[2]; let y = FY; if (em < FM && FM - em > 6) y++; else if (em > FM && em - FM > 6) y--;
