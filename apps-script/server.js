@@ -1389,7 +1389,7 @@ function cashReport_(p) {
   const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fmt_(new Date(), 'yyyy-MM');
   const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
   const rows = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues() : [];
-  const times = n > 0 ? lg.getRange(2, 1, n, 1).getValues().map(r => r[0] instanceof Date ? r[0].getTime() : 0) : []; const at = cashAt_();
+  const times = n > 0 ? lg.getRange(2, 1, n, 1).getValues().map(r => r[0] && typeof r[0].getTime === 'function' ? r[0].getTime() : 0) : []; const at = cashAt_();
   const days = {};
   rows.forEach((r, i) => {
     if (at && times[i] && times[i] <= at) return;
