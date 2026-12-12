@@ -1227,7 +1227,7 @@ function notifAuto_() {
   } catch (e) {}
 }
 function notifList_(who, role) {
-  notifAuto_();
+  notifAuto_(); attAutoSync_();
   const c = CacheService.getScriptCache(); let all = null; const hit = c.get('qaf_notif');
   if (hit) all = JSON.parse(hit);
   else {
@@ -1306,4 +1306,18 @@ function paintRowEnds_(fs, row) {
   dv.forEach((v, k) => { if (splitCell_(v).some(x => x.indexOf('تجديد اشتراك') === 0)) last = k + 1; });
   dv.forEach((v, k) => { const d = k + 1; if (splitCell_(v).indexOf(END_TXT) < 0) return; const c = fs.getRange(row, 8 + d);
     if (d > last) c.setBackground(END_BG).setFontColor('#ffffff').setFontWeight('bold'); else c.setBackground('#ffffff').setFontColor(null).setFontWeight(null); });
+}
+
+// تنزيل خصومات البصمة وحدها: أول فتح باليوم (يكمل اليوم اللي قبله)، الساعة 1 الظهر (الغياب)، 8 و10 المسا (نسيان الخروج)
+function attAutoSync_() {
+  try {
+    if (!attLive_()) return;
+    const c = CacheService.getScriptCache(); if (c.get('qaf_att_auto')) return; c.put('qaf_att_auto', '1', 50);
+    const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), m = minOf_(fmt_(now, 'HH:mm'));
+    const phases = [['a', 0], ['b', ATT_RULE.inClose + 1], ['c', ATT_RULE.endEarly + 121], ['d', ATT_RULE.endLate + 121]].filter(x => m >= x[1]);
+    const pr = PropertiesService.getScriptProperties(); const done = pr.getProperty('att_auto') || '';
+    const due = phases.filter(x => done.indexOf(day + x[0]) < 0); if (!due.length) return;
+    pr.setProperty('att_auto', due.map(x => day + x[0]).join(',') + ',' + (done.indexOf(day) >= 0 ? done : ''));
+    attSyncAll_();
+  } catch (e) {}
 }
