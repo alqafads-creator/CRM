@@ -199,9 +199,10 @@ button,input,select{font:inherit;color:inherit}
 .sh{border-collapse:separate;border-spacing:0;font-size:13px;color:#1E1A28;min-width:100%;font-weight:700}
 .sh th,.sh td{border-bottom:1px solid #000;border-left:1px solid #000;padding:5px 7px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:start}
 .sh thead th{position:sticky;top:0;z-index:3;background:#2B2137;color:#fff;font-weight:700}
-.sh .c0{position:sticky;right:0;z-index:2;min-width:150px;font-weight:600}
-.sh thead .c0{z-index:4}
-.sh td.c0{background:inherit}
+.sh .c0{position:sticky;right:0;z-index:2;min-width:150px;width:150px;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.sh .c1{position:sticky;right:150px;z-index:2;min-width:130px;width:130px;max-width:130px;overflow:hidden;text-overflow:ellipsis;font-weight:600;box-shadow:-2px 0 0 #222}
+.sh thead .c0,.sh thead .c1{z-index:4}
+.sh td.c0,.sh td.c1{background:inherit}
 .sh tr.sec td{background:#1F4E9E;font-weight:700;color:#fff;font-size:14px;padding:7px 0;max-width:none;overflow:visible}
 .sh .secName{position:sticky;right:0;display:inline-block;text-align:center;width:var(--shw,900px)}
 .sh td.d{min-width:90px;max-width:160px}.sh td.today,.sh th.today{outline:2px solid #B3202A;outline-offset:-2px}
@@ -1219,8 +1220,8 @@ function editPhone(td, c){
 function renderSheet(list){
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
-  const cols = ['اسم الشركة', 'التحويل', 'اسم العميل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة', 'تأكيد الهوية'];
-  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (!i) th.className = 'c0'; hd.append(th); });
+  const cols = ['اسم الشركة', 'اسم العميل', 'التحويل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة', 'تأكيد الهوية'];
+  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (i < 2) th.className = 'c' + i; hd.append(th); });
   for (let d = 1; d <= 31; d++) { const th = document.createElement('th'); th.textContent = FM + '-' + d; if (t.m === FM && d === t.d) th.className = 'today'; hd.append(th); }
   const th = document.createElement('th'); th.textContent = 'الانتهاء'; hd.append(th);
   const body = T.createTBody(); let sec = null;
@@ -1230,9 +1231,10 @@ function renderSheet(list){
     if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; const h = r.insertCell(); h.colSpan = 40; const t = document.createElement('span'); t.textContent = c.sec || '—'; t.className = 'secName'; h.append(t); }
     const r = body.insertRow(); const bg = c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'; r.style.background = bg;
     if (c.handed || (c.days || []).some(v => String(v).includes(HANDED))) { r.style.color = '#fff'; r.style.fontWeight = '800'; r.classList.add('handed'); }
-    [c.co, c.br0 || c.br, c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
+    [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
       if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
+      if (i === 1) { td.className = 'c1'; td.style.background = bg; }
       if (i === 3 && ROLE === 'office') { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
       if (i === 3 && c.ph && waNum(c.ph)) td.append(waBtn(c.ph)); });
     const rmd = remindDay(c);
