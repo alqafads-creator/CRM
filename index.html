@@ -365,7 +365,7 @@ button,input,select{font:inherit;color:inherit}
 <label class="f" style="min-width:150px">يوم<select class="in" id="ccDay"></select></label>
 <label class="f" style="min-width:170px">المبلغ المعدود (بالألف)<input class="in" id="ccAmt" inputmode="numeric" placeholder="مثلاً 300" required></label>
 <button class="btn" type="submit" id="ccS">حفظ</button></form>
-<p class="msg" id="ccMsg" role="status" style="margin:0"></p></div>
+<p class="msg" id="ccMsg" role="status" style="margin:0"></p><p id="ccSet" style="margin:0;color:#2E7D32;font-weight:700" hidden></p></div>
 <div style="display:flex;flex-direction:column;gap:10px">
 <div class="dhead"><div><h1 style="margin:0;font-size:28px">جرد اليوم</h1><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="tdSub"></p></div>
 <label class="f" style="min-width:150px">اليوم<select class="in" id="tdDay"></select></label></div>
@@ -404,7 +404,8 @@ button,input,select{font:inherit;color:inherit}
 <p class="msg" id="cashMsg" role="status" style="margin:0"></p></div>
 <div id="cashBody" hidden style="display:flex;flex-direction:column;gap:14px">
 <div class="dhead"><div><h2 style="margin:0;font-size:22px">💰 جرد كاش زيونة</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)">من سجل الوصولات، وصولات زيونة بس (بدون الملغي والفحص المجاني)</p></div>
-<div style="display:flex;gap:8px;align-items:flex-end"><label class="f">الشهر<select class="in" id="cashYm"></select></label><button class="btn ghost" type="button" id="cashOut">🔒 قفل</button></div></div>
+<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="f">الشهر<select class="in" id="cashYm"></select></label><button class="btn" type="button" id="cashSettle" style="background:#2E7D32">✅ تمت المحاسبة</button><button class="btn ghost" type="button" id="cashOut">🔒 قفل</button></div></div>
+<p id="cashSetLine" style="margin:0;color:#2E7D32;font-weight:800;font-size:15px" hidden></p>
 <div class="cbig"><div><span>مجموع الوصولات</span><b id="cbT">—</b></div><div><span>مجموع المعدود</span><b id="cbC">—</b></div><div><span>الفرق</span><b id="cbD">—</b></div></div>
 <div style="overflow:auto"><table class="ct" id="cashT"></table></div>
 <details style="font-size:13px"><summary>تغيير الرمز السري</summary><form id="cashNF" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input class="in" id="cashNew" type="password" inputmode="numeric" placeholder="الرمز الجديد" style="max-width:180px" required><button class="btn ghost" type="submit">تغيير</button></form></details>
@@ -1616,7 +1617,7 @@ function route(){
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
   if (r === 'salary') salaryGate();
-  if (r === 'newcl') { newclGate(); ccLoad(); if (ROLE === 'admin') cashOpen(); } else cashForget();
+  if (r === 'newcl') { newclGate(); ccLoad(true); if (ROLE === 'admin') cashOpen(); } else cashForget();
   if (r === 'users') usersGate();
   if (r === 'myslip') loadMySlip();
   if (r === 'att') attOpen();
@@ -2109,9 +2110,18 @@ async function doRemind(c, d, btn){
 // ---------- الكاش المعدود (المديرة) + جرد الكاش (المالك برمز سري) ----------
 const isoD = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const kF = (n) => (Math.round(n / 100) / 10).toLocaleString('en-US') + ' الف';
-async function ccLoad(){
+const setLine = (st) => { const [y, m, d] = st.split('-').map(Number); return '✅ تمت المحاسبة مع المدير بتاريخ ' + m + '/' + d; };
+async function ccLoad(rebuild){
   const sel = $('ccDay');
-  if (!sel.options.length) { for (let i = 1; i <= 7; i++) { const d = new Date(Date.now() - i * 864e5); if (d.getDay() === 5) continue; sel.append(new Option((d.getMonth() + 1) + '/' + d.getDate() + (i === 1 ? ' (أمس)' : ''), isoD(d))); } sel.prepend(new Option((new Date().getMonth() + 1) + '/' + new Date().getDate() + ' (اليوم)', isoD(new Date()))); sel.selectedIndex = 1; sel.addEventListener('input', ccLoad); }
+  if (!sel.options.length || rebuild === true) {
+    let st = ''; try { st = (await api('cashCount', {day: isoD(new Date())})).cash.settled || ''; } catch (_) {}
+    $('ccSet').hidden = !st; if (st) $('ccSet').textContent = setLine(st);
+    sel.textContent = ''; const opts = [];
+    for (let i = 0; i <= 7; i++) { const d = new Date(Date.now() - i * 864e5); if (d.getDay() === 5 || (st && isoD(d) <= st)) continue; opts.push(new Option((d.getMonth() + 1) + '/' + d.getDate() + (i === 0 ? ' (اليوم)' : i === 1 ? ' (أمس)' : ''), isoD(d))); }
+    opts.forEach(o => sel.append(o)); sel.selectedIndex = sel.options.length > 1 ? 1 : 0; $('ccS').disabled = !sel.options.length;
+    if (!sel.dataset.on) { sel.dataset.on = 1; sel.addEventListener('input', () => ccLoad(false)); }
+    if (!sel.options.length) { $('ccAmt').value = ''; return; }
+  }
   $('ccAmt').value = ''; $('ccMsg').textContent = '';
   try { const r = (await api('cashCount', {day: sel.value})).cash; if (r.amount != null) { $('ccAmt').value = r.amount / 1000; $('ccMsg').className = 'msg'; $('ccMsg').textContent = 'محفوظ: ' + kF(r.amount) + '. تكدرين تعدلينه.'; } } catch (_) {}
 }
@@ -2137,6 +2147,7 @@ async function cashLoad(ym){
     if (!x.list.length) dc.textContent = 'ماكو وصولات';
     c0.addEventListener('click', () => { dr.hidden = !dr.hidden; c0.textContent = m + '/' + d + (dr.hidden ? ' ▾' : ' ▴'); });
   });
+  $('cashSetLine').hidden = !r.settled; if (r.settled) $('cashSetLine').textContent = setLine(r.settled);
   txt($('cbT'), kF(T)); txt($('cbC'), kF(C)); $('cbD').textContent = D === 0 ? '✅ مطابق' : (D < 0 ? 'ناقص ' : 'زايد ') + kF(Math.abs(D)); $('cbD').style.color = D === 0 ? '#2E7D32' : '#C62828';
   $('cashLock').hidden = true; $('cashBody').hidden = false;
 }
@@ -2150,6 +2161,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try { if (setup) await api('cashReport', {secret: s1, setup: true}); CASH_SEC = s1; await cashLoad(''); $('cashSec').value = ''; $('cashSec2').value = ''; }
     catch (er) { CASH_SEC = ''; $('cashMsg').className = 'msg err'; $('cashMsg').textContent = errText(er); } finally { $('cashGo').disabled = false; } });
   $('cashOut').addEventListener('click', () => { cashForget(); cashOpen(); });
+  $('cashSettle').addEventListener('click', async () => {
+    if (!confirm('تمت المحاسبة؟\nكل الأرقام تصفر وتنحذف أرقام الكاش المعدود كلها، وما ترجع.')) return;
+    $('cashSettle').disabled = true;
+    try { await api('cashReport', {secret: CASH_SEC, settle: true}); await cashLoad($('cashYm').value); ccLoad(true); }
+    catch (er) { alert(errText(er)); } finally { $('cashSettle').disabled = false; } });
   $('cashNF').addEventListener('submit', async (e) => { e.preventDefault(); const n = $('cashNew').value.trim(); try { await api('cashReport', {secret: CASH_SEC, newSecret: n}); CASH_SEC = n; $('cashNew').value = ''; alert('تغيّر الرمز السري ✓'); } catch (er) { alert(errText(er)); } });
 });
 

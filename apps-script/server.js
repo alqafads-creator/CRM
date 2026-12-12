@@ -1348,16 +1348,19 @@ function handRow_(sh, row, on) {
 const CASH_TAB = 'كاش زيونة';
 const cashSheet_ = () => hidden_(CASH_TAB, ['اليوم', 'المعدود', 'وقت الحفظ', 'تعديلات']);
 function cashRows_() { const sh = cashSheet_(); const n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, 4).getDisplayValues().map((r, i) => ({ row: i + 2, day: r[0].replace(/^'/, ''), amt: num_(r[1]), at: r[2], edits: Number(r[3]) || 0 })) : []; }
+const cashSettled_ = () => PropertiesService.getScriptProperties().getProperty('cash_settled') || '';
 function cashCount_(p) {
   const day = String(p.day || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('اختار اليوم');
-  if (p.amount === undefined || p.amount === null || p.amount === '') { const r = cashRows_().find(x => x.day === day); return { day: day, amount: r ? r.amt : null }; }
+  const settled = cashSettled_();
+  if (p.amount === undefined || p.amount === null || p.amount === '') { const r = cashRows_().find(x => x.day === day); return { day: day, amount: r ? r.amt : null, settled: settled }; }
+  if (settled && day <= settled) throw new Error('هذا اليوم تمت محاسبته ويا المدير');
   const amt = Math.round(Number(p.amount)); if (!(amt >= 0)) throw new Error('اكتب المبلغ صح');
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const sh = cashSheet_(); const r = cashRows_().find(x => x.day === day); const at = fmt_(new Date(), 'yyyy-MM-dd HH:mm');
     if (r) sh.getRange(r.row, 2, 1, 3).setValues([[amt, at, r.edits + 1]]); else sh.appendRow(["'" + day, amt, at, 0]);
   } finally { lock.releaseLock(); }
-  return { day: day, amount: amt };
+  return { day: day, amount: amt, settled: settled };
 }
 function cashHash_(x) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'qaf-cash|' + String(x) + '|' + attSecret_())); }
 function cashGate_(p) {
@@ -1375,20 +1378,26 @@ function cashGate_(p) {
 }
 function cashReport_(p) {
   const g = cashGate_(p); if (g === 'setup') return { setup: true };
+  if (p.settle) { // تمت المحاسبة: يمسح كل المعدود، والجرد يبدي من اليوم اللي بعده
+    const lock = LockService.getScriptLock(); lock.waitLock(15000);
+    try { const sh = cashSheet_(); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent(); PropertiesService.getScriptProperties().setProperty('cash_settled', fmt_(new Date(), 'yyyy-MM-dd')); }
+    finally { lock.releaseLock(); }
+  }
+  const settled = cashSettled_();
   const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fmt_(new Date(), 'yyyy-MM');
   const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
   const rows = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues() : [];
   const days = {};
   rows.forEach(r => {
-    const day = String(r[2]).trim(); if (day.slice(0, 7) !== ym) return;
+    const day = String(r[2]).trim(); if (day.slice(0, 7) !== ym || (settled && day <= settled)) return;
     if (String(r[3]).trim() !== 'زيونة') return;
     const type = String(r[14]).trim(); if (/ملغي|فحص/.test(type)) return;
     const paid = num_(r[11]); if (!(paid > 0)) return;
     (days[day] = days[day] || { day: day, total: 0, list: [] }).total += paid;
     days[day].list.push({ name: String(r[4] || r[5]).trim(), amt: paid, type: type });
   });
-  cashRows_().filter(x => x.day.slice(0, 7) === ym).forEach(x => { (days[x.day] = days[x.day] || { day: x.day, total: 0, list: [] }).counted = x.amt; days[x.day].edits = x.edits; days[x.day].at = x.at; });
+  cashRows_().filter(x => x.day.slice(0, 7) === ym && !(settled && x.day <= settled)).forEach(x => { (days[x.day] = days[x.day] || { day: x.day, total: 0, list: [] }).counted = x.amt; days[x.day].edits = x.edits; days[x.day].at = x.at; });
   const list = Object.keys(days).sort().reverse().map(k => days[k]);
   const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(fmt_(d, 'yyyy-MM')); }
-  return { ym: ym, months: months, days: list };
+  return { ym: ym, months: months, days: list, settled: settled };
 }
