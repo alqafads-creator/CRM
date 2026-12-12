@@ -1348,7 +1348,8 @@ function handRow_(sh, row, on) {
 const CASH_TAB = 'كاش زيونة';
 const cashSheet_ = () => hidden_(CASH_TAB, ['اليوم', 'المعدود', 'وقت الحفظ', 'تعديلات']);
 function cashRows_() { const sh = cashSheet_(); const n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, 4).getDisplayValues().map((r, i) => ({ row: i + 2, day: r[0].replace(/^'/, ''), amt: num_(r[1]), at: r[2], edits: Number(r[3]) || 0 })) : []; }
-const cashSettled_ = () => PropertiesService.getScriptProperties().getProperty('cash_upto') || ''; // آخر يوم محاسَب (اليوم اللي قبل المحاسبة)
+const cashSettled_ = () => ''; // المحاسبة صارت بلحظة (cash_at)، مو بيوم
+const cashAt_ = () => Number(PropertiesService.getScriptProperties().getProperty('cash_at') || 0);
 const cashSettledOn_ = () => PropertiesService.getScriptProperties().getProperty('cash_on') || ''; // يوم المحاسبة
 function cashCount_(p) {
   const day = String(p.day || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('اختار اليوم');
@@ -1381,15 +1382,17 @@ function cashReport_(p) {
   const g = cashGate_(p); if (g === 'setup') return { setup: true };
   if (p.settle) { // تمت المحاسبة: يمسح كل المعدود، والجرد يبدي من اليوم اللي بعده
     const lock = LockService.getScriptLock(); lock.waitLock(15000);
-    try { const sh = cashSheet_(); const upto = fmt_(new Date(Date.now() - 864e5), 'yyyy-MM-dd'); const keep = cashRows_().filter(x => x.day > upto).map(x => ["'" + x.day, x.amt, x.at, x.edits]); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent(); if (keep.length) sh.getRange(2, 1, keep.length, 4).setValues(keep); PropertiesService.getScriptProperties().setProperties({ cash_upto: fmt_(new Date(Date.now() - 864e5), 'yyyy-MM-dd'), cash_on: fmt_(new Date(), 'yyyy-MM-dd') }); }
+    try { const sh = cashSheet_(); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).clearContent(); PropertiesService.getScriptProperties().setProperties({ cash_at: String(Date.now()), cash_on: fmt_(new Date(), 'yyyy-MM-dd') }); }
     finally { lock.releaseLock(); }
   }
   const settled = cashSettled_();
   const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fmt_(new Date(), 'yyyy-MM');
   const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
   const rows = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues() : [];
+  const times = n > 0 ? lg.getRange(2, 1, n, 1).getValues().map(r => r[0] instanceof Date ? r[0].getTime() : 0) : []; const at = cashAt_();
   const days = {};
-  rows.forEach(r => {
+  rows.forEach((r, i) => {
+    if (at && times[i] && times[i] <= at) return;
     const day = String(r[2]).trim(); if (day.slice(0, 7) !== ym || (settled && day <= settled)) return;
     if (String(r[3]).trim() !== 'زيونة') return;
     const type = String(r[14]).trim(); if (/ملغي|فحص/.test(type)) return;
