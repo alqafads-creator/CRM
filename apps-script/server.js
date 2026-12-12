@@ -44,6 +44,8 @@ function doPost(e) {
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
+    if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
+    if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
     if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
     if (a === 'notifSend') { need_(role, 'admin'); return out_({ ok: true, sent: notifSend_(p) }); }
     if (a === 'notifSent') { need_(role, 'admin'); return out_({ ok: true, sent: notifSent_() }); }
@@ -1338,4 +1340,55 @@ function handRow_(sh, row, on) {
     rg.setBackground(m ? m[1] : '#ffffff').setFontColor(null).setFontWeight(null); a.setNote('');
     try { paintRowEnds_(sh, row); } catch (e) {}
   }
+}
+
+
+// ================= جرد كاش زيونة =================
+// المديرة تكتب الكاش المعدود لكل يوم، والمالك يشوف المقارنة برمز سري ثاني (ما ينحفظ بالشيت)
+const CASH_TAB = 'كاش زيونة';
+const cashSheet_ = () => hidden_(CASH_TAB, ['اليوم', 'المعدود', 'وقت الحفظ', 'تعديلات']);
+function cashRows_() { const sh = cashSheet_(); const n = sh.getLastRow() - 1; return n > 0 ? sh.getRange(2, 1, n, 4).getDisplayValues().map((r, i) => ({ row: i + 2, day: r[0].replace(/^'/, ''), amt: num_(r[1]), at: r[2], edits: Number(r[3]) || 0 })) : []; }
+function cashCount_(p) {
+  const day = String(p.day || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('اختار اليوم');
+  if (p.amount === undefined || p.amount === null || p.amount === '') { const r = cashRows_().find(x => x.day === day); return { day: day, amount: r ? r.amt : null }; }
+  const amt = Math.round(Number(p.amount)); if (!(amt >= 0)) throw new Error('اكتب المبلغ صح');
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const sh = cashSheet_(); const r = cashRows_().find(x => x.day === day); const at = fmt_(new Date(), 'yyyy-MM-dd HH:mm');
+    if (r) sh.getRange(r.row, 2, 1, 3).setValues([[amt, at, r.edits + 1]]); else sh.appendRow(["'" + day, amt, at, 0]);
+  } finally { lock.releaseLock(); }
+  return { day: day, amount: amt };
+}
+function cashHash_(x) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'qaf-cash|' + String(x) + '|' + attSecret_())); }
+function cashGate_(p) {
+  const pr = PropertiesService.getScriptProperties(); const saved = pr.getProperty('cash_secret'); const sec = String(p.secret || '');
+  if (!saved) {
+    if (!p.setup) return 'setup';
+    if (!/^\d{4,10}$/.test(sec)) throw new Error('الرمز السري لازم يكون من 4 إلى 10 أرقام');
+    pr.setProperty('cash_secret', cashHash_(sec)); return 'ok';
+  }
+  const c = CacheService.getScriptCache(); const f = Number(c.get('qaf_cash_fail') || 0);
+  if (f >= 5) throw new Error('محاولات غلط هواية. جرّب بعد 10 دقايق.');
+  if (cashHash_(sec) !== saved) { c.put('qaf_cash_fail', String(f + 1), 600); throw new Error('الرمز السري غلط'); }
+  if (p.newSecret) { if (!/^\d{4,10}$/.test(String(p.newSecret))) throw new Error('الرمز الجديد لازم يكون من 4 إلى 10 أرقام'); pr.setProperty('cash_secret', cashHash_(p.newSecret)); }
+  return 'ok';
+}
+function cashReport_(p) {
+  const g = cashGate_(p); if (g === 'setup') return { setup: true };
+  const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fmt_(new Date(), 'yyyy-MM');
+  const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
+  const rows = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues() : [];
+  const days = {};
+  rows.forEach(r => {
+    const day = String(r[2]).trim(); if (day.slice(0, 7) !== ym) return;
+    if (String(r[3]).trim() !== 'زيونة') return;
+    const type = String(r[14]).trim(); if (/ملغي|فحص/.test(type)) return;
+    const paid = num_(r[11]); if (!(paid > 0)) return;
+    (days[day] = days[day] || { day: day, total: 0, list: [] }).total += paid;
+    days[day].list.push({ name: String(r[4] || r[5]).trim(), amt: paid, type: type });
+  });
+  cashRows_().filter(x => x.day.slice(0, 7) === ym).forEach(x => { (days[x.day] = days[x.day] || { day: x.day, total: 0, list: [] }).counted = x.amt; days[x.day].edits = x.edits; days[x.day].at = x.at; });
+  const list = Object.keys(days).sort().reverse().map(k => days[k]);
+  const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(fmt_(d, 'yyyy-MM')); }
+  return { ym: ym, months: months, days: list };
 }
