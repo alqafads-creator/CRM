@@ -199,10 +199,10 @@ button,input,select{font:inherit;color:inherit}
 .sh{border-collapse:separate;border-spacing:0;font-size:13px;color:#1E1A28;min-width:100%;font-weight:700}
 .sh th,.sh td{border-bottom:1px solid #000;border-left:1px solid #000;padding:5px 7px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;text-align:start}
 .sh thead th{position:sticky;top:0;z-index:3;background:#2B2137;color:#fff;font-weight:700}
-.sh .c0{position:sticky;right:0;z-index:2;min-width:150px;width:150px;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.sh .c1{position:sticky;right:150px;z-index:2;min-width:130px;width:130px;max-width:130px;overflow:hidden;text-overflow:ellipsis;font-weight:600;box-shadow:-2px 0 0 #222}
-.sh thead .c0,.sh thead .c1{z-index:4}
-.sh td.c0,.sh td.c1{background:inherit}
+.sh .c0{position:sticky;right:0;z-index:2;min-width:150px;font-weight:600}
+.sh .fz1{position:sticky;right:var(--c0w,150px);z-index:2}
+.sh thead .c0,.sh thead .fz1{z-index:4}
+.sh td.c0,.sh td.fz1{background:inherit}
 .sh tr.sec td{background:#1F4E9E;font-weight:700;color:#fff;font-size:14px;padding:7px 0;max-width:none;overflow:visible}
 .sh .secName{position:sticky;right:0;display:inline-block;text-align:center;width:var(--shw,900px)}
 .sh td.d{min-width:90px;max-width:160px}.sh td.today,.sh th.today{outline:2px solid #B3202A;outline-offset:-2px}
@@ -1217,11 +1217,14 @@ function editPhone(td, c){
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') back(old); });
   inp.addEventListener('blur', () => { if (!done) save(); });
 }
+// العمود الثاني الثابت (اسم العميل) يلزق جنب عمود الشركة حسب عرضه الحقيقي
+function fz1Fix(){ const T = $('shT'), h0 = T && T.querySelector('thead th.c0'); if (!h0) return; const w = h0.getBoundingClientRect().width; if (w > 0 && T.dataset.c0w !== String(w)) { T.dataset.c0w = String(w); T.style.setProperty('--c0w', w + 'px'); } }
+document.addEventListener('DOMContentLoaded', () => { const w = $('shW'); if (w) w.addEventListener('scroll', fz1Fix, {passive: true}); window.addEventListener('resize', fz1Fix); });
 function renderSheet(list){
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
   const cols = ['اسم الشركة', 'اسم العميل', 'التحويل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة', 'تأكيد الهوية'];
-  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (i < 2) th.className = 'c' + i; hd.append(th); });
+  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (i < 2) th.className = i ? 'fz1' : 'c0'; hd.append(th); });
   for (let d = 1; d <= 31; d++) { const th = document.createElement('th'); th.textContent = FM + '-' + d; if (t.m === FM && d === t.d) th.className = 'today'; hd.append(th); }
   const th = document.createElement('th'); th.textContent = 'الانتهاء'; hd.append(th);
   const body = T.createTBody(); let sec = null;
@@ -1234,7 +1237,7 @@ function renderSheet(list){
     [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
       if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
-      if (i === 1) { td.className = 'c1'; td.style.background = bg; }
+      if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
       if (i === 3 && ROLE === 'office') { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
       if (i === 3 && c.ph && waNum(c.ph)) td.append(waBtn(c.ph)); });
     const rmd = remindDay(c);
@@ -1252,6 +1255,7 @@ function renderSheet(list){
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
   $('shT').style.setProperty('--shw', $('shW').clientWidth + 'px');
+  fz1Fix(); requestAnimationFrame(fz1Fix);
   txt($('shNote'), rule);
   if (!renderSheet.scrolled) { const th = T.querySelector('th.today'); if (th) { const w = $('shW'); w.scrollLeft = th.offsetLeft - w.clientWidth / 2; renderSheet.scrolled = true; } }
 }
@@ -1616,6 +1620,7 @@ function route(){
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
   ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
+  if (r === 'clients') requestAnimationFrame(fz1Fix);
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
   if (r === 'salary') salaryGate();
