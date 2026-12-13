@@ -1136,7 +1136,7 @@ $('refresh').addEventListener('click', loadHome);
 
 // ---------- متابعة العملاء ----------
 let clients = [], clLoaded = false, clShown = 60, clStat = '', clColor = '', cur = null;
-const QUICK = ['أول يوم ترويج', 'متابعة', 'تم الترويج', 'رفع حملة', 'تجميد', 'موقف حاليا', 'مشكلة عند العميل', 'انتضار منشور', 'انتضار رد', 'انتضار بطاقة', 'ديون', 'تم التجديد', 'خلي يجدد'];
+const QUICK = ['أول يوم ترويج', 'متابعة', 'تم الترويج', 'رفع حملة', 'تجميد', 'موقف حاليا', 'مشكلة عند العميل', 'انتضار منشور', 'انتضار رد', 'انتضار بطاقة', 'ديون', 'تم التجديد', 'خلي يجدد', 'انتهاء اشتراك'];
 const FIRST = 'أول يوم ترويج', ENDT = 'انتهاء اشتراك', HANDED = 'تم تسليم الحساب';
 const isProg = (c) => /البرمجة|برمجة/.test(String(c.sec || '')) || String(c.staff || '').trim() === 'برمجة';
 const promoDays = (w) => { w = String(w || ''); let m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return +m[1]; if (/شهرين/.test(w)) return 60; m = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (m) return m[1] * 30; return /شهر/.test(w) ? 30 : 0; };
@@ -1452,7 +1452,6 @@ function renderDaily(){
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
   { const bx = $('dBoss'); const boss = ROLE === 'admin'; bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; }
-  if ($('qHand')) $('qHand').hidden = !isProg(c);
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
@@ -1478,7 +1477,7 @@ $('dClose').addEventListener('click', closeDr);
 $('clOv').addEventListener('click', (e) => { if (e.target === $('clOv')) closeDr(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('clOv').hidden) closeDr(); });
 QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (q === FIRST ? ' first' : ''); b.textContent = q; b.addEventListener('click', () => { $('dNote').value = q; $('dNote').focus(); }); $('dQuick').append(b); });
-{ const b = document.createElement('button'); b.type = 'button'; b.id = 'qHand'; b.className = 'chip first'; b.textContent = HANDED; b.hidden = true; b.addEventListener('click', () => { $('dNote').value = HANDED; $('dNote').focus(); }); $('dQuick').prepend(b); }
+{ const b = document.createElement('button'); b.type = 'button'; b.id = 'qHand'; b.className = 'chip first'; b.textContent = HANDED; b.addEventListener('click', () => { $('dNote').value = HANDED; $('dNote').focus(); }); $('dQuick').prepend(b); }
 $('dSave').addEventListener('click', async () => {
   const c = cur, note = $('dNote').value.trim(); if (!c || !note || busy) return;
   const t = todayD(); const anyDay = ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office';

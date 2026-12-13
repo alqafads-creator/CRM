@@ -165,6 +165,7 @@ function saveNote_(p, role, name) {
     cell.setValue(val);
     let end = null, handed = false;
     if (/^تم تسليم الحساب/.test(String(p.note || ''))) { handRow_(sh, row, true); handed = true; }
+    if (/^انتهاء اشتراك/.test(String(p.note || ''))) paintEnd_(sh, row, day); // انتهاء يدوي: الخانة حمرة مثل التلقائي
     if (/^أول يوم ترويج/.test(String(p.note || ''))) {
       const n = Number(p.days) || promoDays_(sh.getRange(row, 5).getDisplayValue());
       if (!(n >= 1 && n <= 400)) throw new Error('اكتب عدد أيام الاشتراك');
