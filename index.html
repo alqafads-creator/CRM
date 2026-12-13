@@ -608,14 +608,15 @@ body.fsm{overflow:hidden}
 .tw th{position:sticky;top:0;background:light-dark(#F0F2F6,#2A2633);font-size:12px;color:var(--mute);font-weight:600;text-align:start;padding:8px 10px}
 .tw td{padding:7px 10px;border-top:1px solid var(--line)}.tw td:first-child,.tw th:first-child{width:2.6em;text-align:center;color:var(--mute)}
 .tw td.n{text-align:left;white-space:nowrap;font-weight:600}.tw td.d{white-space:nowrap;color:var(--mute)}
-.tw tfoot td{font-weight:700;background:light-dark(#F7F7FA,#25212F)}
+.tw td.hd{color:#8C4A22;font-weight:600}.tw tfoot td{font-weight:700;background:light-dark(#F7F7FA,#25212F)}
 </style>
 <div class="tri" id="bgTri"></div>
 <div class="panel" hidden><h2>الصرفيات</h2><div id="bgExSum" style="display:flex;flex-direction:column;gap:12px"></div></div>
 <div class="exs" id="bgExG" hidden></div>
-<div class="panel"><div class="dhead"><h2>سنة 2026 شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
-<div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div></div>
+</div>
 <div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div>
+<div class="panel"><div class="dhead"><h2>سنة 2026 شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
+<div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div>
 </div>
 </div>
 </section>
@@ -1616,7 +1617,7 @@ async function renderBudget(){
       const a = document.createElement('span'); a.textContent = n; const bar = document.createElement('div'); bar.className = 'bar'; const i = document.createElement('i'); i.style.background = c; i.style.width = Math.round(v / mx * 100) + '%'; bar.append(i);
       const b = document.createElement('b'); b.style.whiteSpace = 'nowrap'; b.textContent = fk(v); row.append(a, bar, b); br.append(row);
     });
-    const tri = $('bgTri'); tri.textContent = '';
+    const hand = await handMarks(t, d); const tri = $('bgTri'); tri.textContent = '';
     [['فرع زيونة', 'zayouna', '#B05E2D'], ['فرع المنصور', 'mansour', '#5B7BD5'], ['اونلاين (استلام تحويلات)', 'online', '#2FA57A']].forEach(([title, k, c]) => {
       const w = document.createElement('div'); w.className = 'tw';
       const h = document.createElement('h3'); h.style.background = c; const hn = document.createElement('span'); hn.textContent = title; const hc = document.createElement('b'); hc.textContent = d.rec[k].length + ' وصل'; h.append(hn, hc);
@@ -1624,8 +1625,8 @@ async function renderBudget(){
       const th = document.createElement('thead'); const tr0 = document.createElement('tr'); ['ت', 'اسم الشركة', 'التاريخ', 'المبلغ'].forEach(x => { const e = document.createElement('th'); e.textContent = x; tr0.append(e); }); th.append(tr0);
       const bd = document.createElement('tbody');
       if (!d.rec[k].length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; td.className = 'empty'; td.textContent = 'ماكو وصولات.'; tr.append(td); bd.append(tr); }
-      d.rec[k].forEach((x, i) => { const tr = document.createElement('tr');
-        [[i + 1, ''], [x.n, ''], [x.d, 'd'], [x.a ? x.a.toLocaleString('en-US') : '', 'n']].forEach(([v, cl]) => { const td = document.createElement('td'); if (cl) td.className = cl; td.textContent = v; tr.append(td); }); bd.append(tr); });
+      d.rec[k].forEach((x, i) => { const tr = document.createElement('tr'); const hd = hand[k][i];
+        [[i + 1, ''], [(hd ? '✋ ' : '') + x.n, hd ? 'hd' : ''], [x.d, 'd'], [x.a ? x.a.toLocaleString('en-US') : '', 'n']].forEach(([v, cl]) => { const td = document.createElement('td'); if (cl) td.className = cl; td.textContent = v; tr.append(td); }); bd.append(tr); });
       const tf = document.createElement('tfoot'); const trf = document.createElement('tr'); const t1 = document.createElement('td'); t1.colSpan = 3; t1.textContent = 'المجموع'; const t2 = document.createElement('td'); t2.className = 'n'; t2.textContent = fk(d.inc[k]); trf.append(t1, t2); tf.append(trf);
       tb.append(th, bd, tf); sc.append(tb); w.append(h, sc); tri.append(w);
     });
@@ -1655,6 +1656,22 @@ async function renderBudget(){
   } catch (e) { txt($('bg-in'), '—'); txt($('bg-inS'), errText(e)); }
 }
 // جدول صرفيات الشهر بآخر الميزانية: قاصة زيونة + اونلاين (بدون الرواتب)
+// ✋ = وصل مكتوب باليد بخاص جدا (ما إله سجل بسجل الوصولات) — من 13/12/2026 وطالع
+const HAND_FROM = '2026-12-13'; let recLogC = null;
+async function handMarks(t, d){
+  const out = {zayouna: [], mansour: [], online: []};
+  let log = []; try { if (!recLogC || Date.now() - recLogC.t > 60000) recLogC = {t: Date.now(), v: (await api('recLog', {})).log || []}; log = recLogC.v; } catch (_) { return out; }
+  const m = Number((t.match(/\d+/) || [])[0]); const per = {from: (m === 1 ? MONEY_YEAR_ - 1 : MONEY_YEAR_) + '-' + String(m === 1 ? 12 : m - 1).padStart(2, '0'), to: MONEY_YEAR_ + '-' + String(m).padStart(2, '0')};
+  const have = {}; log.forEach(r => { const k = r.br + '|' + r.day + '|' + r.k; have[k] = (have[k] || 0) + 1; });
+  [['zayouna', 'زيونة'], ['mansour', 'منصور'], ['online', 'اونلاين']].forEach(([k, br]) => d.rec[k].forEach((x, i) => {
+    const dm = String(x.d).match(/^(\d{1,2})\s*[\/\\]\s*(\d{1,2})$/); if (!dm || !x.a) return;
+    const mm = Number(dm[1]); const ym = (mm === Number(per.to.slice(5)) ? per.to : per.from); const day = ym.slice(0, 5) + String(mm).padStart(2, '0') + '-' + String(Number(dm[2])).padStart(2, '0');
+    const key = br + '|' + day + '|' + (Math.round(x.a * 10) / 10);
+    if (have[key]) { have[key]--; return; }
+    if (day >= HAND_FROM) out[k][i] = true;
+  }));
+  return out;
+}
 async function expTable(t, d){
   const m = Number((t.match(/\d+/) || [])[0]); const ym = MONEY_YEAR_ + '-' + String(m).padStart(2, '0');
   let log = []; try { log = (await api('expMonth', {ym})).exp || []; } catch (_) {}

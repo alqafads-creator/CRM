@@ -59,6 +59,9 @@ function doPost(e) {
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
     if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
     if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
+    if (a === 'recLog') { need_(role, 'admin'); const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
+      const log = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues().filter(r => !/ملغي|فحص/.test(String(r[14])) && num_(r[11]) > 0).map(r => ({ br: String(r[3]).trim(), day: String(r[2]).trim(), k: Math.round(num_(r[11]) / 100) / 10 })) : [];
+      return out_({ ok: true, log: log }); }
     if (a === 'expMonth') { need_(role, 'admin'); const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : ''; if (!ym) throw new Error('شهر غلط'); let mt = null; try { mt = moneyTabYm_(ym); } catch (e) {} return out_({ ok: true, exp: expList_(mt, ym, cashAt_()).all }); }
     if (a === 'expAdd') { need_(role, 'admin'); expAdd_(p, who.name); return out_({ ok: true }); }
     if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
