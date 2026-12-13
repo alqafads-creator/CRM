@@ -1476,7 +1476,7 @@ const closeDr = () => { $('clOv').hidden = true; cur = null; };
 $('dClose').addEventListener('click', closeDr);
 $('clOv').addEventListener('click', (e) => { if (e.target === $('clOv')) closeDr(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('clOv').hidden) closeDr(); });
-QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (q === FIRST ? ' first' : ''); b.textContent = q; b.addEventListener('click', () => { $('dNote').value = q; $('dNote').focus(); }); $('dQuick').append(b); });
+QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (q === FIRST || q === ENDT ? ' first' : ''); b.textContent = q; b.addEventListener('click', () => { $('dNote').value = q; $('dNote').focus(); }); $('dQuick').append(b); });
 { const b = document.createElement('button'); b.type = 'button'; b.id = 'qHand'; b.className = 'chip first'; b.textContent = HANDED; b.addEventListener('click', () => { $('dNote').value = HANDED; $('dNote').focus(); }); $('dQuick').append(b); }
 $('dSave').addEventListener('click', async () => {
   const c = cur, note = $('dNote').value.trim(); if (!c || !note || busy) return;
