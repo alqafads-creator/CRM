@@ -65,6 +65,7 @@ function doPost(e) {
     if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
+    if (a === 'followDel' || a === 'followColor') { need_(role, 'admin'); return out_({ ok: true, result: followEdit_(a, p) }); }
     if (a === 'saveRow') {
       const keys = Object.keys((p && p.f) || {});
       const ok = role === 'admin' || role === 'manager' || (role === 'office' && keys.length === 1 && keys[0] === 'ph'); // الإداريين: رقم العميل بس
@@ -1406,4 +1407,23 @@ function cashReport_(p) {
   const list = Object.keys(days).sort().reverse().map(k => days[k]);
   const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(fmt_(d, 'yyyy-MM')); }
   return { ym: ym, months: months, days: list, settled: settled, on: cashSettledOn_() };
+}
+
+
+// ---- حذف سطر عميل نهائياً أو تلوين السطر كامل (المدير بس) ----
+const ROW_COLORS = { white: '#ffffff', yellow: '#ffff00', red: '#ff0000' };
+function followEdit_(a, p) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+    const row = Number(p.row); if (!(row > 4) || row > sh.getLastRow()) throw new Error('السطر مو موجود');
+    const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
+    if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
+    if (!cur[0].trim() && !cur[2].trim()) throw new Error('هذا سطر قسم، ما ينحذف');
+    if (a === 'followDel') { sh.deleteRow(row); return { deleted: row }; }
+    const col = ROW_COLORS[p.color]; if (!col) throw new Error('اختار اللون');
+    sh.getRange(row, 1, 1, FOLLOW_COLS).setBackground(col).setFontColor(null).setFontWeight(null);
+    try { sh.getRange(row, 1).setNote(''); } catch (e) {}
+    return { color: col };
+  } finally { lock.releaseLock(); }
 }

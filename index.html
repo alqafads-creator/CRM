@@ -242,6 +242,14 @@ body.fsm{overflow:hidden}
 <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><h2 id="dName"></h2><button class="btn ghost" id="dClose" type="button" aria-label="إغلاق">✕</button></div>
 <div class="kv" id="dKv"></div>
 <button class="btn ghost" id="dEdit" type="button" hidden>✎ تعديل بيانات العميل</button>
+<div id="dBoss" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px">
+<span style="font-size:13px;color:var(--mute)">لون السطر:</span>
+<button type="button" class="rc" data-c="white" title="أبيض" aria-label="لون أبيض" style="background:#fff"></button>
+<button type="button" class="rc" data-c="yellow" title="أصفر" aria-label="لون أصفر" style="background:#ffff00"></button>
+<button type="button" class="rc" data-c="red" title="أحمر" aria-label="لون أحمر" style="background:#ff0000"></button>
+<button type="button" id="dDel" class="btn ghost" style="margin-inline-start:auto;color:#C62828;border-color:#C62828">🗑 حذف العميل</button>
+<style>#dBoss .rc{width:30px;height:30px;border-radius:8px;border:2px solid #222;cursor:pointer;padding:0;min-height:0}#dBoss .rc:hover{transform:scale(1.1)}</style>
+</div>
 <form id="dEditF" hidden style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 <label class="f">اسم الشركة<input class="in" data-k="co"></label><label class="f">التحويل<input class="in" data-k="br"></label>
 <label class="f">اسم العميل<input class="in" data-k="cl"></label><label class="f">رقم العميل<input class="in" data-k="ph" inputmode="tel" dir="ltr"></label>
@@ -1428,6 +1436,7 @@ function renderDaily(){
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
+  { const bx = $('dBoss'); const boss = ROLE === 'admin'; bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; }
   if ($('qHand')) $('qHand').hidden = !isProg(c);
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
@@ -2226,6 +2235,26 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fsm') && !document.querySelector('.ov:not([hidden]), .shov:not([hidden]), .aov:not([hidden])')) fsOff(); }, true); // capture: يشيك قبل ما تتسكر نافذة العميل
   window.addEventListener('resize', () => { if (document.body.classList.contains('fsm')) document.body.style.setProperty('--fsh', $('fsBar').getBoundingClientRect().height + 'px'); });
   window.addEventListener('hashchange', fsOff);
+});
+
+
+// ---------- حذف عميل / لون السطر (المدير بس) ----------
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('#dBoss .rc').forEach(b => b.addEventListener('click', async () => {
+    const c = cur; if (!c || busy) return; busy = true;
+    try { await api('followColor', {row: c.row, co: c.co, ph: c.ph, color: b.dataset.c});
+      c.rgb = {white: [1, 1, 1], yellow: [1, 1, 0], red: [1, 0, 0]}[b.dataset.c]; c.handed = false; renderClients(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'تغيّر لون السطر ✓'; }
+    catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
+    finally { busy = false; } }));
+  $('dDel').addEventListener('click', async () => {
+    const c = cur; if (!c || busy) return;
+    if (!confirm('تحذف «' + (c.co || '') + ' · ' + (c.cl || '') + '» من شيت المتابعة نهائياً؟\nما يرجع.')) return;
+    busy = true; $('dDel').disabled = true;
+    try { await api('followDel', {row: c.row, co: c.co, ph: c.ph});
+      clients = clients.filter(x => x !== c); clients.forEach(x => { if (x.row > c.row) x.row--; });
+      closeDr(); renderClients(); renderDaily && renderDaily(); }
+    catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
+    finally { busy = false; $('dDel').disabled = false; } });
 });
 
 // ---------- أقسام الشركة + الترحيب ----------
