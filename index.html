@@ -1236,6 +1236,14 @@ function editPhone(td, c){
 // العمود الثاني الثابت (اسم العميل) يلزق جنب عمود الشركة حسب عرضه الحقيقي
 function fz1Fix(){ const T = $('shT'), h0 = T && T.querySelector('thead th.c0'); if (!h0) return; const w = h0.getBoundingClientRect().width; if (w > 0 && T.dataset.c0w !== String(w)) { T.dataset.c0w = String(w); T.style.setProperty('--c0w', w + 'px'); } }
 document.addEventListener('DOMContentLoaded', () => { const w = $('shW'); if (w) w.addEventListener('scroll', fz1Fix, {passive: true}); window.addEventListener('resize', fz1Fix); });
+// السطر الأحمر: تسليم الحساب، أو انتهاء اشتراك وصل يومه وما تجدد بعده. يرجع رقم اليوم (للترتيب) أو 0
+function redDay(c){
+  const days = c.days || [], t = todayD(), upto = (t.m === FM) ? t.d : 31; let r = 0;
+  days.forEach((v, k) => { if (String(v).includes(HANDED)) r = Math.max(r, k + 1); });
+  const lr = lastRenew(c);
+  days.forEach((v, k) => { const d = k + 1; if (d <= upto && d > lr && splitNote(v).includes(ENDT)) r = Math.max(r, d); });
+  return r;
+}
 function renderSheet(list){
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
@@ -1244,12 +1252,17 @@ function renderSheet(list){
   for (let d = 1; d <= 31; d++) { const th = document.createElement('th'); th.textContent = FM + '-' + d; if (t.m === FM && d === t.d) th.className = 'today'; hd.append(th); }
   const th = document.createElement('th'); th.textContent = 'الانتهاء'; hd.append(th);
   const body = T.createTBody(); let sec = null;
-  const sorted = $('clSort').value === 'sheet' ? list.slice().sort((a, b) => a.row - b.row) : list;
+  let sorted = $('clSort').value === 'sheet' ? list.slice().sort((a, b) => a.row - b.row) : list;
+  if ($('clSort').value === 'sheet') { // الحمر لأول قسم الموظفة (الأحدث فوق)، والشيت يبقى بترتيبه
+    const first = {}; sorted.forEach(c => { if (!(c.sec in first)) first[c.sec] = c.row; });
+    sorted = sorted.map(c => ({c, rd: redDay(c)})).sort((a, b) => (first[a.c.sec] - first[b.c.sec]) || ((b.rd > 0) - (a.rd > 0)) || (b.rd - a.rd) || (a.c.row - b.c.row)).map(x => x.c);
+  }
   if (!sorted.length) { const r = body.insertRow(); const c = r.insertCell(); c.colSpan = 40; c.className = 'empty'; c.textContent = 'ماكو عملاء بهالفلتر.'; }
   sorted.forEach(c => {
     if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; const h = r.insertCell(); h.colSpan = 40; const t = document.createElement('span'); t.textContent = c.sec || '—'; t.className = 'secName'; h.append(t); }
-    const r = body.insertRow(); const bg = c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'; r.style.background = bg;
-    if (c.handed || (c.days || []).some(v => String(v).includes(HANDED))) { r.style.color = '#fff'; r.style.fontWeight = '800'; r.classList.add('handed'); }
+    const isRed = redDay(c) > 0 || c.handed;
+    const r = body.insertRow(); const bg = isRed ? '#E53935' : (c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'); r.style.background = bg;
+    if (isRed) { r.style.color = '#fff'; r.style.fontWeight = '800'; r.classList.add('handed'); }
     [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
       if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
