@@ -211,6 +211,20 @@ button,input,select{font:inherit;color:inherit}
 .shnote{font-size:13px;color:var(--mute);margin:0}
 </style>
 <p class="shnote" id="shNote"></p>
+<style>
+.fsrow{display:flex;justify-content:flex-end;margin-bottom:-8px}
+.fsb{width:38px;height:38px;border-radius:10px;border:1px solid #2B2137;background:#fff;color:#2B2137;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.08);padding:0}
+.fsb:hover{background:#2B2137;color:#fff}
+#fsBar{display:none}
+body.fsm #fsBar{display:flex;position:fixed;top:0;left:0;right:0;z-index:16;background:#2B2137;align-items:flex-end;gap:10px;padding:8px 14px 10px 76px;direction:rtl}
+#fsBar .t{color:#fff;font-size:16px;font-weight:800;align-self:center;white-space:nowrap}
+#fsBar .filters{flex:1;gap:8px}#fsBar .filters .f{color:#E9E4F2}#fsBar .filters .in{padding:7px 10px;min-height:0;color:#1d1d1f;background:#fff}
+#fsBar .fsb{flex:none;border:0}
+body.fsm #shW{position:fixed;top:var(--fsh,90px);left:0;right:0;bottom:0;z-index:15;background:#fff;max-height:none;height:auto;border-radius:0;margin:0}
+body.fsm{overflow:hidden}
+</style>
+<div id="fsBar" role="toolbar" aria-label="متابعة العملاء بملء الشاشة"><span class="t">متابعة العملاء</span><span id="fsSlot"></span><button type="button" class="fsb" id="fsOut" title="تصغير" aria-label="تصغير"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
+<div class="fsrow"><button type="button" class="fsb" id="fsIn" title="ملء الشاشة" aria-label="ملء الشاشة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
 <div class="shw" id="shW"><table class="sh" id="shT"><tbody><tr><td class="empty">جاري التحميل…</td></tr></tbody></table></div>
 <style>
 .colors{display:flex;flex-wrap:wrap;gap:10px}
@@ -241,7 +255,9 @@ button,input,select{font:inherit;color:inherit}
 <label class="f"><span>متابعة يوم <span id="dToday"></span></span><input class="in" id="dNote" placeholder="اكتب الملاحظة"></label>
 <div class="qs" id="dQuick"></div>
 <style>
-.wab{border:0;background:#25D366;color:#fff;border-radius:50%;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;cursor:pointer;vertical-align:middle;font-size:12px;font-weight:800;line-height:1}.wab.wl,.wab.rm{width:auto;border-radius:999px;padding:4px 9px 4px 7px;gap:4px}.wab:hover{background:#1DA851}
+.wab{border:0;background:#25D366;color:#fff;border-radius:50%;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;cursor:pointer;vertical-align:middle;font-size:12px;font-weight:800;line-height:1}.wab.wl,.wab.rm{width:auto;border-radius:999px;padding:4px 9px 4px 7px;gap:4px}
+#clOv .wab svg{display:inline-block!important;width:14px!important;height:14px!important;flex:none}
+#clOv .wab{flex:none!important;flex-direction:row!important;white-space:nowrap;justify-self:start;align-self:center;height:24px!important;max-width:max-content!important;background:#25D366!important;color:#fff!important;border:0!important;min-height:0!important;width:auto!important;padding:4px 10px 4px 8px!important;border-radius:999px!important;display:inline-flex!important;align-items:center;gap:4px;font-size:12px!important}.wab:hover{background:#1DA851}
 .wab.rm{padding:3px 8px;font-weight:800}
 .chip.first{background:#E53935;color:#fff;border-color:#E53935;font-weight:700}
 .nps{display:flex;flex-wrap:wrap;gap:6px}
@@ -2174,6 +2190,29 @@ document.addEventListener('DOMContentLoaded', () => {
     try { await api('cashReport', {secret: CASH_SEC, settle: true}); await cashLoad($('cashYm').value); ccLoad(true); }
     catch (er) { alert(errText(er)); } finally { $('cashSettle').disabled = false; } });
   $('cashNF').addEventListener('submit', async (e) => { e.preventDefault(); const n = $('cashNew').value.trim(); try { await api('cashReport', {secret: CASH_SEC, newSecret: n}); CASH_SEC = n; $('cashNew').value = ''; alert('تغيّر الرمز السري ✓'); } catch (er) { alert(errText(er)); } });
+});
+
+
+// ---------- ملء الشاشة لجدول المتابعة ----------
+let fsHome = null;
+function fsOn(){
+  const f = document.querySelector('#v-clients .filters'); if (!f) return;
+  if (!fsHome) { fsHome = document.createComment('filters'); f.before(fsHome); }
+  $('fsSlot').replaceWith(f); f.id = 'fsF';
+  document.body.classList.add('fsm');
+  const h = $('fsBar').getBoundingClientRect().height; document.body.style.setProperty('--fsh', h + 'px');
+  requestAnimationFrame(fz1Fix); try { $('clQ').focus({preventScroll: true}); } catch (_) {}
+}
+function fsOff(){
+  if (!document.body.classList.contains('fsm')) return;
+  const f = $('fsF'); if (f && fsHome) { const slot = document.createElement('span'); slot.id = 'fsSlot'; f.before(slot); fsHome.after(f); f.removeAttribute('id'); }
+  document.body.classList.remove('fsm'); requestAnimationFrame(fz1Fix);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  $('fsIn').addEventListener('click', fsOn); $('fsOut').addEventListener('click', fsOff);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fsm') && !document.querySelector('.ov:not([hidden]), .shov:not([hidden]), .aov:not([hidden])')) fsOff(); }, true); // capture: يشيك قبل ما تتسكر نافذة العميل
+  window.addEventListener('resize', () => { if (document.body.classList.contains('fsm')) document.body.style.setProperty('--fsh', $('fsBar').getBoundingClientRect().height + 'px'); });
+  window.addEventListener('hashchange', fsOff);
 });
 
 // ---------- أقسام الشركة + الترحيب ----------
