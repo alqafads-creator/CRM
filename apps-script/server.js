@@ -529,7 +529,7 @@ function slipTab_(ss, month, create) {
   sh.forEach((s, i) => { const m = tabMonth_(s.getName()); if (m === month) at = i; if (m === pm) prev = i; });
   if (at >= 0 && at > prev) return sh[at];
   // ماكو تبويب لهالشهر: نسوي واحد من الشهر القبله (بس للشهر الحالي أو اللي قبله، مو للمستقبل)
-  const cm = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'M'));
+  const cm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')).m; // الشهر المالي (من 28 إلى 27)
   if (create === false || prev < 0 || (month !== cm && month !== (cm === 1 ? 12 : cm - 1))) return null;
   const src = sh[prev];
   const t = src.copyTo(ss); t.setName(uniqueTab_(ss, 'شهر ' + month)); ss.setActiveSheet(t); ss.moveActiveSheet(ss.getSheets().length);
@@ -577,7 +577,7 @@ function salaryCells_(year, month) {
   return { tab: tab, k: k };
 }
 function salaries_(p) {
-  const year = Number(p.year) || new Date().getFullYear(), month = Number(p.month) || (new Date().getMonth() + 1);
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const year = Number(p.year) || fm.y, month = Number(p.month) || fm.m;
   const money = salaryCells_(year, month);
   return staffList_().map(s => {
     const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
@@ -593,7 +593,7 @@ function salaries_(p) {
 }
 function salaryAdd_(p) {
   const s = staffList_().find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
-  const year = Number(p.year) || new Date().getFullYear(), month = Number(p.month) || (new Date().getMonth() + 1);
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const year = Number(p.year) || fm.y, month = Number(p.month) || fm.m;
   const amount = num_(p.amount); if (!(amount > 0)) throw new Error('اكتب المبلغ');
   const type = String(p.type || '').trim(); if (!type) throw new Error('اختار النوع');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -625,7 +625,7 @@ function finishSlip_(s, tab, year, month) {
 }
 function salaryDel_(p) {
   const s = staffList_().find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
-  const year = Number(p.year) || new Date().getFullYear(), month = Number(p.month) || (new Date().getMonth() + 1);
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const year = Number(p.year) || fm.y, month = Number(p.month) || fm.m;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const tab = slipTab_(SpreadsheetApp.openById(s.id), month);
@@ -955,7 +955,7 @@ function codeSet_(p) {
 function mySlip_(who) {
   const name = who && who.name; if (!name) throw new Error('هذا الرمز مشترك وما بيه اسم. اطلب رمز شخصي من الإدارة حتى تشوف شريطك.');
   const s = staffOf_(name, who.dept); if (!s) throw new Error('ما لكيت شريط راتب باسم ' + name + '. كول للإدارة.');
-  const d = new Date(); const month = Number(Utilities.formatDate(d, 'Asia/Baghdad', 'M')), year = Number(Utilities.formatDate(d, 'Asia/Baghdad', 'yyyy'));
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const month = fm.m, year = fm.y;
   const tab = slipTab_(SpreadsheetApp.openById(s.id), month); if (!tab) throw new Error('شريط شهر ' + month + ' بعده ما انسوى.');
   const r = readSlip_(tab, s.base);
   return { name: s.n, dept: s.dept, month: month, year: year, base: r.base, add: r.add, ded: r.ded, net: r.net,
@@ -1246,7 +1246,7 @@ function notifAuto_() {
   } catch (e) {}
 }
 function notifList_(who, role) {
-  notifAuto_(); attAutoSync_();
+  notifAuto_(); attAutoSync_(); slipRoll_();
   const c = CacheService.getScriptCache(); let all = null; const hit = c.get('qaf_notif');
   if (hit) all = JSON.parse(hit);
   else {
@@ -1328,6 +1328,17 @@ function paintRowEnds_(fs, row) {
 }
 
 // تنزيل خصومات البصمة وحدها: أول فتح باليوم (يكمل اليوم اللي قبله)، الساعة 1 الظهر (الغياب)، 8 و10 المسا (نسيان الخروج)
+// يوم 28: كل موظف ينفتحله تبويب الشهر الجديد بالراتب الاسمي (مرة وحدة لكل شهر)
+function slipRoll_() {
+  try {
+    const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const key = 'slip_roll:' + fm.y + '-' + fm.m;
+    const pr = PropertiesService.getScriptProperties(); if (pr.getProperty(key)) return;
+    const c = CacheService.getScriptCache(); if (c.get('qaf_slip_roll')) return; c.put('qaf_slip_roll', '1', 300);
+    let bad = 0; staffList_().forEach(s => { try { if (!slipTab_(SpreadsheetApp.openById(s.id), fm.m)) bad++; } catch (e) { bad++; } });
+    if (!bad) pr.setProperty(key, fmt_(new Date(), 'yyyy-MM-dd HH:mm'));
+    c.remove('qaf_slip_roll');
+  } catch (e) {}
+}
 function attAutoSync_() {
   try {
     if (!attLive_()) return;
@@ -1402,24 +1413,26 @@ function cashReport_(p) {
     finally { lock.releaseLock(); }
   }
   const settled = cashSettled_();
-  const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fmt_(new Date(), 'yyyy-MM');
+  const fm0 = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd'));
+  const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fm0.y + '-' + String(fm0.m).padStart(2, '0');
+  const per = attPeriod_(Number(ym.slice(5)), Number(ym.slice(0, 4))); const inM = (d) => d >= per.from && d <= per.to; // شهر 12 = من 28/11 إلى 27/12
   const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
   const rows = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues() : [];
   const times = n > 0 ? lg.getRange(2, 1, n, 1).getValues().map(r => r[0] && typeof r[0].getTime === 'function' ? r[0].getTime() : 0) : []; const at = cashAt_();
   const days = {};
   rows.forEach((r, i) => {
     if (at && times[i] && times[i] <= at) return;
-    const day = String(r[2]).trim(); if (day.slice(0, 7) !== ym || (settled && day <= settled)) return;
+    const day = String(r[2]).trim(); if (!inM(day) || (settled && day <= settled)) return;
     if (String(r[3]).trim() !== 'زيونة') return;
     const type = String(r[14]).trim(); if (/ملغي|فحص/.test(type)) return;
     const paid = num_(r[11]); if (!(paid > 0)) return;
     (days[day] = days[day] || { day: day, total: 0, list: [] }).total += paid;
     days[day].list.push({ name: String(r[4] || r[5]).trim(), amt: paid, type: type });
   });
-  cashRows_().filter(x => x.day.slice(0, 7) === ym && !(settled && x.day <= settled)).forEach(x => { (days[x.day] = days[x.day] || { day: x.day, total: 0, list: [] }).counted = x.amt; days[x.day].edits = x.edits; days[x.day].at = x.at; });
+  cashRows_().filter(x => inM(x.day) && !(settled && x.day <= settled)).forEach(x => { (days[x.day] = days[x.day] || { day: x.day, total: 0, list: [] }).counted = x.amt; days[x.day].edits = x.edits; days[x.day].at = x.at; });
   const list = Object.keys(days).sort().reverse().map(k => days[k]);
-  const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(fmt_(d, 'yyyy-MM')); }
-  return { ym: ym, months: months, days: list, settled: settled, on: cashSettledOn_() };
+  const months = []; for (let i = 0; i < 6; i++) { const d = new Date(fm0.y, fm0.m - 1 - i, 1); months.push(fmt_(d, 'yyyy-MM')); }
+  return { ym: ym, from: per.from, to: per.to, months: months, days: list, settled: settled, on: cashSettledOn_() };
 }
 
 

@@ -1687,7 +1687,7 @@ function route(){
 // ---------- أشرطة الرواتب ----------
 let SAL = null, slSel = '';
 const sk = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
-function slYM(){ const d = new Date(); return {year: d.getFullYear(), month: d.getMonth() + 1}; }
+function slYM(){ const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1; if (d.getDate() >= 28) { m++; if (m > 12) { m = 1; y++; } } return {year: y, month: m}; } // الشهر المالي من 28 إلى 27
 function salaryGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
   const ym = slYM(); txt($('slMl'), 'شهر ' + ym.month + ' – ' + ym.year);
