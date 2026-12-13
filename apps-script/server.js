@@ -1049,6 +1049,7 @@ function attPunch_(p, who, role) {
     sh.appendRow(["'" + day, u.name, kind, "'" + t, now, String(p.ip || ''), br]);
   } finally { lock.releaseLock(); }
   let late = 0; if (kind === 'دخول') late = lateAmt_(m, r);
+  notify_('boss', (kind === 'دخول' ? '🕘 ' : '🏁 ') + u.name + ' بصم ' + kind + ' ' + h12_(m) + (late ? ' · تأخير ' + late + ' الف' : ''), '#att');
   if (!u.test && attLive_()) try { attSyncOne_(u.name); } catch (e) {}
   return { kind: kind, time: t, branch: br, late: late };
 }
