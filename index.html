@@ -430,11 +430,17 @@ body.fsm{overflow:hidden}
 <button class="btn" type="submit" id="cashGo">فتح</button></form>
 <p class="msg" id="cashMsg" role="status" style="margin:0"></p></div>
 <div id="cashBody" hidden style="display:flex;flex-direction:column;gap:14px">
-<div class="dhead"><div><h2 style="margin:0;font-size:22px">💰 جرد كاش زيونة</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)">من سجل الوصولات، وصولات زيونة بس (بدون الملغي والفحص المجاني)</p></div>
+<div class="dhead"><div><h2 style="margin:0;font-size:22px">💰 جرد كاش زيونة</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)">وصولات زيونة (من البرنامج + ✋ المكتوب باليد بخاص جدا) ناقص صرفيات القاصة</p></div>
 <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="f">الشهر<select class="in" id="cashYm"></select></label><button class="btn" type="button" id="cashSettle" style="background:#2E7D32">✅ تمت المحاسبة</button><button class="btn ghost" type="button" id="cashOut">🔒 قفل</button></div></div>
 <p id="cashSetLine" style="margin:0;color:#2E7D32;font-weight:800;font-size:15px" hidden></p>
-<div class="cbig"><div><span>مجموع الوصولات</span><b id="cbT">—</b></div><div><span>مجموع المعدود</span><b id="cbC">—</b></div><div><span>الفرق</span><b id="cbD">—</b></div></div>
+<div class="cbig"><div><span>الوصولات − صرفيات القاصة</span><b id="cbT">—</b></div><div><span>مجموع المعدود</span><b id="cbC">—</b></div><div><span>الفرق</span><b id="cbD">—</b></div></div>
+<form id="expF" class="panel" style="flex:none;display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:12px 14px"><b style="width:100%">➖ صرفية جديدة</b>
+<label class="f">النوع<select class="in" id="expType"><option value="قاصة">قاصة زيونة (تنطرح من الكاش)</option><option value="اونلاين">اونلاين</option></select></label>
+<label class="f" style="flex:1;min-width:150px">الصرفية<input class="in" id="expDesc" placeholder="مثلاً: ماي، نقل، إيجار" required></label>
+<label class="f">المبلغ (بالألف)<input class="in" id="expAmt" inputmode="decimal" placeholder="20" style="max-width:110px" required></label>
+<button class="btn" type="submit" id="expGo">حفظ</button><p class="msg" id="expMsg" role="status" style="margin:0;width:100%"></p></form>
 <div style="overflow:auto"><table class="ct" id="cashT"></table></div>
+<details id="onW" style="font-size:14px"><summary id="onS">💳 صرفيات اونلاين هالشهر</summary><div id="onL" style="line-height:1.9;margin-top:6px"></div></details>
 <details style="font-size:13px"><summary>تغيير الرمز السري</summary><form id="cashNF" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input class="in" id="cashNew" type="password" inputmode="numeric" placeholder="الرمز الجديد" style="max-width:180px" required><button class="btn ghost" type="submit">تغيير</button></form></details>
 </div></div></section>
 <section class="view" id="v-users" hidden>
@@ -606,6 +612,7 @@ body.fsm{overflow:hidden}
 <div class="exs" id="bgExG" hidden></div>
 <div class="panel"><div class="dhead"><h2>سنة 2026 شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
 <div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div></div>
+<div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div>
 </div>
 </div>
 </section>
@@ -1641,8 +1648,27 @@ async function renderBudget(){
       });
       box.append(card);
     });
+    expTable(t, d).catch(() => {});
   } catch (e) { txt($('bg-in'), '—'); txt($('bg-inS'), errText(e)); }
 }
+// جدول صرفيات الشهر بآخر الميزانية: قاصة زيونة + اونلاين (بدون الرواتب)
+async function expTable(t, d){
+  const m = Number((t.match(/\d+/) || [])[0]); const ym = MONEY_YEAR_ + '-' + String(m).padStart(2, '0');
+  let log = []; try { log = (await api('expMonth', {ym})).exp || []; } catch (_) {}
+  const rows = d.ex1.map(x => ({type: 'قاصة', l: x.l, a: x.a})).concat(d.ex2.filter(x => !x.s).map(x => ({type: 'اونلاين', l: x.l, a: x.a})));
+  const tb = $('bgExT'); tb.textContent = ''; txt($('bgExH'), 'صرفيات ' + t);
+  const h = tb.insertRow(); ['ت', 'الصرفية', 'النوع', 'التاريخ', 'المبلغ'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
+  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 5; td.textContent = 'ماكو صرفيات بهالشهر'; }
+  rows.forEach((x, i) => {
+    const j = log.findIndex(e => e.type === x.type && e.desc.trim() === x.l && Math.abs(e.k - x.a) < 0.01); const e = j >= 0 ? log.splice(j, 1)[0] : null;
+    const tr = tb.insertRow(); tr.insertCell().textContent = i + 1; tr.insertCell().textContent = x.l; tr.insertCell().textContent = x.type === 'قاصة' ? 'قاصة زيونة' : 'اونلاين';
+    const dd = tr.insertCell(); if (e && e.src === 'برنامج') { const [, mm, dy] = e.day.split('-').map(Number); dd.textContent = mm + '/' + dy; } else dd.textContent = '✋'; dd.title = e && e.src === 'برنامج' ? 'انسجلت من البرنامج' : 'مكتوبة باليد';
+    tr.insertCell().textContent = fk(x.a);
+  });
+  const c = rows.filter(x => x.type === 'قاصة').reduce((a, x) => a + x.a, 0), o = rows.filter(x => x.type === 'اونلاين').reduce((a, x) => a + x.a, 0);
+  const S = $('bgExS'); S.textContent = ''; [['قاصة زيونة', c], ['اونلاين', o], ['المجموع الكلي', c + o]].forEach(([n, v]) => { const b = document.createElement('div'); const sp = document.createElement('span'); sp.textContent = n; const bb = document.createElement('b'); bb.textContent = fk(v); b.append(sp, bb); S.append(b); });
+}
+const MONEY_YEAR_ = 2026;
 async function loadYear(){
   bgYearDone = true; const box = $('bgYear');
   try {
@@ -2193,19 +2219,22 @@ async function cashLoad(ym){
   const r = (await api('cashReport', {secret: CASH_SEC, ym})).cash;
   const sel = $('cashYm'); if (!sel.options.length) { r.months.forEach(m => sel.append(new Option(m, m))); sel.addEventListener('input', () => cashLoad(sel.value).catch(e => alert(errText(e)))); } sel.value = r.ym;
   let T = 0, C = 0, D = 0; const tb = $('cashT'); tb.textContent = '';
-  const h = tb.insertRow(); ['اليوم', 'وصولات زيونة', 'المعدود', 'الفرق'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
-  if (!r.days.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 4; td.textContent = 'ماكو وصولات زيونة بهالشهر'; }
+  const h = tb.insertRow(); ['اليوم', 'وصولات زيونة', 'صرفيات قاصة', 'المعدود', 'الفرق'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
+  if (!r.days.length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 5; td.textContent = 'ماكو وصولات زيونة بهالشهر'; }
   r.days.forEach(x => {
-    const [y, m, d] = x.day.split('-').map(Number); T += x.total; const has = x.counted != null; if (has) { C += x.counted; D += x.counted - x.total; }
+    const [y, m, d] = x.day.split('-').map(Number); const ex = x.exp || 0, net = x.total - ex; T += net; const has = x.counted != null; if (has) { C += x.counted; D += x.counted - net; }
     const tr = tb.insertRow(); const c0 = tr.insertCell(); c0.className = 'dd'; c0.textContent = m + '/' + d + ' ▾';
-    tr.insertCell().textContent = x.total ? kF(x.total) : '0';
+    tr.insertCell().textContent = (x.total ? kF(x.total) : '0') + (x.list.some(it => it.hand) ? ' ✋' : '');
+    tr.insertCell().textContent = ex ? '− ' + kF(ex) : '—';
     const c2 = tr.insertCell(); c2.textContent = has ? kF(x.counted) + (x.edits ? ' ✎' : '') : 'ما انعد'; if (!has) c2.className = 'wait'; if (x.edits) c2.title = 'تعدّل ' + x.edits + ' مرة · آخر حفظ ' + x.at;
-    const c3 = tr.insertCell(); if (has) { const df = x.counted - x.total; c3.textContent = df === 0 ? '✅ مطابق' : (df < 0 ? '⚠️ ناقص ' : '➕ زايد ') + kF(Math.abs(df)); c3.className = df === 0 ? 'good' : 'bad'; } else c3.textContent = '—';
-    const dr = tb.insertRow(); dr.className = 'cdr'; dr.hidden = true; const dc = dr.insertCell(); dc.colSpan = 4;
-    x.list.forEach(it => { const line = document.createElement('div'); line.textContent = it.name + ' ' + m + '/' + d + ' زيونة ' + kF(it.amt) + (it.type === 'تسديد' ? ' (تسديد)' : ''); dc.append(line); });
-    if (!x.list.length) dc.textContent = 'ماكو وصولات';
+    const c3 = tr.insertCell(); if (has) { const df = x.counted - net; c3.textContent = df === 0 ? '✅ مطابق' : (df < 0 ? '⚠️ ناقص ' : '➕ زايد ') + kF(Math.abs(df)); c3.className = df === 0 ? 'good' : 'bad'; } else c3.textContent = '—';
+    const dr = tb.insertRow(); dr.className = 'cdr'; dr.hidden = true; const dc = dr.insertCell(); dc.colSpan = 5;
+    x.list.forEach(it => { const line = document.createElement('div'); line.textContent = (it.hand ? '✋ ' : '') + it.name + ' ' + m + '/' + d + ' زيونة ' + kF(it.amt) + (it.type === 'تسديد' ? ' (تسديد)' : '') + (it.hand ? ' — مكتوب باليد' : ''); dc.append(line); });
+    (x.exps || []).forEach(e => { const line = document.createElement('div'); line.style.color = '#C62828'; line.textContent = '➖ ' + e.desc + ' ' + kF(e.amt) + ' — ' + (e.hand ? '✋ مكتوبة باليد' : e.by); dc.append(line); });
+    if (!x.list.length && !(x.exps || []).length) dc.textContent = 'ماكو وصولات';
     c0.addEventListener('click', () => { dr.hidden = !dr.hidden; c0.textContent = m + '/' + d + (dr.hidden ? ' ▾' : ' ▴'); });
   });
+  $('onS').textContent = '💳 صرفيات اونلاين هالشهر: ' + kF(r.onlineT || 0); const ol = $('onL'); ol.textContent = ''; (r.online || []).forEach(e => { const l = document.createElement('div'); l.textContent = e.desc + ' ' + kF(e.amt) + (e.hand ? ' ✋' : ''); ol.append(l); }); if (!(r.online || []).length) ol.textContent = 'ماكو';
   $('cashSetLine').hidden = !r.on; if (r.on) $('cashSetLine').textContent = setLine(r.on);
   txt($('cbT'), kF(T)); txt($('cbC'), kF(C)); $('cbD').textContent = D === 0 ? '✅ مطابق' : (D < 0 ? 'ناقص ' : 'زايد ') + kF(Math.abs(D)); $('cbD').style.color = D === 0 ? '#2E7D32' : '#C62828';
   $('cashLock').hidden = true; $('cashBody').hidden = false;
@@ -2225,6 +2254,9 @@ document.addEventListener('DOMContentLoaded', () => {
     $('cashSettle').disabled = true;
     try { await api('cashReport', {secret: CASH_SEC, settle: true}); await cashLoad($('cashYm').value); ccLoad(true); }
     catch (er) { alert(errText(er)); } finally { $('cashSettle').disabled = false; } });
+  $('expF').addEventListener('submit', async (e) => { e.preventDefault(); const v = Number(String($('expAmt').value).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[^\d.]/g, '')); if (!(v > 0)) return; $('expGo').disabled = true;
+    try { await api('expAdd', {secret: CASH_SEC, type: $('expType').value, desc: $('expDesc').value.trim(), amount: Math.round(v * 1000)}); $('expMsg').className = 'msg ok'; $('expMsg').textContent = '✓ انحفظت: ' + $('expDesc').value.trim() + ' ' + kF(Math.round(v * 1000)); $('expDesc').value = ''; $('expAmt').value = ''; await cashLoad($('cashYm').value); }
+    catch (er) { $('expMsg').className = 'msg err'; $('expMsg').textContent = errText(er); } finally { $('expGo').disabled = false; } });
   $('cashNF').addEventListener('submit', async (e) => { e.preventDefault(); const n = $('cashNew').value.trim(); try { await api('cashReport', {secret: CASH_SEC, newSecret: n}); CASH_SEC = n; $('cashNew').value = ''; alert('تغيّر الرمز السري ✓'); } catch (er) { alert(errText(er)); } });
 });
 
