@@ -60,7 +60,7 @@ function doPost(e) {
     if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
     if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
     if (a === 'expMonth') { need_(role, 'admin'); const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : ''; if (!ym) throw new Error('شهر غلط'); let mt = null; try { mt = moneyTabYm_(ym); } catch (e) {} return out_({ ok: true, exp: expList_(mt, ym, cashAt_()).all }); }
-    if (a === 'expAdd') { need_(role, 'admin'); if (cashGate_(p) !== 'ok') throw new Error('افتح جرد الكاش برمزك السري أول'); expAdd_(p, who.name); return out_({ ok: true, cash: cashReport_(p) }); }
+    if (a === 'expAdd') { need_(role, 'admin'); expAdd_(p, who.name); return out_({ ok: true }); }
     if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
     if (a === 'notifSend') { need_(role, 'admin'); return out_({ ok: true, sent: notifSend_(p) }); }
     if (a === 'notifSent') { need_(role, 'admin'); return out_({ ok: true, sent: notifSent_() }); }

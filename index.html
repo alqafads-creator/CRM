@@ -387,12 +387,19 @@ body.fsm{overflow:hidden}
 .tdx div{display:flex;gap:10px}.tdx strong{font-size:13px;align-self:flex-start;padding:2px 10px;border-radius:999px}.tdx .tdn2{background:light-dark(#E7F6EE,#173126);color:#17663F}.tdx .tdo{background:light-dark(#FFF4E0,#3A2A10);color:#8C4A22}.tdx div span:first-child{color:var(--mute);min-width:9em}
 @media (max-width:560px){.tdr{grid-template-columns:7.5em 2.5em minmax(0,1fr);padding:10px 12px}}
 </style>
-<div class="panel" style="flex:none;margin-bottom:12px"><h2 style="margin:0">🧮 الكاش المعدود · زيونة</h2>
+<style>.ccx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}@media(max-width:900px){.ccx{grid-template-columns:minmax(0,1fr)}}</style>
+<div class="ccx"><div class="panel" style="flex:none;margin:0"><h2 style="margin:0">🧮 الكاش المعدود · زيونة</h2>
 <form id="ccF" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
 <label class="f" style="min-width:150px">يوم<select class="in" id="ccDay"></select></label>
 <label class="f" style="min-width:170px">المبلغ المعدود (بالألف)<input class="in" id="ccAmt" inputmode="numeric" placeholder="مثلاً 300" required></label>
 <button class="btn" type="submit" id="ccS">حفظ</button></form>
 <p class="msg" id="ccMsg" role="status" style="margin:0"></p><p id="ccSet" style="margin:0;color:#2E7D32;font-weight:700" hidden></p></div>
+<div class="panel" style="flex:none;margin:0"><h2 style="margin:0">➖ صرفية جديدة</h2>
+<form id="expF" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+<label class="f">النوع<select class="in" id="expType"><option value="قاصة">قاصة زيونة (تنطرح من الكاش)</option><option value="اونلاين">اونلاين</option></select></label>
+<label class="f" style="flex:1;min-width:150px">الصرفية<input class="in" id="expDesc" placeholder="مثلاً: ماي، نقل، إيجار" required></label>
+<label class="f">المبلغ (بالألف)<input class="in" id="expAmt" inputmode="decimal" placeholder="20" style="max-width:110px" required></label>
+<button class="btn" type="submit" id="expGo">حفظ</button><p class="msg" id="expMsg" role="status" style="margin:0;width:100%"></p></form></div></div>
 <div style="display:flex;flex-direction:column;gap:10px">
 <div class="dhead"><div><h1 style="margin:0;font-size:28px">جرد اليوم</h1><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="tdSub"></p></div>
 <label class="f" style="min-width:150px">اليوم<select class="in" id="tdDay"></select></label></div>
@@ -434,11 +441,7 @@ body.fsm{overflow:hidden}
 <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="f">الشهر<select class="in" id="cashYm"></select></label><button class="btn" type="button" id="cashSettle" style="background:#2E7D32">✅ تمت المحاسبة</button><button class="btn ghost" type="button" id="cashOut">🔒 قفل</button></div></div>
 <p id="cashSetLine" style="margin:0;color:#2E7D32;font-weight:800;font-size:15px" hidden></p>
 <div class="cbig"><div><span>الوصولات − صرفيات القاصة</span><b id="cbT">—</b></div><div><span>مجموع المعدود</span><b id="cbC">—</b></div><div><span>الفرق</span><b id="cbD">—</b></div></div>
-<form id="expF" class="panel" style="flex:none;display:flex;flex-direction:row;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:12px 14px"><b style="width:100%">➖ صرفية جديدة</b>
-<label class="f">النوع<select class="in" id="expType"><option value="قاصة">قاصة زيونة (تنطرح من الكاش)</option><option value="اونلاين">اونلاين</option></select></label>
-<label class="f" style="flex:1;min-width:150px">الصرفية<input class="in" id="expDesc" placeholder="مثلاً: ماي، نقل، إيجار" required></label>
-<label class="f">المبلغ (بالألف)<input class="in" id="expAmt" inputmode="decimal" placeholder="20" style="max-width:110px" required></label>
-<button class="btn" type="submit" id="expGo">حفظ</button><p class="msg" id="expMsg" role="status" style="margin:0;width:100%"></p></form>
+
 <div style="overflow:auto"><table class="ct" id="cashT"></table></div>
 <details id="onW" style="font-size:14px"><summary id="onS">💳 صرفيات اونلاين هالشهر</summary><div id="onL" style="line-height:1.9;margin-top:6px"></div></details>
 <details style="font-size:13px"><summary>تغيير الرمز السري</summary><form id="cashNF" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input class="in" id="cashNew" type="password" inputmode="numeric" placeholder="الرمز الجديد" style="max-width:180px" required><button class="btn ghost" type="submit">تغيير</button></form></details>
@@ -2255,7 +2258,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try { await api('cashReport', {secret: CASH_SEC, settle: true}); await cashLoad($('cashYm').value); ccLoad(true); }
     catch (er) { alert(errText(er)); } finally { $('cashSettle').disabled = false; } });
   $('expF').addEventListener('submit', async (e) => { e.preventDefault(); const v = Number(String($('expAmt').value).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[^\d.]/g, '')); if (!(v > 0)) return; $('expGo').disabled = true;
-    try { await api('expAdd', {secret: CASH_SEC, type: $('expType').value, desc: $('expDesc').value.trim(), amount: Math.round(v * 1000)}); $('expMsg').className = 'msg ok'; $('expMsg').textContent = '✓ انحفظت: ' + $('expDesc').value.trim() + ' ' + kF(Math.round(v * 1000)); $('expDesc').value = ''; $('expAmt').value = ''; await cashLoad($('cashYm').value); }
+    try { await api('expAdd', {type: $('expType').value, desc: $('expDesc').value.trim(), amount: Math.round(v * 1000)}); $('expMsg').className = 'msg ok'; $('expMsg').textContent = '✓ انحفظت: ' + $('expDesc').value.trim() + ' ' + kF(Math.round(v * 1000)); $('expDesc').value = ''; $('expAmt').value = ''; bgCache = {}; if (CASH_SEC) cashLoad($('cashYm').value).catch(() => {}); }
     catch (er) { $('expMsg').className = 'msg err'; $('expMsg').textContent = errText(er); } finally { $('expGo').disabled = false; } });
   $('cashNF').addEventListener('submit', async (e) => { e.preventDefault(); const n = $('cashNew').value.trim(); try { await api('cashReport', {secret: CASH_SEC, newSecret: n}); CASH_SEC = n; $('cashNew').value = ''; alert('تغيّر الرمز السري ✓'); } catch (er) { alert(errText(er)); } });
 });
