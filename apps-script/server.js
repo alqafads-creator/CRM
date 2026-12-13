@@ -14,7 +14,20 @@ const DEBT_TAB  = 'نسخة من الورقة1';
 
 // ألوان شيت المتابعة: أصفر مطلوب فلوس، أبيض غير مطلوب، أحمر منتهي اشتراكه
 const COLOR_OWE = '#ffff00', COLOR_OK = '#ffffff', COLOR_EXPIRED = '#ff0000';
-const FOLLOW_COLS = 40; // A إلى AN
+const FOLLOW_COLS = 40; // الشكل القديم: A إلى AN (يبقى احتياط)
+// شكل ملف المتابعة يتحدد من الملف نفسه: سطر «اسم الشركة»، وإذا بعده عمود «تأكيد الهوية»
+const LAY_ = {};
+function lay_(sh) {
+  const key = sh.getParent().getId() + '|' + sh.getSheetId(); if (LAY_[key]) return LAY_[key];
+  const top = sh.getRange(1, 1, Math.min(8, Math.max(1, sh.getLastRow())), Math.min(10, sh.getMaxColumns())).getDisplayValues();
+  let h = top.findIndex(r => String(r[0]).trim() === 'اسم الشركة'); if (h < 0) h = 3;
+  const hr = top[h] || []; let di = hr.findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); // أول عمود يوم مثل 1-1
+  if (di < 0) di = 8; // الشكل القديم
+  const idc = di === 8; const d0 = di + 1;
+  return (LAY_[key] = { hdr: h + 1, first: h + 2, d0: d0, cols: d0 + 31, idc: idc ? 8 : 0 });
+}
+const dayCol_ = (sh, d) => lay_(sh).d0 - 1 + Number(d);
+const cols_ = (sh) => lay_(sh).cols;
 
 const BLOCKS = {
   zayouna: { col: 2,  short: 'زيونة',   pre: 'ز' }, // B:D
@@ -140,13 +153,13 @@ function saveNote_(p, role, name) {
   try {
     const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     const row = Number(p.row), day = Number(p.day);
-    if (!(row > 4) || !(day >= 1 && day <= 31)) throw new Error('بيانات ناقصة');
+    if (!(row >= lay_(sh).first) || !(day >= 1 && day <= 31)) throw new Error('بيانات ناقصة');
     // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
     const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
     if (role === 'staff' && day !== today) throw new Error('تكدر تكتب بخانة اليوم (' + today + ') بس');
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
-    const cell = sh.getRange(row, 8 + day);
+    const cell = sh.getRange(row, dayCol_(sh, day));
     const old = String(cell.getDisplayValue() || '').trim();
     const val = old ? old + ' \\ ' + p.note : String(p.note || '');
     cell.setValue(val);
@@ -170,23 +183,23 @@ function promoDays_(w) {
 function markEnd_(sh, row, day, n) {
   const f = followInfo_(); const st = new Date(f.y, f.m - 1, day); const e = new Date(st.getTime() + n * 864e5);
   const em = e.getMonth() + 1, ed = e.getDate(), txt = em + '\\' + ed;
-  sh.getRange(row, FOLLOW_COLS).setValue("'" + txt);
+  sh.getRange(row, cols_(sh)).setValue("'" + txt);
   const same = e.getFullYear() === f.y && em === f.m;
   if (same) paintEnd_(sh, row, ed); else { const nk = Utilities.formatDate(e, 'Asia/Baghdad', 'yyyy-MM'); const id = cfg_()['follow:' + nk]; if (id) try { carryOne_(SpreadsheetApp.openById(id).getSheetByName(FOLLOW_TAB), sh.getRange(row, 1, 1, 4).getDisplayValues()[0], ed); } catch (x) {} }
   return { txt: txt, day: same ? ed : 0 };
 }
 function paintEnd_(sh, row, d) {
-  const c = sh.getRange(row, 8 + d); const old = String(c.getDisplayValue() || '').trim();
+  const c = sh.getRange(row, dayCol_(sh, d)); const old = String(c.getDisplayValue() || '').trim();
   if (old.indexOf(END_TXT) < 0) c.setValue(old ? old + ' \\ ' + END_TXT : END_TXT);
   c.setBackground(END_BG).setFontColor('#ffffff').setFontWeight('bold');
 }
 function unpaintEnd_(sh, row, d) {
-  const c = sh.getRange(row, 8 + d); const parts = String(c.getDisplayValue() || '').split(' \\ ').map(x => x.trim()).filter(x => x && x !== END_TXT);
+  const c = sh.getRange(row, dayCol_(sh, d)); const parts = String(c.getDisplayValue() || '').split(' \\ ').map(x => x.trim()).filter(x => x && x !== END_TXT);
   c.setValue(parts.join(' \\ ')).setBackground(null).setFontColor(null).setFontWeight(null);
 }
 function carryOne_(ns, key, d) { // key = [co, br, cl, ph] من ملف الشهر السابق
   if (!ns) return; const v = ns.getRange(1, 1, ns.getLastRow(), 4).getDisplayValues();
-  const i = v.findIndex((r, k) => k >= 4 && r[0].trim() === key[0].trim() && r[3].trim() === key[3].trim() && (r[0].trim() || r[2].trim() === key[2].trim()));
+  const i = v.findIndex((r, k) => k >= lay_(ns).first - 1 && r[0].trim() === key[0].trim() && r[3].trim() === key[3].trim() && (r[0].trim() || r[2].trim() === key[2].trim()));
   if (i >= 0) paintEnd_(ns, i + 1, d);
 }
 // لما ينربط ملف شهر جديد: انقل مربعات الانتهاء اللي تطيح بهالشهر من ملف الشهر السابق
@@ -194,9 +207,9 @@ function carryEnds_(key) {
   const [y, m] = key.split('-').map(Number); const pk = Utilities.formatDate(new Date(y, m - 2, 1), 'Asia/Baghdad', 'yyyy-MM');
   const pid = cfg_()['follow:' + pk] || (pk === '2026-12' ? FOLLOW_ID : ''); const nid = cfg_()['follow:' + key]; if (!pid || !nid) return 0;
   const ps = SpreadsheetApp.openById(pid).getSheetByName(FOLLOW_TAB), ns = SpreadsheetApp.openById(nid).getSheetByName(FOLLOW_TAB); if (!ps || !ns) return 0;
-  const v = ps.getRange(1, 1, ps.getLastRow(), FOLLOW_COLS).getDisplayValues(); let n = 0;
-  v.forEach((r, k) => { if (k < 4) return; const e = String(r[FOLLOW_COLS - 1] || '').trim().match(/^(\d+)\\(\d+)$/); if (!e || Number(e[1]) !== m) return;
-    if (!r.slice(8, 39).some(x => /أول يوم ترويج/.test(x))) return; carryOne_(ns, r.slice(0, 4), Number(e[2])); n++; });
+  const v = ps.getRange(1, 1, ps.getLastRow(), cols_(ps)).getDisplayValues(); let n = 0;
+  const PL = lay_(ps); v.forEach((r, k) => { if (k < PL.first - 1) return; const e = String(r[PL.cols - 1] || '').trim().match(/^(\d+)\\(\d+)$/); if (!e || Number(e[1]) !== m) return;
+    if (!r.slice(PL.d0 - 1, PL.d0 + 30).some(x => /أول يوم ترويج/.test(x))) return; carryOne_(ns, r.slice(0, 4), Number(e[2])); n++; });
   return n;
 }
 
@@ -206,14 +219,14 @@ function delNote_(p, role, name) {
   try {
     const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     const row = Number(p.row), day = Number(p.day), part = String(p.part || '').trim();
-    if (!(row > 4) || !(day >= 1 && day <= 31) || !part) throw new Error('بيانات ناقصة');
+    if (!(row >= lay_(sh).first) || !(day >= 1 && day <= 31) || !part) throw new Error('بيانات ناقصة');
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
     if (role === 'staff') {
       const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
       if (day !== today) throw new Error('تكدر تحذف من خانة اليوم بس');
     }
-    const cell = sh.getRange(row, 8 + day);
+    const cell = sh.getRange(row, dayCol_(sh, day));
     const parts = String(cell.getDisplayValue() || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
     const i = parts.indexOf(part); if (i < 0) throw new Error('هالملاحظة ما موجودة، حدّث الصفحة');
     if (/^تجديد اشتراك/.test(part) && role !== 'admin' && role !== 'manager') throw new Error('«تجديد اشتراك» ما ينحذف إلا من المدير');
@@ -221,13 +234,13 @@ function delNote_(p, role, name) {
     if (part === END_TXT) cell.setBackground(null).setFontColor(null).setFontWeight(null);
     if (/^تجديد اشتراك/.test(part)) try { paintRowEnds_(sh, row); } catch (e) {}
     let unhanded = false;
-    if (/^تم تسليم الحساب/.test(part)) { const all = sh.getRange(row, 9, 1, 31).getDisplayValues()[0]; if (!all.some(v => /تم تسليم الحساب/.test(v))) { handRow_(sh, row, false); unhanded = true; } }
+    if (/^تم تسليم الحساب/.test(part)) { const all = sh.getRange(row, lay_(sh).d0, 1, 31).getDisplayValues()[0]; if (!all.some(v => /تم تسليم الحساب/.test(v))) { handRow_(sh, row, false); unhanded = true; } }
     let clearedEnd = false;
     if (/^أول يوم ترويج/.test(part)) {
-      const e = String(sh.getRange(row, FOLLOW_COLS).getDisplayValue() || '').trim().match(/^(\d+)\\(\d+)$/);
+      const e = String(sh.getRange(row, cols_(sh)).getDisplayValue() || '').trim().match(/^(\d+)\\(\d+)$/);
       const f = followInfo_();
       if (e && Number(e[1]) === f.m) unpaintEnd_(sh, row, Number(e[2]));
-      sh.getRange(row, FOLLOW_COLS).clearContent(); clearedEnd = true;
+      sh.getRange(row, cols_(sh)).clearContent(); clearedEnd = true;
     }
     return { value: val, clearedEnd: clearedEnd, unhanded: unhanded };
   } finally { lock.releaseLock(); }
@@ -270,7 +283,7 @@ function addFollowRow_(fs, dept, staff, vals, color) {
   const newRow = last + 2;
   if (last + 1 >= fs.getMaxRows()) fs.insertRowsAfter(fs.getMaxRows(), 1); else fs.insertRowAfter(last + 1);
   fs.getRange(newRow, 1, 1, 7).setValues([vals]);
-  fs.getRange(newRow, 1, 1, FOLLOW_COLS).setBackground(color);
+  fs.getRange(newRow, 1, 1, cols_(fs)).setBackground(color);
   return 'المتابعة ← قسم ' + name + '، سطر ' + newRow;
 }
 
@@ -351,17 +364,17 @@ function saveReceipt_(d, role) {
       let own = 'promo'; for (let k = row - 2; k >= 0; k--) if (isHdr_(above[k])) { own = hdrDept_(above[k][4]) || 'promo'; break; }
       const mine = groups[own], rest = ['promo', 'prog', 'studio'].filter(x => x !== own && groups[x].length);
       if (mine.length || !rest.length) {
-        U.followUpd = { row: row, co: String(d.followCo || ''), ph: String(d.phone || ''), prev: fs.getRange(row, 2, 1, 6).getValues()[0], prevBg: fs.getRange(row, 1).getBackground(), dayCol: 8 + parts[2], prevDay: fs.getRange(row, 8 + parts[2]).getValue() };
+        U.followUpd = { row: row, co: String(d.followCo || ''), ph: String(d.phone || ''), prev: fs.getRange(row, 2, 1, 6).getValues()[0], prevBg: fs.getRange(row, 1).getBackground(), dayCol: dayCol_(fs, parts[2]), prevDay: fs.getRange(row, dayCol_(fs, parts[2])).getValue() };
         const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
         const newWork = mine.join(' + ');
         const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
         fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, dt, deptStaff_(own, d.staff)]]);
-        fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(color);
+        fs.getRange(row, 1, 1, cols_(fs)).setBackground(color);
         let note = '';
         if (mine.length) {
           // أي تعديل على نوع العمل ينكتب بخانة اليوم: ترويج = تجديد اشتراك، غيره = تعديل
           const tag = own === 'promo' ? 'تجديد اشتراك' : 'تعديل: ' + mine.join(' + ');
-          const cell = fs.getRange(row, 8 + parts[2]);
+          const cell = fs.getRange(row, dayCol_(fs, parts[2]));
           const old = String(cell.getDisplayValue() || '').trim();
           if (own === 'promo') renewRow_(fs, row, parts[2], tag, old, cell, U.followUpd);
           else cell.setValue(old ? old + ' \\ ' + tag : tag);
@@ -480,7 +493,7 @@ function payDebt_(d, U) {
   if (d.followRow) {
     const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     if (U) U.payFollow = { row: Number(d.followRow), co: String(d.followCo || ''), ph: String(d.followPh || ''), prevBg: fs.getRange(Number(d.followRow), 1).getBackground() };
-    fs.getRange(Number(d.followRow), 1, 1, FOLLOW_COLS).setBackground(remainAll > 0 ? COLOR_OWE : COLOR_OK);
+    fs.getRange(Number(d.followRow), 1, 1, cols_(fs)).setBackground(remainAll > 0 ? COLOR_OWE : COLOR_OK);
     out.push('المتابعة ← سطر العميل صار ' + (remainAll > 0 ? 'أصفر (بقى عليه ' + remainAll.toLocaleString('en-US') + ')' : 'أبيض'));
   }
   return out;
@@ -743,11 +756,11 @@ function saveRow_(p) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
-    const row = Number(p.row); if (!(row > 4)) throw new Error('بيانات ناقصة');
+    const row = Number(p.row); if (!(row >= lay_(sh).first)) throw new Error('بيانات ناقصة');
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co0 || '') || cur[3].trim() !== String(p.ph0 || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
     const f = p.f || {};
-    const map = { co: 1, br: 2, cl: 3, ph: 4, work: 5, date: 6, staff: 7, idc: 8, exp: FOLLOW_COLS };
+    const L = lay_(sh); const map = { co: 1, br: 2, cl: 3, ph: 4, work: 5, date: 6, staff: 7, idc: L.idc, exp: L.cols };
     Object.keys(f).forEach(k => { if (map[k]) sh.getRange(row, map[k]).setValue(String(f[k] == null ? '' : f[k])); });
     return { ok: true };
   } finally { lock.releaseLock(); }
@@ -803,10 +816,10 @@ function cancelReceipt_(p) {
         del.sort((a, b) => b - a).forEach(k => { fs.deleteRow(k + 1); out.push('المتابعة ← انمسح سطر ' + (k + 1)); });
       }
       if (U.followUpd) { const f = U.followUpd; const row = findFollowRow_(fs, f.co, f.ph, f.row);
-        if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg);
-          (f.cells || []).forEach(c => fs.getRange(row, c[0]).setValue(c[1])); if (f.exp != null && f.expCleared) fs.getRange(row, FOLLOW_COLS).setValue("'" + f.exp); try { paintRowEnds_(fs, row); } catch (e) {} out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
+        if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg);
+          (f.cells || []).forEach(c => fs.getRange(row, c[0]).setValue(c[1])); if (f.exp != null && f.expCleared) fs.getRange(row, cols_(fs)).setValue("'" + f.exp); try { paintRowEnds_(fs, row); } catch (e) {} out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
         else out.push('المتابعة ← ما لكيت سطر العميل، صلحه بيدك'); }
-      if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, FOLLOW_COLS).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); } }
+      if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); } }
     } else if (!U) out.push('المتابعة ← هذا وصل قديم قبل سجل التراجع، صلح سطر المتابعة بيدك إذا انضاف');
     // 4) السجل
     if (li >= 0) { lg.getRange(li + 2, 15).setValue('ملغي (' + r[14] + ')'); lg.getRange(li + 2, 16).setValue(String(r[15] || '') + ' | ألغاه ' + ((USER_ && USER_.name) || 'الإدارة') + ' ' + Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM-dd HH:mm')); }
@@ -1223,9 +1236,9 @@ function notifAuto_() {
     if (m < 540) return; // بعد 9 الصبح
     const t = new Date(now.getTime() + 864e5); const tm = Number(fmt_(t, 'M')), td = Number(fmt_(t, 'd'));
     const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB); if (!sh) return;
-    const v = sh.getRange(1, 1, sh.getLastRow(), FOLLOW_COLS).getDisplayValues();
+    const v = sh.getRange(1, 1, sh.getLastRow(), cols_(sh)).getDisplayValues();
     v.forEach((r, i) => {
-      if (i < 4) return; const e = String(r[FOLLOW_COLS - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
+      if (i < lay_(sh).first - 1) return; const e = String(r[cols_(sh) - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
       if (!e || Number(e[1]) !== tm || Number(e[2]) !== td) return;
       const staff = String(r[6] || '').trim(); if (!staff) return;
       notify_('name:' + staff, '📅 اشتراك ينتهي باجر: ' + (r[0] || r[2]).trim() + (r[4] ? ' · ' + r[4].trim() : ''), '#clients', 'exp:' + day + ':' + (i + 1));
@@ -1290,27 +1303,27 @@ function notifEdit_(p) {
 // ---- تجديد اشتراك عميل قديم: الأحمر يصير أبيض، وانتهاء اليوم يتبدل لتجديد اشتراك ----
 const splitCell_ = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
 function renewRow_(fs, row, today, tag, old, cell, U) {
-  const dv = fs.getRange(row, 9, 1, 31).getDisplayValues()[0];
+  const dv = fs.getRange(row, lay_(fs).d0, 1, 31).getDisplayValues()[0];
   U.cells = []; let todayVal = null;
   dv.forEach((v, k) => {
     const day = k + 1, ps = splitCell_(v); if (ps.indexOf(END_TXT) < 0) return;
     if (day === today) todayVal = ps.map(x => x === END_TXT ? tag : x).join(' \\ ');
-    else if (day > today) { U.cells.push([8 + day, v]); fs.getRange(row, 8 + day).setValue(ps.filter(x => x !== END_TXT).join(' \\ ')); }
+    else if (day > today) { U.cells.push([dayCol_(fs, day), v]); fs.getRange(row, dayCol_(fs, day)).setValue(ps.filter(x => x !== END_TXT).join(' \\ ')); }
   });
   // تاريخ الانتهاء القديم إذا بعده ما وصل، ينشال (الجديد ينحط مع أول يوم ترويج)
-  const ex = String(fs.getRange(row, FOLLOW_COLS).getDisplayValue() || '').trim(); const m = ex.match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
+  const ex = String(fs.getRange(row, cols_(fs)).getDisplayValue() || '').trim(); const m = ex.match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
   if (m) { const f = followInfo_(); const em = Number(m[1]), ed = Number(m[2]);
     const later = (em === f.m && ed > today) || (em !== f.m && ((em - f.m + 12) % 12) <= 6 && em !== f.m);
-    if (later) { U.exp = ex; U.expCleared = true; fs.getRange(row, FOLLOW_COLS).clearContent(); } }
+    if (later) { U.exp = ex; U.expCleared = true; fs.getRange(row, cols_(fs)).clearContent(); } }
   cell.setValue(todayVal !== null ? todayVal : (old ? old + ' \\ ' + tag : tag));
   if (todayVal !== null) cell.setBackground('#ffffff').setFontColor(null).setFontWeight(null);
   SpreadsheetApp.flush(); paintRowEnds_(fs, row);
 }
 // مربعات الانتهاء بعد آخر تجديد تبقى حمرة، واللي قبله تصير بيضة
 function paintRowEnds_(fs, row) {
-  const dv = fs.getRange(row, 9, 1, 31).getDisplayValues()[0]; let last = 0;
+  const dv = fs.getRange(row, lay_(fs).d0, 1, 31).getDisplayValues()[0]; let last = 0;
   dv.forEach((v, k) => { if (splitCell_(v).some(x => x.indexOf('تجديد اشتراك') === 0)) last = k + 1; });
-  dv.forEach((v, k) => { const d = k + 1; if (splitCell_(v).indexOf(END_TXT) < 0) return; const c = fs.getRange(row, 8 + d);
+  dv.forEach((v, k) => { const d = k + 1; if (splitCell_(v).indexOf(END_TXT) < 0) return; const c = fs.getRange(row, dayCol_(fs, d));
     if (d > last) c.setBackground(END_BG).setFontColor('#ffffff').setFontWeight('bold'); else c.setBackground('#ffffff').setFontColor(null).setFontWeight(null); });
 }
 
@@ -1333,7 +1346,7 @@ function attAutoSync_() {
 // «تم تسليم الحساب» (قسم البرمجة): السطر كامل يصير أحمر، ولونه الأصلي ينحفظ بملاحظة على خانة الشركة حتى يرجع إذا انحذف
 const HAND_BG = '#E53935';
 function handRow_(sh, row, on) {
-  const a = sh.getRange(row, 1), rg = sh.getRange(row, 1, 1, FOLLOW_COLS);
+  const a = sh.getRange(row, 1), rg = sh.getRange(row, 1, 1, cols_(sh));
   if (on) {
     const note = String(a.getNote() || ''); if (note.indexOf('qafbg:') < 0) a.setNote('qafbg:' + (a.getBackground() || '#ffffff'));
     rg.setBackground(HAND_BG).setFontColor('#ffffff').setFontWeight('bold');
@@ -1416,13 +1429,13 @@ function followEdit_(a, p) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
-    const row = Number(p.row); if (!(row > 4) || row > sh.getLastRow()) throw new Error('السطر مو موجود');
+    const row = Number(p.row); if (!(row >= lay_(sh).first) || row > sh.getLastRow()) throw new Error('السطر مو موجود');
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
     if (!cur[0].trim() && !cur[2].trim()) throw new Error('هذا سطر قسم، ما ينحذف');
     if (a === 'followDel') { sh.deleteRow(row); return { deleted: row }; }
     const col = ROW_COLORS[p.color]; if (!col) throw new Error('اختار اللون');
-    sh.getRange(row, 1, 1, FOLLOW_COLS).setBackground(col).setFontColor(null).setFontWeight(null);
+    sh.getRange(row, 1, 1, cols_(sh)).setBackground(col).setFontColor(null).setFontWeight(null);
     try { sh.getRange(row, 1).setNote(''); } catch (e) {}
     return { color: col };
   } finally { lock.releaseLock(); }

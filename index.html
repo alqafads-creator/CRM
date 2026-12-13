@@ -1162,6 +1162,7 @@ async function delPart(c, d, part, btn){
 const colL = (i) => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
 const norm = (t) => String(t || '').trim().replace(/ه$/, 'ة').replace('زيونه', 'زيونة').replace('اونلان', 'اونلاين');
 const pd = (t) => { const a = String(t || '').split(/[\\/]/).map(Number); return a.length >= 2 && a[0] ? a[0] * 100 + a[1] : 0; };
+let FL = {idc: true, d0: 8, exp: 39};
 async function loadClients(){
   if (!mcp) return;
   clLoaded = true; $('clList').textContent = ''; $('clList').append(Object.assign(document.createElement('div'), {className:'empty', textContent:'جاري التحميل…'}));
@@ -1169,15 +1170,19 @@ async function loadClients(){
     const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:AN3000`}));
     const isHdr = (r) => r && !String(r[0] || '').trim() && !String(r[2] || '').trim() && String(r[4] || '').trim();
     let sec = ''; clients = [];
+    // شكل الملف: سطر «اسم الشركة» + أول عمود يوم (مثل 12-1) — ملف 12 بيه «تأكيد الهوية»، وملف 1/2027 بدونه
+    let hi = rows.findIndex((r, i) => i < 8 && r && String(r[0] || '').trim() === 'اسم الشركة'); if (hi < 0) hi = 3;
+    let di = (rows[hi] || []).findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x || '').trim())); if (di < 0) di = 8;
+    FL = {idc: di === 8, d0: di, exp: di + 31};
     rows.forEach((r, i) => {
-      if (i < 4 || !r) return;
+      if (i <= hi || !r) return;
       if (isHdr(r)) { sec = String(r[4]).replace('ترويج', '').trim(); return; }
       if (!String(r[0] || '').trim() && !String(r[2] || '').trim()) return;
-      const notes = []; for (let d = 1; d <= 31; d++) { const v = String(r[7 + d] || '').trim(); if (v) notes.push({d, v}); }
+      const notes = []; for (let d = 1; d <= 31; d++) { const v = String(r[FL.d0 - 1 + d] || '').trim(); if (v) notes.push({d, v}); }
       const last = notes[notes.length - 1] || null;
       clients.push({row: i + 1, co: String(r[0] || '').trim(), br: norm(r[1]), br0: String(r[1] || '').trim(), cl: String(r[2] || '').trim(), ph: String(r[3] || '').trim(),
         work: String(r[4] || '').trim(), date: String(r[5] || '').trim(), staff: String(r[6] || '').trim() || sec, sec,
-        idc: String(r[7] || '').trim(), exp: String(r[39] || '').trim(), notes, last, days: Array.from({length: 31}, (_, k) => String(r[8 + k] || '').trim())});
+        idc: FL.idc ? String(r[7] || '').trim() : '', exp: String(r[FL.exp] || '').trim(), notes, last, days: Array.from({length: 31}, (_, k) => String(r[FL.d0 + k] || '').trim())});
     });
     const secs = [...new Set(clients.map(c => c.sec || c.staff).filter(Boolean))];
     const sel = $('clStaff'); const keep = sel.value; sel.length = 1; secs.forEach(x => sel.append(new Option(x, x))); sel.value = keep;
@@ -1265,7 +1270,7 @@ function redDay(c){
 function renderSheet(list){
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
-  const cols = ['اسم الشركة', 'اسم العميل', 'التحويل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة', 'تأكيد الهوية'];
+  const cols = ['اسم الشركة', 'اسم العميل', 'التحويل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة'].concat(FL.idc ? ['تأكيد الهوية'] : []);
   cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (i < 2) th.className = i ? 'fz1' : 'c0'; hd.append(th); });
   for (let d = 1; d <= 31; d++) { const th = document.createElement('th'); th.textContent = FM + '-' + d; th.className = 'dh' + (t.m === FM && d === t.d ? ' today' : ''); hd.append(th); }
   const th = document.createElement('th'); th.textContent = 'الانتهاء'; hd.append(th);
@@ -1281,7 +1286,7 @@ function renderSheet(list){
     const isRed = redDay(c) > 0 || c.handed;
     const r = body.insertRow(); const bg = isRed ? '#E53935' : (c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'); r.style.background = bg;
     if (isRed) { r.style.color = '#fff'; r.style.fontWeight = '800'; r.classList.add('handed'); }
-    [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff, c.idc].forEach((v, i) => {
+    [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff].concat(FL.idc ? [c.idc] : []).forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
       if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
       if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
@@ -1861,10 +1866,10 @@ $('lkF2').addEventListener('submit', async (ev) => { ev.preventDefault(); if (aw
 // ---------- تعديل بيانات العميل (المديرة والمالك) ----------
 $('dEdit').addEventListener('click', () => { const c = cur; if (!c) return; const f = $('dEditF');
   const val = {co: c.co, br: c.br0 || c.br, cl: c.cl, ph: c.ph, work: c.work, date: c.date, staff: c.staff, idc: c.idc, exp: c.exp};
-  f.querySelectorAll('[data-k]').forEach(i => { i.value = val[i.dataset.k] || ''; }); f.hidden = false; $('dEdit').hidden = true; });
+  f.querySelectorAll('[data-k]').forEach(i => { i.value = val[i.dataset.k] || ''; }); const ic = f.querySelector('[data-k="idc"]'); if (ic) ic.closest('label').style.display = FL.idc ? '' : 'none'; f.hidden = false; $('dEdit').hidden = true; });
 $('dEditX').addEventListener('click', () => { $('dEditF').hidden = true; $('dEdit').hidden = false; });
 $('dEditF').addEventListener('submit', async (ev) => { ev.preventDefault(); const c = cur; if (!c || busy) return;
-  const f = {}; $('dEditF').querySelectorAll('[data-k]').forEach(i => { f[i.dataset.k] = i.value.trim(); });
+  const f = {}; $('dEditF').querySelectorAll('[data-k]').forEach(i => { f[i.dataset.k] = i.value.trim(); }); if (!FL.idc) delete f.idc;
   busy = true; $('dEditSave').disabled = true;
   try { await api('saveRow', {row: c.row, co0: c.co, ph0: c.ph, f});
     Object.assign(c, {co: f.co, cl: f.cl, ph: f.ph, work: f.work, date: f.date, staff: f.staff, idc: f.idc, exp: f.exp});
