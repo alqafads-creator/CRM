@@ -854,7 +854,7 @@ const SVCS = [
   ['الترويج', [
     ['pfb', 'ترويج لمنصة الفيسبوك', 0, 7500, null, '', PROMO_PK], ['pig', 'ترويج لمنصة الانستغرام', 0, 7500, null, '', PROMO_PK],
     ['ptt', 'ترويج لمنصة التيك توك', 0, 7500, null, '', PROMO_PK], ['pyt', 'ترويج لمنصة اليوتيوب', 0, 7500, null, '', PROMO_PK],
-    ['ppix', 'ترويج بيكسل قاف', 450000], ['pdisc', 'ترويج اخلاء مسؤوليه', 450000]]],
+    ['ppix', 'ترويج بيكسل قاف', 450000, 0, null, '', null, '', true], ['pdisc', 'ترويج اخلاء مسؤوليه', 450000, 0, null, '', null, '', true]]], // سعر ثابت + عدد أيام
   ['الحسابات والتوثيق', [
     ['acc1', 'حساب مؤكد بهويه', 75000], ['acc2', 'حساب مصادقه', 50000], ['idv', 'تأكيد هويه', 75000],
     ['blue', 'توثيق العلامة الزرقاء', 75000], ['bp', 'حافظة اعمال', 75000], ['bpv', 'توثيق حافظة اعمال', 75000],
@@ -873,7 +873,7 @@ const SVCS = [
   ['مجاني', [['chk', 'فحص منصه (مجاني)', 0]]],
   ['أخرى', [['other', 'خدمة أخرى (أكتبها بيدي)', 0]]]
 ];
-const SV = {}; SVCS.forEach(([, l]) => l.forEach(([id, name, price, rate, plats, fixed, special, unit]) => { SV[id] = {id, name, price, rate: rate || 0, plats: plats || null, fixed: fixed || '', special: special || {}, unit: unit || ''}; }));
+const SV = {}; SVCS.forEach(([, l]) => l.forEach(([id, name, price, rate, plats, fixed, special, unit, fdays]) => { SV[id] = {id, name, price, rate: rate || 0, plats: plats || null, fixed: fixed || '', special: special || {}, unit: unit || '', days: !!fdays}; }));
 const unitOf = (it) => (SV[it.svc] && SV[it.svc].unit) || '';
 const qtyLabel = (it) => { const n = num(it.qty); if (!n) return ''; return unitOf(it) ? String(n) : days(n); };
 const blank = () => ({svc: '', plat: '', work: '', qty: '', price: ''});
@@ -881,7 +881,7 @@ function priceFor(v, d){ if (v.unit) return (d || 1) * v.price; if (!v.rate) ret
 function applySvc(it){
   const v = SV[it.svc]; if (!v || v.id === 'other') return;
   it.work = v.plats ? 'ترويج ' + (it.plat || v.plats[0]) : v.fixed ? 'ترويج ' + v.fixed : v.name.replace(' (مجاني)', '');
-  if (!v.rate && !v.unit) it.qty = ''; if (v.unit && !it.qty) it.qty = '1';
+  if (!v.rate && !v.unit && !v.days) it.qty = ''; if (v.unit && !it.qty) it.qty = '1';
   it.price = String(priceFor(v, num(it.qty)) || '');
 }
 function renderItems(){
@@ -911,7 +911,7 @@ function renderItems(){
       w.addEventListener('input', () => { it.work = w.value; update(); }); cell.append(w);
     }
     let dur;
-    if (!v || v.rate || v.unit || v.id === 'other') {
+    if (!v || v.rate || v.unit || v.days || v.id === 'other') {
       dur = document.createElement('input'); dur.className = 'in'; dur.type = 'number'; dur.inputMode = 'numeric'; dur.min = '1'; dur.placeholder = v && v.unit ? 'العدد' : 'أيام'; dur.value = it.qty; dur.setAttribute('aria-label', v && v.unit ? 'العدد' : 'عدد الأيام');
       dur.addEventListener('input', () => { it.qty = dur.value; if (v && (v.rate || v.unit)) { it.price = String(priceFor(v, num(dur.value)) || ''); pr.value = it.price; } update(); });
     } else { dur = document.createElement('span'); dur.className = 'dur'; dur.textContent = '—'; }
