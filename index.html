@@ -2233,8 +2233,11 @@ function nfRender(){
     b.addEventListener('click', () => { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); if (x.link) location.hash = x.link; }); L.append(b); });
   const d = $('nfDesk'); d.hidden = false; d.textContent = pushOnNow() ? '🔕 إطفاء إشعارات التلفون' : '🔔 تشغيل إشعارات التلفون';
 }
+let nfLast = 0;
+// فحص الإشعارات: كل دقيقتين والبرنامج قدامك. بالخلفية: كل ٥ دقايق، ويوكف إذا إشعارات التلفون مفعّلة (توصل بطريقها)
+function nfTick(){ const gap = Date.now() - nfLast; if (!document.hidden) { if (gap >= 115000) nfPoll(); } else if (!pushOnNow() && gap >= 295000) nfPoll(); }
 async function nfPoll(){
-  if (!ROLE) return;
+  if (!ROLE) return; nfLast = Date.now();
   try {
     const r = (await api('notif', {})).notif; NF = r.items.filter(x => x.pin || Date.now() - x.t < 864e5); // آخر 24 ساعة + المثبّت
     const last = nfGet(':pop'); const fresh = NF.filter(x => Number(x.id) > last);
@@ -2243,7 +2246,7 @@ async function nfPoll(){
     nfFirst = false; nfRender();
   } catch (_) {}
 }
-function nfStart(){ setTimeout(pushRefresh, 3000); $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfPoll, 60000); }
+function nfStart(){ setTimeout(pushRefresh, 3000); $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfTick, 30000); }
 document.addEventListener('DOMContentLoaded', () => {
   $('nfB').addEventListener('click', (e) => { e.stopPropagation(); const p = $('nfP'); p.hidden = !p.hidden; $('nfB').setAttribute('aria-expanded', String(!p.hidden));
     if (!p.hidden) { nfRender(); if (NF.length) nfSet(':seen', Math.max(...NF.map(x => Number(x.id)))); { const ids = NF.filter(x => x.man).map(x => x.id).filter(id => !nfGet(':s' + id)); if (ids.length && USERNAME) { ids.forEach(id => nfSet(':s' + id, 1)); api('notifSeen', {ids, src: '🔔 جرس البرنامج · ' + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'آيفون' : /Android/.test(navigator.userAgent) ? 'أندرويد' : 'حاسبة')}).catch(() => {}); } } setTimeout(() => { $('nfN').hidden = true; }, 400); } });
@@ -2254,7 +2257,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try { if (pushOnNow()) await pushDisable(); else if (await pushEnable()) alert('✓ انفعلت إشعارات التلفون. راح يوصلك إشعار تجربة خلال ثواني.'); }
     catch (e) { alert('ما انفعلت: ' + ((e && e.message) || e)); }
     finally { d.disabled = false; nfRender(); } });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ROLE) nfPoll(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ROLE && Date.now() - nfLast > 20000) nfPoll(); });
 });
 
 

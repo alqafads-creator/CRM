@@ -49,8 +49,9 @@ function doPost(e) {
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
-    if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
-    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    const PUSH_ACTS = ['pushKey', 'pushSub', 'pushOff', 'pushTest', 'pushFlush']; // إشعارات التلفون لكل الموظفين
+    if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
+    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }

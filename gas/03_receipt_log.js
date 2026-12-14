@@ -1,0 +1,52 @@
+// ================= سجل الوصولات + جرد الوصولات (للإدارة) =================
+const LOG_TAB = 'سجل الوصولات';
+function logSheet_() {
+  const ss = SpreadsheetApp.openById(MONEY_ID);
+  let sh = ss.getSheetByName(LOG_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(LOG_TAB); sh.hideSheet();
+    sh.getRange(1, 1, 1, 16).setValues([['وقت الحفظ', 'رقم الوصل', 'تاريخ الوصل', 'التحويل', 'العميل', 'الشركة', 'الرقم', 'الخدمات', 'تفاصيل', 'المجموع', 'الخصم', 'الواصل', 'المتبقي', 'الموظفة', 'النوع', 'ملاحظة']]);
+    sh.setFrozenRows(1);
+    try { const pr = sh.protect().setDescription('سجل الوصولات – للإدارة بس'); pr.removeEditors(pr.getEditors()); } catch (e) {}
+  }
+  return sh;
+}
+function logReceipt_(d, no, kind, U) {
+  try {
+    logSheet_().appendRow([new Date(), no, String(d.iso || ''), (BLOCKS[d.transfer] || {}).short || '', d.client || '', d.company || '', d.phone || '',
+      d.work || '', JSON.stringify(d.items || []), Number(d.total) || 0, Number(d.disc) || 0, Number(d.paid) || 0, Number(d.rest) || 0, d.staff || '', kind, d.note || '', JSON.stringify(U || {})]);
+  } catch (e) { /* السجل ما يوكف الحفظ */ }
+}
+function receiptsDay_(p) {
+  const parts = String(p.iso || '').split('-').map(Number); if (parts.length !== 3) throw new Error('التاريخ غلط');
+  let pm = parts[1], py = parts[0]; if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }
+  const id = py === MONEY_YEAR ? MONEY_ID : (py === MONEY_YEAR + 1 ? moneyNextId_() : '');
+  if (!id) throw new Error('ملف خاص جدا لسنة ' + py + ' مو مضبوط');
+  const ss = SpreadsheetApp.openById(id);
+  const tab = ss.getSheets().find(s => s.getName().replace(/\s/g, '') === 'شهر' + pm);
+  if (!tab) throw new Error('ما لكيت تبويب شهر ' + pm);
+  const want = parts[1] + '/' + parts[2];
+  const rows = tab.getMaxRows(); const out = [];
+  Object.keys(BLOCKS).forEach(k => {
+    const b = BLOCKS[k]; const v = tab.getRange(1, b.col, rows, 3).getDisplayValues(); const raw = tab.getRange(1, b.col + 2, rows, 1).getValues();
+    for (let i = 2; i < v.length; i++) {
+      if (String(v[i][0]).indexOf('المجموع') >= 0) break;
+      const dt = String(v[i][1]).trim().replace(/\\/g, '/'); const m = dt.match(/(\d+)\s*\/\s*(\d+)/);
+      if (!m || Number(m[1]) + '/' + Number(m[2]) !== want) continue;
+      out.push({ br: b.short, name: String(v[i][0]).trim(), paidK: Number(raw[i][0]) || num_(v[i][2]), row: i + 1 });
+    }
+  });
+  // تفاصيل الفاتورة من سجل الوصولات
+  let log = [];
+  try { const sh = SpreadsheetApp.openById(MONEY_ID).getSheetByName(LOG_TAB); if (sh && sh.getLastRow() > 1) log = sh.getRange(2, 1, sh.getLastRow() - 1, 16).getValues().filter(r => String(r[2]) === String(p.iso)); } catch (e) {}
+  const used = new Set();
+  out.forEach(o => {
+    const j = log.findIndex((r, ix) => !used.has(ix) && r[3] === o.br && (String(r[4]).trim() === o.name || String(r[5]).trim() === o.name));
+    if (j >= 0) { used.add(j); const r = log[j]; let items = []; try { items = JSON.parse(r[8] || '[]'); } catch (e) {}
+      o.inv = { no: r[1], client: r[4], company: r[5], phone: r[6], work: r[7], items: items, total: r[9], disc: r[10], paid: r[11], rest: r[12], staff: r[13], kind: r[14] }; }
+  });
+  // وصولات فحص مجانية (ما إلها سطر بخاص جدا)
+  log.forEach((r, ix) => { if (!used.has(ix) && r[14] === 'فحص') out.push({ br: r[3], name: r[4] || r[5], paidK: 0, free: true, inv: { no: r[1], client: r[4], company: r[5], phone: r[6], work: r[7], items: [], total: 0, disc: 0, paid: 0, rest: 0, staff: r[13], kind: r[14] } }); });
+  return out;
+}
+

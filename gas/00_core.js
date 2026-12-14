@@ -1,0 +1,220 @@
+/**
+ * QAF CRM – منطق الخادم. هذا الملف يُقرأ تلقائياً من GitHub عن طريق Loader.gs.
+ * لا تلصقه بـ Apps Script. أي تعديل هنا يشتغل خلال دقائق بدون نشر جديد.
+ * الرموز السرية (ADMIN_PIN و STAFF_PIN) تجي من Loader.gs، ولا تنكتب هنا أبداً.
+ */
+const MONEY_ID  = '1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY'; // خاص جدا 2026
+const MONEY_YEAR = 2026;
+const MONEY_NEXT_ID = ''; // خاص جدا 2027: حط رابطه هنا قبل 28 كانون الأول
+// شهر الخاص جدا يبدي من 28 بالشهر: من يوم 28 وطالع الوصل ينزل بتبويب الشهر الجاي
+const FOLLOW_ID = '183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c'; // 12- 2026
+const FOLLOW_TAB = 'متابعة';
+const DEBT_ID   = '1rIOkKiKDk2j-VGKRHW6G-6LX5COs_Lr348uWw8t7y2s'; // ادارة مهام
+const DEBT_TAB  = 'نسخة من الورقة1';
+
+// ألوان شيت المتابعة: أصفر مطلوب فلوس، أبيض غير مطلوب، أحمر منتهي اشتراكه
+const COLOR_OWE = '#ffff00', COLOR_OK = '#ffffff', COLOR_EXPIRED = '#ff0000';
+const FOLLOW_COLS = 40; // الشكل القديم: A إلى AN (يبقى احتياط)
+// شكل ملف المتابعة يتحدد من الملف نفسه: سطر «اسم الشركة»، وإذا بعده عمود «تأكيد الهوية»
+const LAY_ = {};
+function lay_(sh) {
+  const key = sh.getParent().getId() + '|' + sh.getSheetId(); if (LAY_[key]) return LAY_[key];
+  const top = sh.getRange(1, 1, Math.min(8, Math.max(1, sh.getLastRow())), Math.min(10, sh.getMaxColumns())).getDisplayValues();
+  let h = top.findIndex(r => String(r[0]).trim() === 'اسم الشركة'); if (h < 0) h = 3;
+  const hr = top[h] || []; let di = hr.findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); // أول عمود يوم مثل 1-1
+  if (di < 0) di = 8; // الشكل القديم
+  const idc = di === 8; const d0 = di + 1;
+  return (LAY_[key] = { hdr: h + 1, first: h + 2, d0: d0, cols: d0 + 31, idc: idc ? 8 : 0 });
+}
+const dayCol_ = (sh, d) => lay_(sh).d0 - 1 + Number(d);
+const cols_ = (sh) => lay_(sh).cols;
+
+const BLOCKS = {
+  zayouna: { col: 2,  short: 'زيونة',   pre: 'ز' }, // B:D
+  mansour: { col: 8,  short: 'منصور',   pre: 'م' }, // H:J
+  online:  { col: 14, short: 'اونلاين', pre: 'ا' }  // N:P
+};
+
+let USER_ = null;
+const GROUPS_ = { 'المدير': 'admin', 'الإداريين': 'office', 'الموظفين': 'staff' }; // رموز المجموعات بشيت المستخدمين
+function doGet() {
+  return out_({ ok: true, app: 'qaf-admin' });
+}
+
+function doPost(e) {
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.action === 'pushSeen') { const q = req.params || {}; pushSeen_(String(q.dev || ''), String(q.id || '')); return out_({ ok: true }); }
+    if (req.action === 'pushPull') { const dv = String((req.params || {}).dev || ''); const it = pushPull_(dv); return out_({ ok: true, items: it, last: it.length ? null : pushLast_(dv) }); } // من service worker (بدون رمز، بمفتاح الجهاز)
+    const who = auth_(req.pin); const role = who.role; USER_ = who;
+    const a = req.action, p = req.params || {};
+    // الموظف: المتابعة وشريطه بس
+    const PUSH_ACTS = ['pushKey', 'pushSub', 'pushOff', 'pushTest', 'pushFlush']; // إشعارات التلفون لكل الموظفين
+    if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
+    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
+    if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
+    if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
+    if (a === 'pushFlush') return out_({ ok: true, n: pushFlush_() });
+    if (a === 'pushKey') return out_({ ok: true, key: vapidPub_() });
+    if (a === 'pushSub') return out_({ ok: true, dev: pushSub_(p, who, role) });
+    if (a === 'pushOff') { pushOff_(String(p.dev || '')); return out_({ ok: true }); }
+    if (a === 'pushTest') { pushTest_(String(p.dev || '')); return out_({ ok: true }); }
+    if (a === 'rollState') { need_(role, 'admin'); return out_({ ok: true, roll: rollState_() }); }
+    if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
+    if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
+    if (a === 'salNets') { need_(role, 'admin'); return out_({ ok: true, staff: salNets_(Number(p.month)) }); }
+    if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
+    if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
+    if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
+    if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
+    if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
+    if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
+    if (a === 'recLog') { need_(role, 'admin'); const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
+      const log = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues().filter(r => !/ملغي|فحص/.test(String(r[14])) && num_(r[11]) > 0).map(r => ({ br: String(r[3]).trim(), day: String(r[2]).trim(), k: Math.round(num_(r[11]) / 100) / 10 })) : [];
+      return out_({ ok: true, log: log }); }
+    if (a === 'expMonth') { need_(role, 'admin'); const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : ''; if (!ym) throw new Error('شهر غلط'); let mt = null; try { mt = moneyTabYm_(ym); } catch (e) {} return out_({ ok: true, exp: expList_(mt, ym, cashAt_()).all }); }
+    if (a === 'expAdd') { need_(role, 'admin'); expAdd_(p, who.name); return out_({ ok: true }); }
+    if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
+    if (a === 'notifSend') { need_(role, 'admin'); return out_({ ok: true, sent: notifSend_(p) }); }
+    if (a === 'notifSent') { need_(role, 'admin'); return out_({ ok: true, sent: notifSent_() }); }
+    if (a === 'notifEdit') { need_(role, 'admin'); return out_({ ok: true, sent: notifEdit_(p) }); }
+    if (a === 'attMe') return out_({ ok: true, att: attMe_(who, role) });
+    if (a === 'attPunch') return out_({ ok: true, punch: attPunch_(p, who, role), att: attMe_(who, role) });
+    if (a === 'leaveReq') return out_({ ok: true, att: leaveReq_(p, who, role) });
+    if (a === 'attKey') return out_({ ok: true, key: attKey_(p, role) });
+    if (a === 'attBoard') { need_(role, 'admin'); return out_({ ok: true, board: attBoard_() }); }
+    if (a === 'leaveDecide') { need_(role, 'admin'); return out_({ ok: true, board: leaveDecide_(p) }); }
+    if (a === 'attExcuse') { need_(role, 'admin'); return out_({ ok: true, board: attExcuse_(p) }); }
+    if (a === 'attSync') { need_(role, 'admin'); return out_({ ok: true, sync: attSyncAll_(), board: attBoard_() }); }
+    if (a === 'attIp') { const ips = attIpSave_(p, who, role); return out_({ ok: true, ips: ips }); }
+    if (a === 'attIps') { if (role !== 'admin' && role !== 'office') throw new Error('للإداريين والمدير بس'); return out_({ ok: true, ips: attIps_() }); }
+    if (a === 'userPin') { need_(role, 'admin'); CacheService.getScriptCache().remove('qaf_users'); const u = userRows_().find(x => x.name === String(p.name || '').trim()); if (!u || !u.pin) throw new Error('ماكو رمز لهالشخص'); return out_({ ok: true, pin: u.pin }); }
+    if (a === 'codes') { need_(role, 'admin'); return out_({ ok: true, codes: codes_() }); }
+    if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
+    if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
+    if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
+    if (a === 'followDel' || a === 'followColor') { need_(role, 'admin'); return out_({ ok: true, result: followEdit_(a, p) }); }
+    if (a === 'saveRow') {
+      const keys = Object.keys((p && p.f) || {});
+      const ok = role === 'admin' || role === 'manager' || (role === 'office' && keys.length === 1 && keys[0] === 'ph'); // الإداريين: رقم العميل بس
+      if (!ok) throw new Error(role === 'office' ? 'الإداريين يعدلون رقم العميل وأعمدة التواريخ بس' : 'تعديل بيانات العميل للمديرة بس');
+      return out_({ ok: true, result: saveRow_(p) });
+    }
+    if (a === 'get') return out_({ ok: true, values: get_(role, p.id, p.range) });
+    if (a === 'colors') return out_({ ok: true, colors: colors_() });
+    if (a === 'tabs') { need_(role, 'admin'); const nx = moneyNextId_(), y = Number(p.year) || MONEY_YEAR; const id = y === MONEY_YEAR + 1 ? nx : MONEY_ID; if (!id) throw new Error('ملف خاص جدا ' + y + ' مو مربوط');
+      return out_({ ok: true, id: id, year: y, years: [MONEY_YEAR].concat(nx ? [MONEY_YEAR + 1] : []), tabs: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).map(s => s.getName()) }); }
+    if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p, role) });
+    if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
+    if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
+    if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
+    if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }
+    if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
+    if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p, role, who.name) });
+    if (a === 'delNote') return out_({ ok: true, result: delNote_(p, role, who.name) });
+    if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
+    if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
+    throw new Error('طلب غير معروف');
+  } catch (err) {
+    return out_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+let PUSH_PEND = false;
+function out_(o) {
+  if (PUSH_PEND && o && o.ok) o._push = 1; // الصفحة تطلب الإرسال بطلب منفصل (حتى ما يتأخر الحفظ)
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function auth_(pin) {
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('fails') || 0);
+  if (fails >= 10) throw new Error('محاولات كثيرة. انتظر 10 دقايق.');
+  pin = String(pin || '').trim();
+  const rows = pin ? userRows_() : [];
+  const set = (role) => rows.some(r => GROUPS_[r.name] === role); // رمز المجموعة صار بالجدول (انغيّر أو انوقف) فالقديم ما يشتغل
+  if (pin) { const u = rows.find(r => r.pin === pin && r.active); if (u) return { role: u.role, name: GROUPS_[u.name] ? '' : u.name, dept: u.dept || '' }; }
+  if (pin && pin === ADMIN_PIN && !set('admin')) return { role: 'admin', name: '' };
+  if (pin && pin === STAFF_PIN && !set('office')) return { role: 'office', name: '' }; // رمز الإداريين (شهد، مريم، سبا، سلى): كل أعمدة التواريخ
+  cache.put('fails', String(fails + 1), 600);
+  throw new Error('الرمز غلط');
+}
+
+function need_(role, want) {
+  if (want === 'admin' && role !== 'admin') throw new Error('هذا القسم للإدارة بس');
+}
+
+function get_(role, id, range) {
+  if (id === MONEY_ID || (id && id === moneyNextId_())) need_(role, 'admin');
+  else if (id !== followId_() && id !== FOLLOW_ID && id !== DEBT_ID) throw new Error('شيت غير مسموح');
+  const m = String(range || '').match(/^'?(.+?)'?!([A-Z]+\d+:[A-Z]+\d+)$/);
+  if (!m) throw new Error('نطاق غير صحيح');
+  const ssx = SpreadsheetApp.openById(id);
+  const sh = ssx.getSheetByName(m[1]) || ssx.getSheets().find(x => x.getName().replace(/\s/g, '') === m[1].replace(/\s/g, ''));
+  if (!sh) throw new Error('ما لكيت تبويب «' + m[1] + '»');
+  const r = sh.getRange(m[2]);
+  const last = sh.getLastRow();
+  if (r.getRow() > last) return [];
+  const rows = Math.min(r.getNumRows(), last - r.getRow() + 1);
+  const vals = sh.getRange(r.getRow(), r.getColumn(), rows, r.getNumColumns()).getDisplayValues();
+  let end = vals.length; while (end > 0 && vals[end - 1].every(v => v === '')) end--;
+  return vals.slice(0, end).map(row => { let k = row.length; while (k > 0 && row[k - 1] === '') k--; return row.slice(0, k); });
+}
+
+function colors_() {
+  const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+  return sh.getRange(1, 1, sh.getLastRow(), 1).getBackgrounds().map(r => r[0]);
+}
+
+function saveNote_(p, role, name) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+    const row = Number(p.row), day = Number(p.day);
+    if (!(row >= lay_(sh).first) || !(day >= 1 && day <= 31)) throw new Error('بيانات ناقصة');
+    // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
+    const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
+    if (role === 'staff' && day !== today) throw new Error('تكدر تكتب بخانة اليوم (' + today + ') بس');
+    const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
+    if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
+    const cell = sh.getRange(row, dayCol_(sh, day));
+    const old = String(cell.getDisplayValue() || '').trim();
+    const val = old ? old + ' \\ ' + p.note : String(p.note || '');
+    cell.setValue(val);
+    let end = null, handed = false;
+    if (/^تم تسليم الحساب/.test(String(p.note || ''))) { handRow_(sh, row, true); handed = true; }
+    if (/^انتهاء اشتراك/.test(String(p.note || ''))) paintEnd_(sh, row, day); // انتهاء يدوي: الخانة حمرة مثل التلقائي
+    if (/^أول يوم ترويج/.test(String(p.note || ''))) {
+      const n = Number(p.days) || promoDays_(sh.getRange(row, 5).getDisplayValue());
+      if (!(n >= 1 && n <= 400)) throw new Error('اكتب عدد أيام الاشتراك');
+      end = markEnd_(sh, row, day, n);
+    }
+    return { value: val, end: end, handed: handed };
+  } finally { lock.releaseLock(); }
+}
+
+// ---- أول يوم ترويج ← تاريخ انتهاء الاشتراك (مربع أحمر) ----
+const END_TXT = 'انتهاء اشتراك', END_BG = '#E53935';
+function promoDays_(w) {
+  w = String(w || ''); const m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return Number(m[1]);
+  if (/شهرين/.test(w)) return 60; const mm = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (mm) return Number(mm[1]) * 30; if (/شهر/.test(w)) return 30; return 0;
+}
+function markEnd_(sh, row, day, n) {
+  const f = followInfo_(); const st = new Date(f.y, f.m - 1, day); const e = new Date(st.getTime() + n * 864e5);
+  const em = e.getMonth() + 1, ed = e.getDate(), txt = em + '\\' + ed;
+  sh.getRange(row, cols_(sh)).setValue("'" + txt);
+  const same = e.getFullYear() === f.y && em === f.m;
+  if (same) paintEnd_(sh, row, ed); else { const nk = Utilities.formatDate(e, 'Asia/Baghdad', 'yyyy-MM'); const id = cfg_()['follow:' + nk]; if (id) try { carryOne_(SpreadsheetApp.openById(id).getSheetByName(FOLLOW_TAB), sh.getRange(row, 1, 1, 4).getDisplayValues()[0], ed); } catch (x) {} }
+  return { txt: txt, day: same ? ed : 0 };
+}
+function paintEnd_(sh, row, d) {
+  const c = sh.getRange(row, dayCol_(sh, d)); const old = String(c.getDisplayValue() || '').trim();
+  if (old.indexOf(END_TXT) < 0) c.setValue(old ? old + ' \\ ' + END_TXT : END_TXT);
+  c.setBackground(END_BG).setFontColor('#ffffff').setFontWeight('bold');
+}
+function unpaintEnd_(sh, row, d) {
+  const c = sh.getRange(row, dayCol_(sh, d)); const parts = String(c.getDisplayValue() || '').split(' \\ ').map(x => x.trim()).filter(x => x && x !== END_TXT);
+  c.setValue(parts.join(' \\ ')).setBackground(null).setFontColor(null).setFontWeight(null);
+}
