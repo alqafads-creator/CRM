@@ -424,8 +424,9 @@ function saveReceipt_(d, role) {
     const first = 3, count = tab.getMaxRows() - first + 1;
     const block = tab.getRange(first, b.col, count, 3).getDisplayValues();
     const seqs = tab.getRange(first, 1, count, 1).getDisplayValues();
-    const i = block.findIndex(r => r[0].trim() === '' && r[2].trim() === '');
-    if (i < 0) throw new Error('ما بقى سطر فارغ بالقسم');
+    const foot = block.findIndex(r => /المجموع/.test(r[0])); // سطر «المجموع الكلي» بأسفل التبويب
+    let i = block.findIndex((r, k) => (foot < 0 || k < foot) && r[0].trim() === '' && r[2].trim() === '');
+    if (i < 0) { if (foot < 0) throw new Error('ما بقى سطر فارغ بالقسم'); tab.insertRowBefore(first + foot); i = foot; } // امتلى: نضيف سطر فوق المجموع
     const rowNo = first + i;
     tab.getRange(rowNo, b.col, 1, 3).setValues([[d.client || d.company, date, Number(d.paidK) || 0]]);
     U.money = { id: moneyId, tab: tab.getName(), row: rowNo, col: b.col, name: String(d.client || d.company) };
@@ -1665,7 +1666,9 @@ function expAdd_(p, name) {
   try {
     const day = fmt_(new Date(), 'yyyy-MM-dd'), fm = slipMonthOf_(day), ym = fm.y + '-' + String(fm.m).padStart(2, '0');
     const mt = moneyTabYm_(ym), col = EXP_COL[type], n = mt.tab.getMaxRows() - 2;
-    const b = mt.tab.getRange(3, col, n, 2).getDisplayValues(); const i = b.findIndex(r => !r[0].trim() && !r[1].trim()); if (i < 0) throw new Error('ما بقى سطر فارغ بالصرفيات');
+    const b = mt.tab.getRange(3, col, n, 2).getDisplayValues(), foot = b.findIndex(r => /المجموع/.test(r[0]));
+    let i = b.findIndex((r, k) => (foot < 0 || k < foot) && !r[0].trim() && !r[1].trim());
+    if (i < 0) { if (foot < 0) throw new Error('ما بقى سطر فارغ بالصرفيات'); mt.tab.insertRowBefore(3 + foot); i = foot; }
     const k = Math.round(amt / 100) / 10; mt.tab.getRange(3 + i, col, 1, 2).setValues([[desc, k]]);
     expSheet_().appendRow([new Date(), "'" + day, type, desc, k, name || 'المدير', mt.id, mt.tab.getName(), 3 + i, 'برنامج', "'" + ym]); HS_ = null;
   } finally { lock.releaseLock(); }
@@ -1677,19 +1680,19 @@ function handSeen_(mt, ym, type, row, desc, k) {
   const sh = expSheet_();
   if (!HS_) { HS_ = {}; const n = sh.getLastRow() - 1; if (n > 0) sh.getRange(2, 1, n, 11).getValues().forEach(r => { HS_[String(r[6]) + '|' + String(r[7]) + '|' + Number(r[8]) + '|' + String(r[2])] = { ts: r[0] && r[0].getTime ? r[0].getTime() : 0, src: String(r[9]) }; }); }
   const key = mt.id + '|' + mt.tab.getName() + '|' + row + '|' + type; if (HS_[key]) return HS_[key];
-  const pr = PropertiesService.getScriptProperties(), bk = 'hand_base:' + mt.id + '|' + mt.tab.getName();
+  const pr = PropertiesService.getScriptProperties(), b0 = 'hand_base:' + mt.id + '|' + mt.tab.getName(), bk = b0 + '|' + (type === 'وصل زيونة' ? 'r' : 'e');
   const per = attPeriod_(Number(ym.slice(5)), Number(ym.slice(0, 4)));
-  if (HS_[bk] === undefined) { HS_[bk] = !pr.getProperty(bk) && per.from < EXP_LIVE; pr.setProperty(bk, '1'); }
+  if (HS_[bk] === undefined) { HS_[bk] = !pr.getProperty(bk) && !pr.getProperty(b0) && per.from < EXP_LIVE; pr.setProperty(bk, '1'); } // كل نوع إله علامة «قديم» بروحه
   const today = fmt_(new Date(), 'yyyy-MM-dd'), e = { ts: Date.now(), day: today, type: type, desc: desc, k: k, by: '✋ باليد', id: mt.id, tab: mt.tab.getName(), row: row, src: HS_[bk] ? 'قديم' : 'يدوي', ym: ym, isNew: true };
   sh.appendRow([new Date(e.ts), "'" + today, type, desc, k, e.by, e.id, e.tab, row, e.src, "'" + ym]); HS_[key] = Object.assign({}, e, { isNew: false }); return e;
 }
 function expList_(mt, ym, at) {
   const sh = expSheet_(); const n = sh.getLastRow() - 1;
   const log = n > 0 ? sh.getRange(2, 1, n, 11).getValues().map(r => ({ ts: r[0] && r[0].getTime ? r[0].getTime() : 0, day: String(r[1]).replace(/^'/, ''), type: String(r[2]), desc: String(r[3]), k: Number(r[4]) || 0, by: String(r[5]), id: String(r[6]), tab: String(r[7]), row: Number(r[8]), src: String(r[9]), ym: String(r[10]).replace(/^'/, '') })) : [];
-  if (mt) Object.keys(EXP_COL).forEach(type => mt.tab.getRange(3, EXP_COL[type], Math.max(1, mt.tab.getMaxRows() - 2), 2).getDisplayValues().forEach((r, i) => {
-    const d = String(r[0]).trim(), k = num_(r[1]); if (!d || !(k > 0)) return; const e = handSeen_(mt, ym, type, 3 + i, d, k); if (e.isNew) log.push(e);
-  }));
-  const mine = log.filter(e => e.ym === ym && EXP_COL[e.type]);
+  if (mt) Object.keys(EXP_COL).forEach(type => { let stop = false; mt.tab.getRange(3, EXP_COL[type], Math.max(1, mt.tab.getMaxRows() - 2), 2).getDisplayValues().forEach((r, i) => {
+    const d = String(r[0]).trim(), k = num_(r[1]); if (stop || /المجموع/.test(d)) { stop = true; return; } if (!d || !(k > 0)) return; const e = handSeen_(mt, ym, type, 3 + i, d, k); if (e.isNew) log.push(e);
+  }); });
+  const mine = log.filter(e => e.ym === ym && EXP_COL[e.type] && e.src !== 'تجاهل' && !/المجموع/.test(e.desc));
   const show = (e) => ({ day: e.day, desc: e.desc, amt: Math.round(e.k * 1000), by: e.by, hand: e.src !== 'برنامج' });
   return {
     cash: mine.filter(e => e.type === 'قاصة' && e.src !== 'قديم' && !(at && e.ts <= at)).map(show),
@@ -1726,7 +1729,9 @@ function cashReport_(p) {
   if (mt) {
     const have = {}; rows.forEach(r => { if (String(r[3]).trim() !== 'زيونة' || /ملغي|فحص/.test(String(r[14]))) return; const k = String(r[2]).trim() + '|' + (Math.round(num_(r[11]) / 100) / 10); have[k] = (have[k] || 0) + 1; });
     const zb = mt.tab.getRange(3, 2, Math.max(1, mt.tab.getMaxRows() - 2), 3).getDisplayValues();
+    let zstop = false;
     zb.forEach(r => {
+      if (zstop || /المجموع/.test(String(r[0]))) { zstop = true; return; }
       const nm = String(r[0]).trim(), dm = String(r[1]).trim().match(/^(\d{1,2})\s*[\/\\]\s*(\d{1,2})$/), k1 = num_(r[2]); if (!nm || !dm || !(k1 > 0)) return;
       const mm = Number(dm[1]), dd = Number(dm[2]); const yy = Number((mm === Number(per.from.slice(5, 7)) ? per.from : per.to).slice(0, 4));
       const day = yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0'); const k = day + '|' + (Math.round(k1 * 10) / 10);
