@@ -1001,7 +1001,11 @@ function hidden_(name, head) {
   return sh;
 }
 const attSheet_ = () => hidden_(ATT_TAB, ['التاريخ', 'الاسم', 'النوع', 'الوقت', 'وقت التسجيل', 'IP', 'الفرع']);
-const leaveSheet_ = () => hidden_(LEAVE_TAB, ['رقم', 'الاسم', 'من', 'إلى', 'السبب', 'الحالة', 'بواسطة', 'وقت الطلب']);
+const leaveSheet_ = () => { const sh = hidden_(LEAVE_TAB, ['رقم', 'الاسم', 'من', 'إلى', 'السبب', 'الحالة', 'بواسطة', 'وقت الطلب', 'الوقت (زمنية)']); if (!String(sh.getRange(1, 9).getValue())) sh.getRange(1, 9).setValue('الوقت (زمنية)'); return sh; };
+// إجازة كاملة (أيام) = موافق/عذر بدون وقت؛ الزمنية = موافق ويه وقت «HH:mm-HH:mm»
+const okLv_ = (x) => x.status === 'موافق' || x.status === 'عذر';
+const fullLv_ = (x) => okLv_(x) && !x.tm;
+function tmsOf_(leaves, name, day) { return leaves.filter(x => x.name === name && x.tm && okLv_(x) && x.from === day).map(x => { const t = x.tm.split('-'); return { a: minOf_(t[0]), b: minOf_(t[1]) }; }).filter(t => t.b > t.a); }
 function cfgSet_(key, val) {
   const sh = cfgSheet_(); const v = sh.getLastRow() ? sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues() : [];
   const i = v.findIndex(r => r[0].trim() === key);
@@ -1068,8 +1072,10 @@ function attPunch_(p, who, role) {
   if (String(p.token || '') !== attToken_(attDayKey_(day), slot)) throw new Error('الباركود مو صحيح. امسح باركود البرنامج من لابتوب الإدارية.');
   if (fmt_(new Date(), 'u') === '5') throw new Error('اليوم جمعة، عطلة.');
   const now = new Date(), t = fmt_(now, 'HH:mm'), m = minOf_(t), r = attRule_(u);
-  if (kind === 'دخول' && (m < ATT_RULE.inOpen || m > ATT_RULE.inClose)) throw new Error('بصمة الدخول تنفتح من ' + h12_(ATT_RULE.inOpen) + ' لحد ' + h12_(ATT_RULE.inClose) + '. بعد ' + h12_(ATT_RULE.inClose) + ' ينحسب غياب.');
-  if (kind === 'خروج' && (m < r.end - 15 || m > r.end + 120)) throw new Error('بصمة الخروج تنفتح من ' + h12_(r.end - 15) + ' لحد ' + h12_(r.end + 120) + '.');
+  const tmx = tmsOf_(attData_(day, day).leaves, u.name, day);
+  const inEnd = Math.max(ATT_RULE.inClose, ...tmx.filter(t => t.a <= ATT_RULE.inClose).map(t => t.b + 30)), outOpen = Math.min(r.end - 15, ...tmx.filter(t => t.b >= r.end - 15).map(t => t.a));
+  if (kind === 'دخول' && (m < ATT_RULE.inOpen || m > inEnd)) throw new Error('بصمة الدخول تنفتح من ' + h12_(ATT_RULE.inOpen) + ' لحد ' + h12_(ATT_RULE.inClose) + '. بعد ' + h12_(ATT_RULE.inClose) + ' ينحسب غياب.');
+  if (kind === 'خروج' && (m < outOpen || m > r.end + 120)) throw new Error('بصمة الخروج تنفتح من ' + h12_(outOpen) + ' لحد ' + h12_(r.end + 120) + '.');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const sh = attSheet_(); const n = sh.getLastRow() - 1;
@@ -1089,7 +1095,7 @@ function attData_(from, to) {
   const sh = attSheet_(), n = sh.getLastRow() - 1;
   const punches = n > 0 ? sh.getRange(2, 1, n, 7).getDisplayValues().filter(r => r[0] >= from && r[0] <= to).map(r => ({ day: r[0], name: r[1], kind: r[2], time: r[3], br: r[6] })) : [];
   const ls = leaveSheet_(), k = ls.getLastRow() - 1;
-  const leaves = k > 0 ? ls.getRange(2, 1, k, 8).getDisplayValues().map((r, i) => ({ row: i + 2, id: r[0], name: r[1], from: r[2], to: r[3], reason: r[4], status: r[5], by: r[6], at: r[7] })) : [];
+  const leaves = k > 0 ? ls.getRange(2, 1, k, 9).getDisplayValues().map((r, i) => ({ row: i + 2, id: r[0], name: r[1], from: r[2], to: r[3], reason: r[4], status: r[5], by: r[6], at: r[7], tm: String(r[8] || '').trim() })) : [];
   return { punches: punches, leaves: leaves };
 }
 // الشهر الحسابي (من 28 لـ 27): شهر الشريط M يبدي 28 من الشهر اللي قبله
@@ -1106,7 +1112,7 @@ function attPeople_() {
 function attCalc_(u, from, to, data) {
   const live = attLive_(); const r = attRule_(u);
   const nowD = fmt_(new Date(), 'yyyy-MM-dd'), nowM = minOf_(fmt_(new Date(), 'HH:mm'));
-  const lv = data.leaves.filter(x => x.name === u.name && (x.status === 'موافق' || x.status === 'عذر'));
+  const lv = data.leaves.filter(x => x.name === u.name && fullLv_(x));
   const onLeave = (d) => lv.some(x => d >= x.from && d <= (x.to || x.from));
   const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0 };
   for (let d = new Date(from + 'T12:00:00'); fmt_(d, 'yyyy-MM-dd') <= to; d = new Date(d.getTime() + 864e5)) {
@@ -1114,9 +1120,12 @@ function attCalc_(u, from, to, data) {
     if (fmt_(d, 'u') === '5' || onLeave(day)) continue;
     const ps = data.punches.filter(x => x.day === day && x.name === u.name);
     const inn = ps.find(x => x.kind === 'دخول'), out = ps.find(x => x.kind === 'خروج');
-    if (!inn) { if (day < nowD || nowM > ATT_RULE.inClose) { res.absent.push(day); res.absentAmt += r.absent; } continue; }
-    const la = lateAmt_(minOf_(inn.time), r); if (la) { res.late.push(day + ' ' + inn.time); res.lateAmt += la; }
-    if (!out && (day < nowD || nowM > r.end + 120)) { res.forgot.push(day); res.forgotAmt += ATT_RULE.forgot; }
+    // زمنية موافق عليها: وقتها بدون خصم
+    const tm = tmsOf_(data.leaves, u.name, day), morn = tm.filter(t => t.a <= r.grace), tail = tm.some(t => t.b >= r.end - 15);
+    const mornEnd = morn.reduce((a, t) => Math.max(a, t.b), 0);
+    if (!inn) { if (morn.some(t => t.b >= r.end - 15)) continue; if (day < nowD || nowM > Math.max(ATT_RULE.inClose, mornEnd + 30)) { res.absent.push(day); res.absentAmt += r.absent; } continue; }
+    const la = lateAmt_(minOf_(inn.time), mornEnd ? Object.assign({}, r, { grace: Math.max(r.grace, mornEnd) }) : r); if (la) { res.late.push(day + ' ' + inn.time); res.lateAmt += la; }
+    if (!out && !tail && (day < nowD || nowM > r.end + 120)) { res.forgot.push(day); res.forgotAmt += ATT_RULE.forgot; }
   }
   return res;
 }
@@ -1171,19 +1180,23 @@ function attMe_(who, role) {
 }
 function leaveReq_(p, who, role) {
   attNeedLive_(role); const u = attWho_(who, role);
-  const from = String(p.from || ''), to = String(p.to || p.from || ''), reason = String(p.reason || '').trim();
+  const isT = p.kind === 'زمنية', ta = String(p.ta || ''), tb = String(p.tb || '');
+  const from = String(p.from || ''), to = isT ? from : String(p.to || p.from || ''), reason = String(p.reason || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) throw new Error('اختار التاريخ صح');
-  if (!reason) throw new Error('اكتب سبب الإجازة');
-  const sh = leaveSheet_(); const id = 'L' + Date.now().toString(36);
-  sh.appendRow([id, u.name, "'" + from, "'" + to, reason, 'بانتظار', '', new Date()]);
+  if (isT && (!/^\d{2}:\d{2}$/.test(ta) || !/^\d{2}:\d{2}$/.test(tb) || tb <= ta)) throw new Error('اختار وقت الزمنية صح (من ساعة لساعة)');
+  if (!reason) throw new Error(isT ? 'اكتب سبب الزمنية' : 'اكتب سبب الإجازة');
+  const sh = leaveSheet_(); const id = (isT ? 'T' : 'L') + Date.now().toString(36);
+  sh.appendRow([id, u.name, "'" + from, "'" + to, reason, 'بانتظار', '', new Date(), isT ? "'" + ta + '-' + tb : '']);
+  if (isT) { notify_('boss', '⏱️ طلب زمنية: ' + u.name + ' · ' + from.slice(5).replace('-', '/') + ' · ' + h12_(minOf_(ta)) + ' ← ' + h12_(minOf_(tb)) + ' · ' + reason, '#att'); return attMe_(who, role); }
   notify_('boss', '🌴 طلب إجازة: ' + u.name + ' · ' + from.slice(5).replace('-', '/') + (to !== from ? ' ← ' + to.slice(5).replace('-', '/') : '') + ' · ' + reason, '#att');
   return attMe_(who, role);
 }
 function leaveDecide_(p) {
   const sh = leaveSheet_(); const n = sh.getLastRow() - 1; if (n < 1) throw new Error('ماكو طلبات');
-  const v = sh.getRange(2, 1, n, 6).getDisplayValues(); const i = v.findIndex(r => r[0] === String(p.id));
+  const v = sh.getRange(2, 1, n, 9).getDisplayValues(); const i = v.findIndex(r => r[0] === String(p.id));
   if (i < 0) throw new Error('الطلب مو موجود');
   sh.getRange(i + 2, 6, 1, 2).setValues([[p.ok ? 'موافق' : 'مرفوض', 'المدير']]);
+  if (v[i][8]) notify_('name:' + v[i][1], (p.ok ? '✅ تمت الموافقة على زمنيتك ' : '❌ انرفضت زمنيتك ') + String(v[i][2]).slice(5).replace('-', '/') + ' · ' + v[i][8].split('-').map(t => h12_(minOf_(t))).join(' ← '), '#att'); else
   notify_('name:' + v[i][1], (p.ok ? '✅ تمت الموافقة على إجازتك ' : '❌ انرفضت إجازتك ') + String(v[i][2]).slice(5).replace('-', '/') + (v[i][3] && v[i][3] !== v[i][2] ? ' ← ' + String(v[i][3]).slice(5).replace('-', '/') : ''), '#att');
   if (attLive_()) try { attSyncOne_(v[i][1]); } catch (e) {}
   return attBoard_();
@@ -1204,7 +1217,7 @@ function attBoard_() {
     const inn = ps.find(x => x.kind === 'دخول'), out = ps.find(x => x.kind === 'خروج');
     const c = attCalc_(u, per.from, per.to, data);
     return { name: u.name, dept: u.dept, inn: inn ? inn.time : '', out: out ? out.time : '', br: inn ? inn.br : '', late: inn ? lateAmt_(minOf_(inn.time), r) : 0,
-      onLeave: data.leaves.some(x => x.name === u.name && (x.status === 'موافق' || x.status === 'عذر') && day >= x.from && day <= (x.to || x.from)),
+      onLeave: data.leaves.some(x => x.name === u.name && fullLv_(x) && day >= x.from && day <= (x.to || x.from)),
       month: { late: c.late, absent: c.absent, forgot: c.forgot, total: c.lateAmt + c.absentAmt + c.forgotAmt } };
   });
   const test = data.punches.filter(x => x.day === day && !people.some(p => p.name === x.name));
@@ -1244,7 +1257,7 @@ function notifAuto_() {
       attPeople_().forEach(u => {
         const r = attRule_(u); if (m < r.grace + 15) return;
         if (data.punches.some(x => x.day === day && x.name === u.name && x.kind === 'دخول')) return;
-        if (data.leaves.some(x => x.name === u.name && (x.status === 'موافق' || x.status === 'عذر') && day >= x.from && day <= (x.to || x.from))) return;
+        if (data.leaves.some(x => x.name === u.name && fullLv_(x) && day >= x.from && day <= (x.to || x.from))) return;
         notify_('boss', '⏰ ' + u.name + ' ما بصم لحد ' + h12_(r.grace + 15), '#att', 'np:' + day + ':' + u.name);
       });
     }

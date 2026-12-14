@@ -541,10 +541,13 @@ body.fsm{overflow:hidden}
 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end"><label class="f">اسم الشبكة<input class="in" id="ipName" placeholder="qaf"></label><button type="button" class="btn" id="ipAdd">سجّل هذه الشبكة</button><span id="ipNow" style="font-size:13px;color:var(--mute)"></span></div>
 <div id="ipList" style="display:flex;flex-direction:column;gap:6px"></div></div>
 <div class="panel" id="attLvP">
-<h2 style="margin:0">طلب إجازة</h2>
+<h2 style="margin:0">طلب إجازة / زمنية</h2>
 <form id="attLvF" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
-<label class="f">من<input class="in" type="date" id="lvFrom" required></label>
-<label class="f">إلى<input class="in" type="date" id="lvTo"></label>
+<label class="f">النوع<select class="in" id="lvKind"><option value="إجازة">إجازة (أيام)</option><option value="زمنية">زمنية (ساعات)</option></select></label>
+<label class="f"><span id="lvFromL">من</span><input class="in" type="date" id="lvFrom" required></label>
+<label class="f" id="lvToW">إلى<input class="in" type="date" id="lvTo"></label>
+<label class="f" id="lvTaW" hidden>من الساعة<input class="in" type="time" id="lvTa"></label>
+<label class="f" id="lvTbW" hidden>لحد الساعة<input class="in" type="time" id="lvTb"></label>
 <label class="f" style="flex:1;min-width:220px">السبب<input class="in" id="lvWhy" required placeholder="مثلاً مراجعة طبيب"></label>
 <button class="btn" type="submit">إرسال الطلب</button></form>
 <div id="lvMine" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -1990,6 +1993,7 @@ function lvRow(l, admin){
   const d = (x) => x ? x.slice(5).replace('-', '/') : '';
   r.append(Object.assign(document.createElement('b'), {textContent: admin ? l.name : (d(l.from) + (l.to && l.to !== l.from ? ' ← ' + d(l.to) : ''))}));
   if (admin) r.append(Object.assign(document.createElement('span'), {textContent: d(l.from) + (l.to && l.to !== l.from ? ' ← ' + d(l.to) : '')}));
+  if (l.tm) r.append(Object.assign(document.createElement('span'), {className: 'pill', textContent: '⏱️ زمنية ' + l.tm.split('-').map(x => t12(x)).join(' ← ')}));
   r.append(Object.assign(document.createElement('span'), {className: 'sp', textContent: l.reason}));
   const cls = {بانتظار: 'y', موافق: 'g', عذر: 'g', مرفوض: 'r'}[l.status] || '';
   r.append(Object.assign(document.createElement('span'), {className: 'pill ' + cls, textContent: l.status === 'موافق' ? 'تمت الموافقة' : l.status}));
@@ -2106,8 +2110,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('attStop').addEventListener('click', () => { attStopScan(); attSay('attMsg', '', ''); });
   $('attQrGo').addEventListener('click', attQrStart);
   $('ipAdd').addEventListener('click', async () => { try { attIpC = null; const ip = await myIp(); attRenderIps((await api('attIp', {ip, name: $('ipName').value.trim()})).ips); $('ipName').value = ''; } catch (e) { alert(attErr(e)); } });
+  const lvKindFix = () => { const t = $('lvKind').value === 'زمنية'; $('lvToW').hidden = t; $('lvTaW').hidden = !t; $('lvTbW').hidden = !t; $('lvFromL').textContent = t ? 'التاريخ' : 'من'; };
+  $('lvKind').addEventListener('change', lvKindFix); $('attLvF').addEventListener('reset', () => setTimeout(lvKindFix, 0));
   $('attLvF').addEventListener('submit', async (ev) => { ev.preventDefault(); if (attBusy) return; attBusy = true;
-    try { ATT = (await api('leaveReq', {from: $('lvFrom').value, to: $('lvTo').value || $('lvFrom').value, reason: $('lvWhy').value.trim()})).att; attRenderMe(); $('attLvF').reset(); attSay('lvMsg', 'ok', 'انرسل الطلب للمدير ✓'); if (ROLE === 'admin') attLoadBoard(); }
+    const isT = $('lvKind').value === 'زمنية'; if (isT && (!$('lvTa').value || !$('lvTb').value || $('lvTb').value <= $('lvTa').value)) { attBusy = false; attSay('lvMsg', 'err', 'اختار وقت الزمنية: من ساعة لساعة'); return; }
+    try { ATT = (await api('leaveReq', {kind: $('lvKind').value, from: $('lvFrom').value, to: isT ? $('lvFrom').value : ($('lvTo').value || $('lvFrom').value), ta: $('lvTa').value, tb: $('lvTb').value, reason: $('lvWhy').value.trim()})).att; attRenderMe(); $('attLvF').reset(); attSay('lvMsg', 'ok', 'انرسل الطلب للمدير ✓'); if (ROLE === 'admin') attLoadBoard(); }
     catch (e) { attSay('lvMsg', 'err', attErr(e)); } finally { attBusy = false; } });
 });
 
