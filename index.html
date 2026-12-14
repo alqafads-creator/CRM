@@ -987,6 +987,7 @@ async function api(action, params){
   catch (_) { throw {message: 'ما كدرت أتصل بالخادم. تأكد من النت.'}; }
   let j; try { j = await r.json(); } catch (_) { throw {message: 'الخادم رجّع رد غير مفهوم.'}; }
   if (!j.ok) { if (j.error === 'الرمز غلط' && action !== 'login' && ROLE) { try { sessionStorage.removeItem('qafpin'); } catch (_) {} alertGone(); } throw {message: j.error || 'خطأ'}; }
+  if (j._push && action !== 'pushFlush') api('pushFlush', {}).catch(() => {}); // إرسال إشعارات التلفون بعد الحفظ، بدون انتظار
   return j;
 }
 const call = async (tool, input) => {
@@ -1232,15 +1233,15 @@ async function loadClients(){
       ch.append(b);
     });
     $('clSub').textContent = 'من شيت ' + fmName() + ' – ' + clients.length + ' عميل';
-    renderClients(); loadColors(); renderToday(); initDaily(); renderLapsed();
+    renderClients(); if (location.hash === '#clients' || location.hash === '#receipt') loadColors(); if (location.hash === '#newcl') { renderToday(); initDaily(); } renderLapsed();
   } catch (e) { clLoaded = false; $('clList').textContent = ''; $('clList').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 
 const PAL = [['أحمر',[1,0,0]],['برتقالي',[1,.6,0]],['أصفر',[1,1,0]],['ذهبي',[1,.85,.4]],['أخضر',[0,1,0]],['أخضر فاتح',[.72,.88,.8]],['أزرق',[.24,.47,.85]],['أزرق فاتح',[.79,.85,.97]],['بنفسجي',[.6,0,1]],['وردي',[1,0,1]],['رمادي',[.95,.95,.95]],['رمادي غامق',[.6,.6,.6]],['أبيض',[1,1,1]]];
 function cname(rgb){ let best = PAL[0][0], bd = 9; PAL.forEach(([n, c]) => { const d = (c[0]-rgb[0])**2 + (c[1]-rgb[1])**2 + (c[2]-rgb[2])**2; if (d < bd) { bd = d; best = n; } }); return best; }
-let clColorsReady = false;
+let clColorsReady = false, clColorsBusy = false;
 async function loadColors(){
-  const box = $('clColors');
+  const box = $('clColors'); if (clColorsBusy) return; clColorsBusy = true;
   try {
     const hexes = (await api('colors')).colors || [];
     const byRow = {};
@@ -1256,10 +1257,12 @@ async function loadColors(){
       b.append(sw, t, n);
       box.append(b);
     });
-    clColorsReady = true; renderClients();
-  } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: 'ما كدرت أقرا الألوان: ' + (e && e.code ? errText(e) : (e && e.message) || '')})); }
+    clColorsReady = true; clColorsBusy = false; renderClients();
+  } catch (e) { clColorsBusy = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: 'ما كدرت أقرا الألوان: ' + (e && e.code ? errText(e) : (e && e.message) || '')})); }
 }
+let clNeedRender = false; // جدول المتابعة ينرسم بس بصفحته (حتى الرئيسية تبقى خفيفة)
 function renderClients(){
+  if (location.hash !== '#clients') { clNeedRender = true; return; } clNeedRender = false;
   const q = $('clQ').value.trim(), st = $('clStaff').value, br = $('clBranch').value, so = $('clSort').value;
   let list = clients.filter(c => (!q || (c.co + ' ' + c.cl + ' ' + c.ph + ' ' + c.work).includes(q)) && (!st || (c.sec || c.staff) === st) && (!br || c.br === br)
     && (!clColor || c.color === clColor) && (!clStat || (clStat === '__none' ? !c.last : (c.last && c.last.v === clStat))));
@@ -1438,7 +1441,7 @@ function showInvoice(r, x){
   r.after(w);
 }
 $('rcRe').addEventListener('click', loadReceiptsDay);
-function newclGate(){ if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; } if (!clLoaded) loadClients(); else renderToday(); setTimeout(loadReceiptsDay, 0); }
+function newclGate(){ if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; } if (!clLoaded) loadClients(); else { renderToday(); initDaily(); } setTimeout(loadReceiptsDay, 0); }
 function renderToday(){
   const sel = $('tdDay');
   if (!sel.options.length) { for (let d = 1; d <= 31; d++) sel.append(new Option(FM + '-' + d, d)); const t = todayD(); sel.value = t.m === FM ? t.d : 31; sel.addEventListener('input', () => { renderToday(); loadReceiptsDay(); renderDaily(); }); }
@@ -1761,6 +1764,8 @@ function route(){
   if (r === 'home' && (ROLE === 'admin' || ROLE === 'office')) { if (!clLoaded && mcp) loadClients(); else renderLapsed(); }
   ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
+  if ((r === 'clients' || r === 'receipt') && clLoaded && clients.length && !clColorsReady && !clColorsBusy) loadColors();
+  if (r === 'clients' && clNeedRender) setTimeout(renderClients, 0);
   if (r === 'clients') rollCheck();
   if (r === 'clients') requestAnimationFrame(() => { dwFix(); fz1Fix(); });
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();

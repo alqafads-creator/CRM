@@ -55,6 +55,7 @@ function doPost(e) {
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_() }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
+    if (a === 'pushFlush') return out_({ ok: true, n: pushFlush_() });
     if (a === 'pushKey') return out_({ ok: true, key: vapidPub_() });
     if (a === 'pushSub') return out_({ ok: true, dev: pushSub_(p, who, role) });
     if (a === 'pushOff') { pushOff_(String(p.dev || '')); return out_({ ok: true }); }
@@ -120,7 +121,9 @@ function doPost(e) {
   }
 }
 
+let PUSH_PEND = false;
 function out_(o) {
+  if (PUSH_PEND && o && o.ok) o._push = 1; // الصفحة تطلب الإرسال بطلب منفصل (حتى ما يتأخر الحفظ)
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -1395,6 +1398,15 @@ function pushSubs_() {
 // يرسل «نبضة» بدون محتوى؛ التلفون يسحب نص الإشعار من الخادم (فما يحتاج تشفير)
 function pushSend_(to, only) {
   if (!EC_) return;
+  if (!only) { if (!pushSubs_().some(x => notifFor_(to, { name: x.name, dept: x.dept }, x.role))) return;
+    const c = CacheService.getScriptCache(), q = JSON.parse(c.get('qaf_pushq') || '[]'); if (q.indexOf(to) < 0) q.push(to); c.put('qaf_pushq', JSON.stringify(q), 3600); PUSH_PEND = true; return; }
+  pushSendNow_(to, only);
+}
+function pushFlush_() {
+  const c = CacheService.getScriptCache(), q = JSON.parse(c.get('qaf_pushq') || '[]'); if (!q.length) return 0; c.remove('qaf_pushq');
+  q.forEach(to => { try { pushSendNow_(to); } catch (e) {} }); return q.length;
+}
+function pushSendNow_(to, only) {
   const subs = pushSubs_().filter(x => only ? x.dev === only : notifFor_(to, { name: x.name, dept: x.dept }, x.role)); if (!subs.length) return;
   const reqs = subs.map(x => { const aud = x.ep.match(/^https:\/\/[^\/]+/)[0];
     return { url: x.ep, method: 'post', muteHttpExceptions: true, payload: '', contentType: 'application/octet-stream',
@@ -1453,7 +1465,7 @@ function notifAuto_() {
   } catch (e) {}
 }
 function notifList_(who, role) {
-  notifAuto_(); attAutoSync_(); slipRoll_(); try { rollNotify_(); } catch (e) {}
+  notifAuto_(); attAutoSync_(); slipRoll_(); try { rollNotify_(); } catch (e) {} try { pushFlush_(); } catch (e) {}
   const c = CacheService.getScriptCache(); let all = null; const hit = c.get('qaf_notif');
   if (hit) all = JSON.parse(hit);
   else {
