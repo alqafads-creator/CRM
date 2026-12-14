@@ -613,10 +613,10 @@ body.fsm{overflow:hidden}
 <div class="tri" id="bgTri"></div>
 <div class="panel" hidden><h2>الصرفيات</h2><div id="bgExSum" style="display:flex;flex-direction:column;gap:12px"></div></div>
 <div class="exs" id="bgExG" hidden></div>
-</div>
-<div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div>
+<style>.exsal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.exsal>.panel{margin:0}@media(max-width:900px){.exsal{grid-template-columns:minmax(0,1fr)}}</style><div class="exsal"><div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div><div class="panel"><div class="dhead"><h2 id="bgSaH">رواتب الموظفين</h2></div><div style="overflow:auto"><table class="ct" id="bgSaT"></table></div><div class="cbig" id="bgSaS" style="margin-top:10px"></div></div></div>
 <div class="panel"><div class="dhead"><h2>سنة 2026 شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
 <div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div>
+</div>
 </div>
 </div>
 </section>
@@ -1625,7 +1625,7 @@ async function renderBudget(){
       const th = document.createElement('thead'); const tr0 = document.createElement('tr'); ['ت', 'اسم الشركة', 'التاريخ', 'المبلغ'].forEach(x => { const e = document.createElement('th'); e.textContent = x; tr0.append(e); }); th.append(tr0);
       const bd = document.createElement('tbody');
       if (!d.rec[k].length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 4; td.className = 'empty'; td.textContent = 'ماكو وصولات.'; tr.append(td); bd.append(tr); }
-      d.rec[k].forEach((x, i) => { const tr = document.createElement('tr'); const hd = hand[k][i];
+      d.rec[k].map((x, i) => ({x, hd: hand[k][i], dd: tabDay(t, x.d), i})).sort((p, q) => (p.dd || '0').localeCompare(q.dd || '0') || p.i - q.i).forEach(({x, hd}, i) => { const tr = document.createElement('tr');
         [[i + 1, ''], [(hd ? '✋ ' : '') + x.n, hd ? 'hd' : ''], [x.d, 'd'], [x.a ? x.a.toLocaleString('en-US') : '', 'n']].forEach(([v, cl]) => { const td = document.createElement('td'); if (cl) td.className = cl; td.textContent = v; tr.append(td); }); bd.append(tr); });
       const tf = document.createElement('tfoot'); const trf = document.createElement('tr'); const t1 = document.createElement('td'); t1.colSpan = 3; t1.textContent = 'المجموع'; const t2 = document.createElement('td'); t2.className = 'n'; t2.textContent = fk(d.inc[k]); trf.append(t1, t2); tf.append(trf);
       tb.append(th, bd, tf); sc.append(tb); w.append(h, sc); tri.append(w);
@@ -1658,6 +1658,9 @@ async function renderBudget(){
 // جدول صرفيات الشهر بآخر الميزانية: قاصة زيونة + اونلاين (بدون الرواتب)
 // ✋ = وصل مكتوب باليد بخاص جدا (ما إله سجل بسجل الوصولات) — من 13/12/2026 وطالع
 const HAND_FROM = '2026-12-13'; let recLogC = null;
+// تاريخ «12/3» → 2026-12-03 حسب شهر التبويب (الشهر المالي من 28 إلى 27)
+function tabDay(t, dstr){ const m = Number((t.match(/\d+/) || [])[0]); const dm = String(dstr || '').match(/^(\d{1,2})\s*[\/\\]\s*(\d{1,2})$/); if (!dm) return '';
+  const mm = Number(dm[1]); const y = (mm === m || m !== 1) ? MONEY_YEAR_ : MONEY_YEAR_ - 1; return y + '-' + String(mm).padStart(2, '0') + '-' + String(Number(dm[2])).padStart(2, '0'); }
 async function handMarks(t, d){
   const out = {zayouna: [], mansour: [], online: []};
   let log = []; try { if (!recLogC || Date.now() - recLogC.t > 60000) recLogC = {t: Date.now(), v: (await api('recLog', {})).log || []}; log = recLogC.v; } catch (_) { return out; }
@@ -1679,14 +1682,21 @@ async function expTable(t, d){
   const tb = $('bgExT'); tb.textContent = ''; txt($('bgExH'), 'صرفيات ' + t);
   const h = tb.insertRow(); ['ت', 'الصرفية', 'النوع', 'التاريخ', 'المبلغ'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
   if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 5; td.textContent = 'ماكو صرفيات بهالشهر'; }
-  rows.forEach((x, i) => {
-    const j = log.findIndex(e => e.type === x.type && e.desc.trim() === x.l && Math.abs(e.k - x.a) < 0.01); const e = j >= 0 ? log.splice(j, 1)[0] : null;
-    const tr = tb.insertRow(); tr.insertCell().textContent = i + 1; tr.insertCell().textContent = x.l; tr.insertCell().textContent = x.type === 'قاصة' ? 'قاصة زيونة' : 'اونلاين';
+  rows.forEach(x => { const j = log.findIndex(e => e.type === x.type && e.desc.trim() === x.l && Math.abs(e.k - x.a) < 0.01); x.e = j >= 0 ? log.splice(j, 1)[0] : null; x.dd = x.e && x.e.src === 'برنامج' ? x.e.day : ''; });
+  rows.forEach((x, i) => { x.i = i; });
+  rows.sort((p, q) => (p.dd || '0').localeCompare(q.dd || '0') || p.i - q.i).forEach((x, i) => {
+    const e = x.e; const tr = tb.insertRow(); tr.insertCell().textContent = i + 1; tr.insertCell().textContent = x.l; tr.insertCell().textContent = x.type === 'قاصة' ? 'قاصة زيونة' : 'اونلاين';
     const dd = tr.insertCell(); if (e && e.src === 'برنامج') { const [, mm, dy] = e.day.split('-').map(Number); dd.textContent = mm + '/' + dy; } else dd.textContent = '✋'; dd.title = e && e.src === 'برنامج' ? 'انسجلت من البرنامج' : 'مكتوبة باليد';
     tr.insertCell().textContent = fk(x.a);
   });
   const c = rows.filter(x => x.type === 'قاصة').reduce((a, x) => a + x.a, 0), o = rows.filter(x => x.type === 'اونلاين').reduce((a, x) => a + x.a, 0);
   const S = $('bgExS'); S.textContent = ''; [['قاصة زيونة', c], ['اونلاين', o], ['المجموع الكلي', c + o]].forEach(([n, v]) => { const b = document.createElement('div'); const sp = document.createElement('span'); sp.textContent = n; const bb = document.createElement('b'); bb.textContent = fk(v); b.append(sp, bb); S.append(b); });
+  // رواتب الموظفين: أسطر «صرفيات بطاقة» اللي تحت عنوان (المدير، قسم الترويج…)
+  const sal = d.ex2.filter(x => x.s); const st = $('bgSaT'); st.textContent = ''; txt($('bgSaH'), 'رواتب الموظفين · ' + t);
+  const sh = st.insertRow(); ['ت', 'الموظف', 'القسم', 'الراتب'].forEach(x => { const th = document.createElement('th'); th.textContent = x; sh.append(th); });
+  if (!sal.length) { const td = st.insertRow().insertCell(); td.colSpan = 4; td.textContent = 'ماكو رواتب بهالشهر'; }
+  sal.forEach((x, i) => { const tr = st.insertRow(); [i + 1, x.l, x.s, fk(x.a)].forEach(v => { tr.insertCell().textContent = v; }); });
+  const SS = $('bgSaS'); SS.textContent = ''; const sb = document.createElement('div'); const ssp = document.createElement('span'); ssp.textContent = 'مجموع الرواتب (' + sal.length + ' موظف)'; const sbb = document.createElement('b'); sbb.textContent = fk(sal.reduce((a, x) => a + x.a, 0)); sb.append(ssp, sbb); SS.append(sb);
 }
 const MONEY_YEAR_ = 2026;
 async function loadYear(){
@@ -2401,11 +2411,11 @@ async function makePdf(b, paper, fname, asBlob){
   } catch (e) { alert('ما كدرت أسوي ملف PDF. جرّب زر الطباعة واختار «حفظ كـ PDF».'); }
   finally { b.disabled = false; b.textContent = 'حفظ PDF'; }
 }
-const pdfName = (cl, co) => ([safeName(String(cl || '').trim()), safeName(String(co || '').trim())].filter(x => x && x !== 'عميل').join(' - ') || 'وصل قاف') + '.pdf';
+const pdfName = (cl, co, br) => ([safeName(String(cl || '').trim()), safeName(String(co || '').trim())].filter(x => x && x !== 'عميل').join(' - ') || 'وصل قاف') + (/زيون|zayouna/.test(String(br || '')) ? ' 📍' : '') + '.pdf'; // 📍 = وصل فرع زيونة
 const safeName = (t) => String(t || 'عميل').replace(/[\\/:*?"<>|]/g, '');
 $('pdf').addEventListener('click', () => {
   const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
-  makePdf($('pdf'), document.querySelector('#v-receipt .paper'), pdfName($('client').value, $('company').value));
+  makePdf($('pdf'), document.querySelector('#v-receipt .paper'), pdfName($('client').value, $('company').value, $('transfer').value));
 });
 // ---------- أرشفة الوصولات ----------
 let arT = 0, arCur = null;
@@ -2463,7 +2473,7 @@ function arShow(r){
 document.body.append($('arOv'));
 $('arClose').addEventListener('click', () => { $('arOv').hidden = true; });
 $('arPrint').addEventListener('click', () => { document.body.classList.add('parch'); window.print(); setTimeout(() => document.body.classList.remove('parch'), 500); });
-$('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, pdfName(arRec.cl, arRec.co)); });
+$('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, pdfName(arRec.cl, arRec.co, arRec.br)); });
 
 // ---------- إرسال الوصل ----------
 let shCtx = null;
@@ -2507,10 +2517,10 @@ $('shTg').addEventListener('click', () => shareTo('tg', $('shTg')));
 $('shAny').addEventListener('click', () => shareTo('any', $('shAny')));
 $('send').addEventListener('click', () => {
   const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
-  openShare({paper: document.querySelector('#v-receipt .paper'), fname: pdfName($('client').value, $('company').value), phone: $('phone').value, no: /^[^ ]+-\d+$/.test(no) ? no : '', who});
+  openShare({paper: document.querySelector('#v-receipt .paper'), fname: pdfName($('client').value, $('company').value, $('transfer').value), phone: $('phone').value, no: /^[^ ]+-\d+$/.test(no) ? no : '', who});
 });
 $('arSend').addEventListener('click', () => { if (!arRec) return;
-  openShare({paper: $('archPaper').firstElementChild, fname: pdfName(arRec.cl, arRec.co), phone: arRec.ph, no: arRec.no, who: arRec.cl || arRec.co}); });
+  openShare({paper: $('archPaper').firstElementChild, fname: pdfName(arRec.cl, arRec.co, arRec.br), phone: arRec.ph, no: arRec.no, who: arRec.cl || arRec.co}); });
 renderItems(); update();
 (async () => {
   try { localStorage.removeItem('qafpin'); } catch (_) {}
