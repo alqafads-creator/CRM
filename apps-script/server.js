@@ -44,6 +44,7 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.action === 'pushPull') { const dv = String((req.params || {}).dev || ''); const it = pushPull_(dv); return out_({ ok: true, items: it, last: it.length ? null : pushLast_(dv) }); } // من service worker (بدون رمز، بمفتاح الجهاز)
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
@@ -53,6 +54,10 @@ function doPost(e) {
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_() }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
+    if (a === 'pushKey') return out_({ ok: true, key: vapidPub_() });
+    if (a === 'pushSub') return out_({ ok: true, dev: pushSub_(p, who, role) });
+    if (a === 'pushOff') { pushOff_(String(p.dev || '')); return out_({ ok: true }); }
+    if (a === 'pushTest') { pushTest_(String(p.dev || '')); return out_({ ok: true }); }
     if (a === 'rollState') { need_(role, 'admin'); return out_({ ok: true, roll: rollState_() }); }
     if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
     if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
@@ -1309,8 +1314,107 @@ function notify_(to, text, link, key) {
     sh.appendRow([String(Date.now()) + String(Math.floor(Math.random() * 90 + 10)), new Date(), to, text, link || '', key || '']);
     if (sh.getLastRow() > 1500) sh.deleteRows(2, 500);
     CacheService.getScriptCache().remove('qaf_notif');
+    try { pushSend_(to); } catch (e) {}
   } catch (e) {}
 }
+// ===== Web Push (VAPID ES256) — بدون أي خدمة خارجية =====
+const EC_ = (() => { try {
+  const B0 = BigInt(0), B1 = BigInt(1), B2 = BigInt(2), B3 = BigInt(3), B4 = BigInt(4), B8 = BigInt(8), B255 = BigInt(255);
+  const P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  const N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const GX = BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296');
+  const GY = BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5');
+  const md = (a, m) => { const r = a % m; return r >= B0 ? r : r + m; };
+  const pw = (b, e, m) => { let r = B1; b = md(b, m); while (e > B0) { if (e & B1) r = r * b % m; b = b * b % m; e >>= B1; } return r; };
+  const inv = (a, m) => pw(a, m - B2, m);
+  // Jacobian
+  const dbl = (p) => { const [X, Y, Z] = p; if (Y === B0 || Z === B0) return [B0, B1, B0];
+    const YY = Y * Y % P, S = B4 * X * YY % P, ZZ = Z * Z % P, M = B3 * (X - ZZ) * (X + ZZ) % P;
+    const X3 = md(M * M - B2 * S, P), Y3 = md(M * (S - X3) - B8 * YY * YY, P), Z3 = B2 * Y * Z % P; return [X3, Y3, Z3]; };
+  const add = (p, q) => { if (p[2] === B0) return q; if (q[2] === B0) return p;
+    const Z1Z1 = p[2] * p[2] % P, Z2Z2 = q[2] * q[2] % P, U1 = p[0] * Z2Z2 % P, U2 = q[0] * Z1Z1 % P,
+      S1 = p[1] * q[2] % P * Z2Z2 % P, S2 = q[1] * p[2] % P * Z1Z1 % P;
+    if (U1 === U2) return S1 === S2 ? dbl(p) : [B0, B1, B0];
+    const H = md(U2 - U1, P), R = md(S2 - S1, P), HH = H * H % P, HHH = H * HH % P, V = U1 * HH % P;
+    const X3 = md(R * R - HHH - B2 * V, P), Y3 = md(R * (V - X3) - S1 * HHH, P), Z3 = p[2] * q[2] % P * H % P; return [X3, Y3, Z3]; };
+  const mul = (k) => { let r = [B0, B1, B0], a = [GX, GY, B1]; while (k > B0) { if (k & B1) r = add(r, a); a = dbl(a); k >>= B1; }
+    const zi = inv(r[2], P), z2 = zi * zi % P; return [r[0] * z2 % P, r[1] * z2 % P * zi % P]; };
+  const b2n = (b) => b.reduce((a, x) => (a << B8) | BigInt(x & 255), B0);
+  const n2b = (n, len) => { const o = []; for (let i = 0; i < len; i++) { o.unshift(Number(n & B255)); n >>= B8; } return o; };
+  // RFC 6979 (k ثابت من المفتاح والرسالة — بدون عشوائية ضعيفة)
+  const kOf = (d, h, hmac) => {
+    const x = n2b(d, 32), hm = n2b(md(b2n(h), N), 32); let V = Array(32).fill(1), K = Array(32).fill(0);
+    K = hmac(K, V.concat([0], x, hm)); V = hmac(K, V); K = hmac(K, V.concat([1], x, hm)); V = hmac(K, V);
+    for (;;) { V = hmac(K, V); const k = b2n(V); if (k > B0 && k < N) return k; K = hmac(K, V.concat([0])); V = hmac(K, V); }
+  };
+  const sign = (d, h, hmac) => { // h = sha256 bytes
+    const e = b2n(h); for (;;) { const k = kOf(d, h, hmac); const R = mul(k); const r = md(R[0], N); if (!r) continue;
+      const s = md(inv(k, N) * (e + r * d), N); if (!s) continue; return n2b(r, 32).concat(n2b(s, 32)); }
+  };
+  const pub = (d) => { const Q = mul(d); return [4].concat(n2b(Q[0], 32), n2b(Q[1], 32)); };
+  return { N: N, sign: sign, pub: pub, b2n: b2n, md: md };
+  } catch (e) { return null; } // لو المحرك ما يدعم BigInt: الإشعارات تتعطل بس، والبرنامج يشتغل عادي
+})();
+
+const PUSH_TAB = 'أجهزة الإشعارات';
+const pushSheet_ = () => hidden_(PUSH_TAB, ['dev', 'endpoint', 'الاسم', 'الدور', 'القسم', 'وقت التفعيل', 'آخر سحب', 'الجهاز']);
+const b64u_ = (bytes) => Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, '');
+const sha_ = (str) => Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, str, Utilities.Charset.UTF_8);
+const sb_ = (a) => a.map(x => { x &= 255; return x > 127 ? x - 256 : x; });
+const hmac_ = (k, v) => Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_256, sb_(v), sb_(k));
+function vapidD_() {
+  const pr = PropertiesService.getScriptProperties(); let d = pr.getProperty('vapid_d');
+  if (!d) { // مفتاح خاص يتولد بالخادم نفسه ويبقى بيه
+    const seed = sha_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now());
+    if (!EC_) throw new Error('الخادم ما يدعم إشعارات التلفون'); const n = EC_.md(EC_.b2n(seed), EC_.N - BigInt(1)) + BigInt(1); d = n.toString(16); pr.setProperty('vapid_d', d); pr.deleteProperty('vapid_pub');
+  }
+  return BigInt('0x' + d);
+}
+function vapidPub_() { const pr = PropertiesService.getScriptProperties(); let k = pr.getProperty('vapid_pub'); if (!k) { k = b64u_(EC_.pub(vapidD_())); pr.setProperty('vapid_pub', k); } return k; }
+function vapidJwt_(aud) {
+  const c = CacheService.getScriptCache(), ck = 'qaf_vj_' + aud; const hit = c.get(ck); if (hit) return hit;
+  const enc = (o) => b64u_(Utilities.newBlob(JSON.stringify(o)).getBytes());
+  const head = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://alqafads-creator.github.io' });
+  const jwt = head + '.' + b64u_(EC_.sign(vapidD_(), sha_(head), hmac_)); c.put(ck, jwt, 6 * 3600); return jwt;
+}
+function pushSub_(p, who, role) {
+  const ep = String(p.endpoint || ''); if (!/^https:\/\//.test(ep)) throw new Error('اشتراك غير صحيح');
+  const sh = pushSheet_(), n = sh.getLastRow() - 1, v = n > 0 ? sh.getRange(2, 1, n, 2).getDisplayValues() : [];
+  const i = v.findIndex(r => r[1] === ep), dev = i >= 0 ? v[i][0] : Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  const row = [dev, ep, who.name || '', role, who.dept || '', new Date(), '', String(p.ua || '').slice(0, 80)];
+  if (i >= 0) sh.getRange(i + 2, 1, 1, 8).setValues([row]); else sh.appendRow(row);
+  CacheService.getScriptCache().remove('qaf_push'); return dev;
+}
+function pushOff_(dev) { if (!dev) return; const sh = pushSheet_(), n = sh.getLastRow() - 1; if (n < 1) return; const v = sh.getRange(2, 1, n, 1).getDisplayValues(); for (let i = v.length - 1; i >= 0; i--) if (v[i][0] === dev) sh.deleteRow(i + 2); CacheService.getScriptCache().remove('qaf_push'); }
+function pushSubs_() {
+  const c = CacheService.getScriptCache(), hit = c.get('qaf_push'); if (hit) return JSON.parse(hit);
+  const sh = pushSheet_(), n = sh.getLastRow() - 1; const out = n > 0 ? sh.getRange(2, 1, n, 7).getDisplayValues().filter(r => r[0] && r[1]).map(r => ({ dev: r[0], ep: r[1], name: r[2], role: r[3], dept: r[4] })) : [];
+  try { c.put('qaf_push', JSON.stringify(out), 300); } catch (e) {} return out;
+}
+// يرسل «نبضة» بدون محتوى؛ التلفون يسحب نص الإشعار من الخادم (فما يحتاج تشفير)
+function pushSend_(to, only) {
+  if (!EC_) return;
+  const subs = pushSubs_().filter(x => only ? x.dev === only : notifFor_(to, { name: x.name, dept: x.dept }, x.role)); if (!subs.length) return;
+  const reqs = subs.map(x => { const aud = x.ep.match(/^https:\/\/[^\/]+/)[0];
+    return { url: x.ep, method: 'post', muteHttpExceptions: true, payload: '', contentType: 'application/octet-stream',
+      headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + vapidJwt_(aud) + ', k=' + vapidPub_() } }; });
+  const res = UrlFetchApp.fetchAll(reqs); const dead = [];
+  res.forEach((r, i) => { const c = r.getResponseCode(); if (c === 404 || c === 410) dead.push(subs[i].dev); });
+  dead.forEach(pushOff_);
+}
+function pushTest_(dev) { const s = pushSubs_().find(x => x.dev === dev); if (!s) throw new Error('هذا الجهاز مو مفعّل'); CacheService.getScriptCache().put('qaf_ptest_' + dev, '1', 600); pushSend_('', dev); }
+function pushPull_(dev) {
+  if (!/^[0-9a-f]{40}$/.test(dev)) return []; const s = pushSubs_().find(x => x.dev === dev); if (!s) return [];
+  const c = CacheService.getScriptCache(), lk = 'qaf_plast_' + dev; const last = Number(c.get(lk) || 0) || Date.now() - 15 * 60000;
+  const out = [];
+  if (c.get('qaf_ptest_' + dev)) { c.remove('qaf_ptest_' + dev); out.push({ id: 'test', text: '✅ إشعارات التلفون شغالة', link: '#home' }); }
+  const sh = notifSheet_(), n = sh.getLastRow() - 1;
+  if (n > 0) sh.getRange(Math.max(2, sh.getLastRow() - 40), 1, Math.min(n, 41), 5).getValues().forEach(r => { const t = r[1] instanceof Date ? r[1].getTime() : 0;
+    if (t > last && String(r[3]) && notifFor_(String(r[2]), { name: s.name, dept: s.dept }, s.role)) out.push({ id: String(r[0]), text: String(r[3]), link: String(r[4] || '') }); });
+  c.put(lk, String(Date.now()), 21600); return out.slice(-5);
+}
+function pushLast_(dev) { const s = pushSubs_().find(x => x.dev === dev); if (!s) return null; const sh = notifSheet_(), n = sh.getLastRow() - 1; if (n < 1) return null;
+  const v = sh.getRange(Math.max(2, sh.getLastRow() - 40), 1, Math.min(n, 41), 5).getValues().filter(r => String(r[3]) && notifFor_(String(r[2]), { name: s.name, dept: s.dept }, s.role)); const r = v[v.length - 1]; return r ? { id: String(r[0]), text: String(r[3]), link: String(r[4] || '') } : null; }
 const kIqd_ = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 function notifyReceipt_(d, kind) {
   const who = String(d.company || d.client || '').trim(); const staff = String(d.staff || '').trim();

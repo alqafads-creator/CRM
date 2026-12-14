@@ -6,6 +6,9 @@
 <title>QAF CRM</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="app-icon.png?v=2">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1F3A68">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="QAF CRM">
 <script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,7 +42,7 @@ button,input,select{font:inherit;color:inherit}
 .nfI:hover{background:var(--bg,#f3f4f6)}.nfI.new{background:#FFF8E1}.nfI small{display:block;color:var(--mute);font-size:11px}
 </style>
 <button type="button" id="nfB" aria-label="الإشعارات" aria-expanded="false">🔔<span id="nfN" hidden>0</span></button>
-<div id="nfP" hidden role="dialog" aria-label="الإشعارات"><div class="h"><b>الإشعارات</b><button type="button" id="nfDesk">🔔 تشغيل الإشعارات</button></div><div id="nfL"></div></div>
+<div id="nfP" hidden role="dialog" aria-label="الإشعارات"><div class="h"><b>الإشعارات</b><button type="button" id="nfDesk">🔔 تشغيل إشعارات التلفون</button></div><div id="nfL"></div></div>
 </div>
 <style>
 .shell{display:flex;flex-wrap:wrap;min-height:100vh}
@@ -2185,7 +2188,34 @@ const nfKey = () => 'qafNf:' + ROLE + ':' + (USERNAME || '');
 const nfGet = (k) => { try { return Number(localStorage.getItem(nfKey() + k) || 0); } catch (_) { return 0; } };
 const nfSet = (k, v) => { try { localStorage.setItem(nfKey() + k, String(v)); } catch (_) {} };
 const nfAgo = (t) => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'هسه'; if (m < 60) return 'قبل ' + m + ' دقيقة'; const h = Math.round(m / 60); if (h < 24) return 'قبل ' + h + ' ساعة'; const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
-function nfDeskOn(){ return 'Notification' in window && Notification.permission === 'granted' && nfGet(':desk') !== 2; }
+function nfDeskOn(){ return 'Notification' in window && Notification.permission === 'granted' && nfGet(':desk') !== 2 && !pushOnNow(); }
+// ---------- إشعارات التلفون (Web Push): توصل حتى لو البرنامج مسدود ----------
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOnNow = () => { try { return !!localStorage.getItem('qafPushDev') && Notification.permission === 'granted'; } catch (_) { return false; } };
+const u8 = (b64) => { const s = atob(b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function pushEnable(quiet){
+  const say = (t) => { if (!quiet) alert(t); };
+  if (isIOS && !isStandalone()) { say('على الآيفون الإشعارات تشتغل بس إذا البرنامج مضاف للشاشة الرئيسية:\n١. افتح البرنامج بـ Safari\n٢. اضغط زر المشاركة ⬆️\n٣. «إضافة إلى الشاشة الرئيسية»\n٤. افتح البرنامج من الأيقونة واضغط «تشغيل إشعارات التلفون» مرة ثانية'); return false; }
+  if (!pushOk()) { say('هذا المتصفح ما يدعم إشعارات التلفون. جرب Chrome أو Safari بآخر تحديث.'); return false; }
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  let p = Notification.permission; if (p !== 'granted' && !quiet) p = await Notification.requestPermission();
+  if (p !== 'granted') { say('انرفض إذن الإشعارات. فعّله من إعدادات التلفون ← الإشعارات ← QAF CRM (أو من إعدادات الموقع بالمتصفح).'); return false; }
+  const key = (await api('pushKey', {})).key; let sub = await reg.pushManager.getSubscription();
+  if (sub) { const old = sub.options && sub.options.applicationServerKey; if (old && btoa(String.fromCharCode(...new Uint8Array(old))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== key) { await sub.unsubscribe(); sub = null; } }
+  if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: u8(key)});
+  const dev = (await api('pushSub', {endpoint: sub.endpoint, ua: navigator.userAgent})).dev;
+  const c = await caches.open('qaf-push'); await c.put('dev', new Response(dev)); await c.put('api', new Response(API));
+  localStorage.setItem('qafPushDev', dev); if (!quiet) try { await api('pushTest', {dev}); } catch (_) {}
+  return true;
+}
+async function pushDisable(){
+  const dev = localStorage.getItem('qafPushDev') || ''; localStorage.removeItem('qafPushDev');
+  try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (_) {}
+  try { if (dev) await api('pushOff', {dev}); } catch (_) {}
+}
+// إذا مفعّلة سابقاً: نحدّث الاشتراك بهدوء (يتغير أحياناً)
+async function pushRefresh(){ if (!pushOnNow() || !pushOk()) return; try { await pushEnable(true); } catch (_) {} }
 function nfRender(){
   const seen = nfGet(':seen'); const un = NF.filter(x => Number(x.id) > seen).length;
   $('nfN').hidden = !un; $('nfN').textContent = un > 9 ? '9+' : String(un);
@@ -2193,7 +2223,7 @@ function nfRender(){
   if (!NF.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو إشعارات بعد'}));
   NF.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'nfI' + (Number(x.id) > seen ? ' new' : ''); b.append(document.createTextNode((x.pin ? '📌 ' : '') + x.text), Object.assign(document.createElement('small'), {textContent: nfAgo(x.t)}));
     b.addEventListener('click', () => { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); if (x.link) location.hash = x.link; }); L.append(b); });
-  const d = $('nfDesk'); if (!('Notification' in window)) d.hidden = true; else d.textContent = nfDeskOn() ? '🔕 إطفاء الإشعارات' : '🔔 تشغيل الإشعارات';
+  const d = $('nfDesk'); d.hidden = false; d.textContent = pushOnNow() ? '🔕 إطفاء إشعارات التلفون' : '🔔 تشغيل إشعارات التلفون';
 }
 async function nfPoll(){
   if (!ROLE) return;
@@ -2205,18 +2235,17 @@ async function nfPoll(){
     nfFirst = false; nfRender();
   } catch (_) {}
 }
-function nfStart(){ $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfPoll, 60000); }
+function nfStart(){ setTimeout(pushRefresh, 3000); $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfPoll, 60000); }
 document.addEventListener('DOMContentLoaded', () => {
   $('nfB').addEventListener('click', (e) => { e.stopPropagation(); const p = $('nfP'); p.hidden = !p.hidden; $('nfB').setAttribute('aria-expanded', String(!p.hidden));
     if (!p.hidden) { nfRender(); if (NF.length) nfSet(':seen', Math.max(...NF.map(x => Number(x.id)))); { const ids = NF.filter(x => x.man).map(x => x.id).filter(id => !nfGet(':s' + id)); if (ids.length && USERNAME) { ids.forEach(id => nfSet(':s' + id, 1)); api('notifSeen', {ids}).catch(() => {}); } } setTimeout(() => { $('nfN').hidden = true; }, 400); } });
   $('nfP').addEventListener('click', (e) => e.stopPropagation());
   document.addEventListener('click', () => { if (!$('nfP').hidden) { $('nfP').hidden = true; $('nfB').setAttribute('aria-expanded', 'false'); nfRender(); } });
   $('nfDesk').addEventListener('click', async () => {
-    if (nfDeskOn()) { nfSet(':desk', 2); nfRender(); return; }
-    let p = Notification.permission; if (p !== 'granted') p = await Notification.requestPermission();
-    if (p === 'granted') { nfSet(':desk', 1); try { new Notification('قاف', {body: 'تم تشغيل الإشعارات ✓', icon: 'logo.png'}); } catch (_) {} }
-    else alert('المتصفح مانع الإشعارات. اسمح بيها من إعدادات الموقع (القفل جنب الرابط).');
-    nfRender(); });
+    const d = $('nfDesk'); d.disabled = true;
+    try { if (pushOnNow()) await pushDisable(); else if (await pushEnable()) alert('✓ انفعلت إشعارات التلفون. راح يوصلك إشعار تجربة خلال ثواني.'); }
+    catch (e) { alert('ما انفعلت: ' + ((e && e.message) || e)); }
+    finally { d.disabled = false; nfRender(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && ROLE) nfPoll(); });
 });
 
