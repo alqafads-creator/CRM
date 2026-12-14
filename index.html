@@ -1691,12 +1691,15 @@ async function expTable(t, d){
   });
   const c = rows.filter(x => x.type === 'قاصة').reduce((a, x) => a + x.a, 0), o = rows.filter(x => x.type === 'اونلاين').reduce((a, x) => a + x.a, 0);
   const S = $('bgExS'); S.textContent = ''; [['قاصة زيونة', c], ['اونلاين', o], ['المجموع الكلي', c + o]].forEach(([n, v]) => { const b = document.createElement('div'); const sp = document.createElement('span'); sp.textContent = n; const bb = document.createElement('b'); bb.textContent = fk(v); b.append(sp, bb); S.append(b); });
-  // رواتب الموظفين: أسطر «صرفيات بطاقة» اللي تحت عنوان (المدير، قسم الترويج…)
-  const sal = d.ex2.filter(x => x.s); const st = $('bgSaT'); st.textContent = ''; txt($('bgSaH'), 'رواتب الموظفين · ' + t);
-  const sh = st.insertRow(); ['ت', 'الموظف', 'القسم', 'الراتب'].forEach(x => { const th = document.createElement('th'); th.textContent = x; sh.append(th); });
-  if (!sal.length) { const td = st.insertRow().insertCell(); td.colSpan = 4; td.textContent = 'ماكو رواتب بهالشهر'; }
-  sal.forEach((x, i) => { const tr = st.insertRow(); [i + 1, x.l, x.s, fk(x.a)].forEach(v => { tr.insertCell().textContent = v; }); });
-  const SS = $('bgSaS'); SS.textContent = ''; const sb = document.createElement('div'); const ssp = document.createElement('span'); ssp.textContent = 'مجموع الرواتب (' + sal.length + ' موظف)'; const sbb = document.createElement('b'); sbb.textContent = fk(sal.reduce((a, x) => a + x.a, 0)); sb.append(ssp, sbb); SS.append(sb);
+  // رواتب الموظفين: الصافي مباشرة من شريط راتب كل موظف لنفس الشهر
+  const st = $('bgSaT'); st.textContent = ''; txt($('bgSaH'), 'رواتب الموظفين · ' + t); const SS = $('bgSaS'); SS.textContent = '';
+  const sh = st.insertRow(); ['ت', 'الموظف', 'القسم', 'الراتب الصافي'].forEach(x => { const th = document.createElement('th'); th.textContent = x; sh.append(th); });
+  const wait = st.insertRow().insertCell(); wait.colSpan = 4; wait.textContent = 'جاري القراءة من أشرطة الرواتب…';
+  let sal = []; try { sal = (await api('salNets', {month: m})).staff || []; } catch (er) { wait.textContent = errText(er); return; }
+  wait.parentElement.remove();
+  if (!sal.length) { const td = st.insertRow().insertCell(); td.colSpan = 4; td.textContent = 'ماكو موظفين'; }
+  sal.forEach((x, i) => { const tr = st.insertRow(); [i + 1, x.name, x.dept || '—', x.net == null ? 'ماكو شريط لهالشهر' : fk(x.net)].forEach(v => { tr.insertCell().textContent = v; }); });
+  const ok = sal.filter(x => x.net != null); const sb = document.createElement('div'); const ssp = document.createElement('span'); ssp.textContent = 'مجموع الرواتب الصافية (' + ok.length + ' موظف)'; const sbb = document.createElement('b'); sbb.textContent = fk(ok.reduce((a, x) => a + x.net, 0)); sb.append(ssp, sbb); SS.append(sb);
 }
 const MONEY_YEAR_ = 2026;
 async function loadYear(){

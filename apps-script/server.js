@@ -53,6 +53,7 @@ function doPost(e) {
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_() }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
+    if (a === 'salNets') { need_(role, 'admin'); return out_({ ok: true, staff: salNets_(Number(p.month)) }); }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
@@ -904,6 +905,16 @@ function staffAll_() {
   const sh = staffSheet_(); const n = sh.getLastRow() - 1;
   const rows = n > 0 ? sh.getRange(2, 1, n, 6).getDisplayValues().filter(r => r[0].trim()).map(r => ({ n: r[0].trim(), dept: r[1].trim(), base: num_(r[2]), id: r[3].trim(), k: r[4].trim() || r[0].trim(), active: r[5].trim() !== 'بطل' })) : [];
   c.put('qaf_staff', JSON.stringify(rows), 300); return rows;
+}
+// صافي راتب كل موظف من شريطه لشهر معين (للميزانية)
+function salNets_(month) {
+  if (!(month >= 1 && month <= 12)) throw new Error('شهر غلط');
+  const c = CacheService.getScriptCache(), ck = 'qaf_salnets_' + month, hit = c.get(ck); if (hit) return JSON.parse(hit);
+  const out = staffList_().filter(s => s.id).map(s => {
+    try { const tab = slipTab_(SpreadsheetApp.openById(s.id), month, false); if (!tab) return { name: s.n, dept: s.dept, net: null }; return { name: s.n, dept: s.dept, net: readSlip_(tab, s.base).net }; }
+    catch (e) { return { name: s.n, dept: s.dept, net: null }; }
+  });
+  c.put(ck, JSON.stringify(out), 60); return out;
 }
 function staffList_() { return staffAll_().filter(x => x.active); }
 function staffSave_(p) {
