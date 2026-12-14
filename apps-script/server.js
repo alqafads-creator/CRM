@@ -1215,8 +1215,9 @@ function attBoard_() {
   const people = attPeople_().map(u => {
     const ps = data.punches.filter(x => x.day === day && x.name === u.name); const r = attRule_(u);
     const inn = ps.find(x => x.kind === 'دخول'), out = ps.find(x => x.kind === 'خروج');
-    const c = attCalc_(u, per.from, per.to, data);
-    return { name: u.name, dept: u.dept, inn: inn ? inn.time : '', out: out ? out.time : '', br: inn ? inn.br : '', late: inn ? lateAmt_(minOf_(inn.time), r) : 0,
+    const c = attCalc_(u, per.from, per.to, data), t = attCalc_(u, day, day, data);
+    return { name: u.name, dept: u.dept, inn: inn ? inn.time : '', out: out ? out.time : '', br: inn ? inn.br : '', late: inn ? t.lateAmt : 0,
+      today: { late: t.late, absent: t.absent, forgot: t.forgot, total: t.lateAmt + t.absentAmt + t.forgotAmt },
       onLeave: data.leaves.some(x => x.name === u.name && fullLv_(x) && day >= x.from && day <= (x.to || x.from)),
       month: { late: c.late, absent: c.absent, forgot: c.forgot, total: c.lateAmt + c.absentAmt + c.forgotAmt } };
   });

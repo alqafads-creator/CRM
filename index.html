@@ -2098,13 +2098,13 @@ function attRenderBoard(b){
   const exBtn = (p, lbl, day) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.textContent = lbl + ' ' + d(day.slice(0, 10)) + ' 🛡'; bt.title = 'عذر لهاليوم';
     bt.addEventListener('click', async () => { if (attBusy || !confirm('تعذر ' + p.name + ' يوم ' + d(day.slice(0, 10)) + '؟ الخصم ينشال من شريطه.')) return; attBusy = true; try { attRenderBoard((await api('attExcuse', {name: p.name, day: day.slice(0, 10)})).board); } catch (e) { alert(attErr(e)); } finally { attBusy = false; } }); return bt; };
   const tb = $('admToday'); tb.textContent = '';
-  const h = tb.insertRow(); ['الموظف', 'القسم', 'دخول اليوم', 'خروج اليوم', 'تأخير اليوم', 'خصومات الشهر'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
+  const h = tb.insertRow(); ['الموظف', 'القسم', 'دخول اليوم', 'خروج اليوم', 'تأخير اليوم', 'خصومات اليوم'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
   const cellT = (tr, t, c) => { const td = tr.insertCell(); td.textContent = t; if (c) td.className = c; return td; };
   b.people.forEach(p => {
     const tr = tb.insertRow(); cellT(tr, p.name); cellT(tr, p.dept);
     if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, t12(p.inn), p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
     cellT(tr, p.out ? t12(p.out) : '—'); cellT(tr, p.late ? p.late + ' ألف' : '—', p.late ? 'bad' : '');
-    const m = p.month, td = tr.insertCell();
+    const m = p.today || p.month, td = tr.insertCell();
     if (!m.total) { td.textContent = '—'; return; }
     const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'npx'; bt.style.cssText = 'color:#C62828;font-weight:800;font-size:14px;opacity:1'; bt.textContent = m.total + ' ألف ▾'; td.append(bt);
     const dr = tb.insertRow(); dr.hidden = true; const dc = dr.insertCell(); dc.colSpan = 6;
