@@ -17,6 +17,8 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close(); const url = new URL('./' + ((e.notification.data && e.notification.data.link) || ''), self.registration.scope).href;
   e.waitUntil((async () => {
+    try { const c = await caches.open('qaf-push'); const d = await c.match('dev'), a = await c.match('api'); const id = e.notification.tag;
+      if (d && a && /^\d+$/.test(id)) fetch(await a.text(), {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'pushSeen', params: {dev: await d.text(), id}})}).catch(() => {}); } catch (_) {}
     const cs = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
     for (const c of cs) { if (c.url.startsWith(self.registration.scope)) { try { await c.focus(); c.navigate && await c.navigate(url); } catch (_) {} return; } }
     await self.clients.openWindow(url);

@@ -44,6 +44,7 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.action === 'pushSeen') { const q = req.params || {}; pushSeen_(String(q.dev || ''), String(q.id || '')); return out_({ ok: true }); }
     if (req.action === 'pushPull') { const dv = String((req.params || {}).dev || ''); const it = pushPull_(dv); return out_({ ok: true, items: it, last: it.length ? null : pushLast_(dv) }); } // من service worker (بدون رمز، بمفتاح الجهاز)
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
@@ -1476,9 +1477,7 @@ function notifFor_(to, who, role) {
 const SEEN_TAB = 'قراءة الإشعارات';
 function notifSeen_(p, who) {
   const name = who.name || ''; if (!name) return; const ids = (p.ids || []).map(String).filter(x => /^\d+$/.test(x)).slice(0, 20); if (!ids.length) return;
-  const sh = hidden_(SEEN_TAB, ['id', 'الاسم', 'الوقت']); const n = sh.getLastRow() - 1;
-  const have = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 1500), 1, Math.min(n, 1501), 2).getDisplayValues().map(r => r[0] + '|' + r[1]) : [];
-  ids.filter(id => have.indexOf(id + '|' + name) < 0).forEach(id => sh.appendRow(["'" + id, name, new Date()]));
+  seenAdd_(ids, name, String(p.src || '🔔 جرس البرنامج').slice(0, 60));
 }
 function notifSend_(p) {
   const text = String(p.text || '').trim(); if (!text) throw new Error('اكتب نص الإشعار'); if (text.length > 400) throw new Error('النص طويل، خليه أقصر');
@@ -1489,14 +1488,28 @@ function notifSend_(p) {
 function notifRecipients_(to) {
   return userRows_().filter(u => !GROUPS_[u.name] && u.active).filter(u => notifFor_(to, { name: u.name, dept: u.dept || '' }, u.role)).map(u => u.name);
 }
+// يسجل منو شاف الإشعار ومن وين (أول مرة بس لكل شخص)
+function seenAdd_(ids, name, src) {
+  const sh = hidden_(SEEN_TAB, ['id', 'الاسم', 'الوقت', 'المكان']); if (!String(sh.getRange(1, 4).getValue())) sh.getRange(1, 4).setValue('المكان');
+  const n = sh.getLastRow() - 1;
+  const have = n > 0 ? sh.getRange(Math.max(2, sh.getLastRow() - 1500), 1, Math.min(n, 1501), 2).getDisplayValues().map(r => r[0] + '|' + r[1]) : [];
+  ids.filter(id => have.indexOf(id + '|' + name) < 0).forEach(id => sh.appendRow(["'" + id, name, new Date(), src]));
+}
+const devName_ = (ua) => /iPhone|iPad|iPod/.test(ua) ? 'آيفون' : /Android/.test(ua) ? 'أندرويد' : 'حاسبة';
+function pushSeen_(dev, id) {
+  if (!/^[0-9a-f]{40}$/.test(dev) || !/^\d+$/.test(id)) return; const sh = pushSheet_(), n = sh.getLastRow() - 1; if (n < 1) return;
+  const r = sh.getRange(2, 1, n, 8).getDisplayValues().find(x => x[0] === dev); if (!r || !r[2]) return;
+  seenAdd_([id], r[2], '📱 إشعار التلفون · ' + devName_(r[7]));
+}
 function notifSent_() {
   const sh = notifSheet_(); const n = sh.getLastRow() - 1; if (n < 1) return [];
   const rows = sh.getRange(2, 1, n, 6).getValues().filter(r => String(r[5]).indexOf('manual') === 0 && String(r[3]));
   const ss = SpreadsheetApp.openById(MONEY_ID).getSheetByName(SEEN_TAB); const k = ss ? ss.getLastRow() - 1 : 0;
-  const seen = k > 0 ? ss.getRange(2, 1, k, 2).getDisplayValues() : [];
-  return rows.slice(-50).reverse().map(r => { const id = String(r[0]); const rec = notifRecipients_(String(r[2])); const by = seen.filter(x => x[0] === id).map(x => x[1]);
+  const seen = k > 0 ? ss.getRange(2, 1, k, 4).getValues() : [];
+  return rows.slice(-50).reverse().map(r => { const id = String(r[0]); const rec = notifRecipients_(String(r[2])); const sr = seen.filter(x => String(x[0]).replace(/^'/, '') === id), by = sr.map(x => String(x[1]));
+    const det = sr.filter(x => rec.indexOf(String(x[1])) >= 0).map(x => ({ name: String(x[1]), t: x[2] instanceof Date ? x[2].getTime() : 0, src: String(x[3] || '🔔 جرس البرنامج') }));
     return { id: id, t: r[1] instanceof Date ? r[1].getTime() : Number(id.slice(0, 13)), to: String(r[2]), text: String(r[3]).replace(/^📢 /, ''), pin: String(r[5]) === 'manual-pin',
-      seen: rec.filter(x => by.indexOf(x) >= 0), notSeen: rec.filter(x => by.indexOf(x) < 0) }; });
+      seen: rec.filter(x => by.indexOf(x) >= 0), notSeen: rec.filter(x => by.indexOf(x) < 0), seenD: det }; });
 }
 function notifEdit_(p) {
   const sh = notifSheet_(); const n = sh.getLastRow() - 1; if (n < 1) throw new Error('ماكو إشعارات');
