@@ -383,7 +383,7 @@ function saveReceipt_(d, role) {
           const tag = own === 'promo' ? 'تجديد اشتراك' : 'تعديل: ' + mine.join(' + ');
           const cell = fs.getRange(row, dayCol_(fs, parts[2]));
           const old = String(cell.getDisplayValue() || '').trim();
-          if (own === 'promo') renewRow_(fs, row, parts[2], tag, old, cell, U.followUpd);
+          if (own === 'promo') { renewRow_(fs, row, parts[2], tag, old, cell, U.followUpd); const nr = moveToSecEnd_(fs, row); if (nr !== row) { U.followUpd.row = nr; U.followUpd.moved = row; } }
           else cell.setValue(old ? old + ' \\ ' + tag : tag);
           note = ' + «' + tag + '» بيوم ' + month + '-' + parts[2];
         }
@@ -824,7 +824,7 @@ function cancelReceipt_(p) {
       }
       if (U.followUpd) { const f = U.followUpd; const row = findFollowRow_(fs, f.co, f.ph, f.row);
         if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg);
-          (f.cells || []).forEach(c => fs.getRange(row, c[0]).setValue(c[1])); if (f.exp != null && f.expCleared) fs.getRange(row, cols_(fs)).setValue("'" + f.exp); try { paintRowEnds_(fs, row); } catch (e) {} out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
+          (f.cells || []).forEach(c => fs.getRange(row, c[0]).setValue(c[1])); if (f.exp != null && f.expCleared) fs.getRange(row, cols_(fs)).setValue("'" + f.exp); try { paintRowEnds_(fs, row); } catch (e) {} if (f.moved && f.moved < row) try { fs.moveRows(fs.getRange(row, 1, 1, fs.getMaxColumns()), f.moved); } catch (e) {} out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
         else out.push('المتابعة ← ما لكيت سطر العميل، صلحه بيدك'); }
       if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); } }
     } else if (!U) out.push('المتابعة ← هذا وصل قديم قبل سجل التراجع، صلح سطر المتابعة بيدك إذا انضاف');
@@ -1332,6 +1332,15 @@ function notifEdit_(p) {
 
 // ---- تجديد اشتراك عميل قديم: الأحمر يصير أبيض، وانتهاء اليوم يتبدل لتجديد اشتراك ----
 const splitCell_ = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
+// تجديد اشتراك: السطر ينتقل لآخر قسم الموظفة (بملاحظاته وألوانه)
+function moveToSecEnd_(fs, row) {
+  const L = lay_(fs), v = fs.getRange(1, 1, fs.getLastRow(), 8).getDisplayValues();
+  let last = row - 1; // index (0-based) لآخر سطر مكتوب بالقسم
+  for (let k = row; k < v.length; k++) { if (isHdr_(v[k])) break; if (v[k].slice(0, 7).some(x => String(x).trim())) last = k; }
+  if (last <= row - 1 || row < L.first) return row;
+  fs.moveRows(fs.getRange(row, 1, 1, fs.getMaxColumns()), last + 2); SpreadsheetApp.flush();
+  return last + 1;
+}
 function renewRow_(fs, row, today, tag, old, cell, U) {
   const dv = fs.getRange(row, lay_(fs).d0, 1, 31).getDisplayValues()[0];
   U.cells = []; let todayVal = null;
