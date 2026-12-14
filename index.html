@@ -828,6 +828,9 @@ const MONEY26 = '1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY';
 const periodYear = () => { const d = new Date(); return (d.getMonth() === 11 && d.getDate() >= 28) ? d.getFullYear() + 1 : d.getFullYear(); };
 const MONEY = {id: MONEY26, tab: 'شهر ' + periodMonth(), y: periodYear()};
 let moneyIds = null; // {2026: id, 2027: id}
+// شيت المتابعة ينقرا مرة وحدة ويتشارك بين الرئيسية وصفحة المتابعة (دقيقة)
+let FROWS = null;
+function followRows(fresh){ if (fresh || !FROWS || Date.now() - FROWS.t > 60000) { const p = call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:AN3000`}).then(values); FROWS = {t: Date.now(), p}; p.catch(() => { FROWS = null; }); } return FROWS.p; }
 async function moneyIdOf(y){ if (!moneyIds) { const j = await api('tabs', {year: 2026}); moneyIds = {2026: j.id}; if ((j.years || []).includes(2027)) moneyIds[2027] = (await api('tabs', {year: 2027})).id; } if (!moneyIds[y]) throw {message: 'ملف خاص جدا ' + y + ' مو مربوط'}; return moneyIds[y]; }
 const FOLLOW = {id:'183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c', tab:'متابعة', sheetId:821631803};
 let FM = 12, FY = 2026; // شهر وسنة ملف المتابعة الحالي (يجي من الخادم)
@@ -1110,7 +1113,7 @@ $('f').addEventListener('submit', async (ev) => {
       pay: payMode ? {rows: oweHits.map(d => ({row: d.row, co: d.co, cl: d.cl, iqd: d.iqd}))} : null,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
     done.push(...res.result.done); dbLoaded = false;
-    clLoaded = false;
+    clLoaded = false; FROWS = null;
     savedOnce = true; ['toMoney', 'toFol', 'toDebt'].forEach(id => { $(id).checked = true; });
     showMsg('ok', 'انحفظ الوصل:\n' + (done.length ? done.join('\n') : 'بسجل الوصولات بس'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();
@@ -1157,7 +1160,7 @@ async function loadHome(){
     });
   } catch (e) { txt($('last'), ''); $('last').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
   try {
-    const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:H3000`}));
+    const rows = await followRows();
     const isHdr = (r) => r && !String(r[0] || '').trim() && !String(r[2] || '').trim() && String(r[4] || '').trim();
     const sec = []; let cur = null;
     rows.forEach(r => { if (isHdr(r)) { cur = {name: String(r[4]).replace('ترويج', '').replace('البرمجة+الحسابات', 'البرمجة والحسابات').trim(), n: 0}; sec.push(cur); } else if (cur && r && String(r[0] || '').trim() && Number(String(r[5] || '').split(/[\\/]/)[0]) === FM) cur.n++; });
@@ -1170,7 +1173,7 @@ async function loadHome(){
     });
   } catch (e) { txt($('staffc'), ''); $('staffc').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
-$('refresh').addEventListener('click', loadHome);
+$('refresh').addEventListener('click', () => { FROWS = null; loadHome(); });
 
 // ---------- متابعة العملاء ----------
 let clients = [], clLoaded = false, clShown = 60, clStat = '', clColor = '', cur = null;
@@ -1205,7 +1208,7 @@ async function loadClients(){
   if (!mcp) return;
   clLoaded = true; $('clList').textContent = ''; $('clList').append(Object.assign(document.createElement('div'), {className:'empty', textContent:'جاري التحميل…'}));
   try {
-    const rows = values(await call('get_values', {spreadsheetId: FOLLOW.id, range: `'${FOLLOW.tab}'!A1:AN3000`}));
+    const rows = await followRows();
     const isHdr = (r) => r && !String(r[0] || '').trim() && !String(r[2] || '').trim() && String(r[4] || '').trim();
     let sec = ''; clients = [];
     // شكل الملف: سطر «اسم الشركة» + أول عمود يوم (مثل 12-1) — ملف 12 بيه «تأكيد الهوية»، وملف 1/2027 بدونه
@@ -1433,7 +1436,7 @@ function showInvoice(r, x){
       cb.disabled = true; cb.textContent = 'جاري الإلغاء…';
       const d = Number($('tdDay').value) || todayD().d;
       try { const res = (await api('cancelReceipt', {iso: isoOf(d), no: (x.inv && x.inv.no) || '', br: x.br, row: x.row, name: x.name})).result;
-        msg.className = 'msg ok'; msg.textContent = 'انلغى الوصل ✓\n' + (res.done || []).join('\n'); msg.style.whiteSpace = 'pre-line'; cb.remove(); clLoaded = false; dbLoaded = false; setTimeout(loadReceiptsDay, 2500); }
+        msg.className = 'msg ok'; msg.textContent = 'انلغى الوصل ✓\n' + (res.done || []).join('\n'); msg.style.whiteSpace = 'pre-line'; cb.remove(); clLoaded = false; FROWS = null; dbLoaded = false; setTimeout(loadReceiptsDay, 2500); }
       catch (e) { cb.disabled = false; delete cb.dataset.sure; cb.classList.remove('sure'); cb.textContent = 'إلغاء الوصل'; msg.className = 'msg err'; msg.textContent = errText(e); }
     });
     w.append(cb, msg);
@@ -2525,12 +2528,13 @@ function applyRole(){
 }
 async function doLogin(pin){
   PIN = pin; alertGone.done = false; const j = await api('login');
+  if (j.money) moneyIds = j.money; // ملفات خاص جدا توصل ويه الدخول (بدون طلبات إضافية)
   ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}
   $('login').hidden = true; applyRole(); setUnlocked(ROLE === 'admin'); nfStart();
-  clLoaded = false; dbLoaded = false; route();
+  clLoaded = false; FROWS = null; dbLoaded = false; route();
 }
 $('loginF').addEventListener('submit', async (ev) => {
   ev.preventDefault(); const pin = $('loginPin').value.trim(); if (!pin) return;
