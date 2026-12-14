@@ -148,6 +148,8 @@ button,input,select{font:inherit;color:inherit}
 <div class="kpi"><span>اونلاين (تحويلات)</span><b id="k-online">…</b><div class="bar"><i id="b-online" style="background:#2FA57A;width:0"></i></div><small id="c-online"></small></div>
 <div class="kpi"><span>الصرفيات</span><b id="k-exp">…</b><small>قاصة + بطاقة</small></div>
 </div>
+<div class="panel" id="lapP" hidden style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0" id="lapH">🔁 عملاء ما جددوا</h2><small style="color:var(--mute)">انتهى اشتراكهم من 7 أيام أو أكثر وما جددوا</small></div><div id="lapL" style="display:flex;flex-direction:column;gap:8px"></div></div>
+<style>.lapS{font-weight:800;font-size:14px;color:var(--brown,#B0602E);margin-top:6px}.lapR{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:start}.lapR.dn{opacity:.6}.lapR div{display:flex;flex-direction:column;gap:2px;min-width:0}.lapR small{color:var(--mute);font-size:13px}.lapR .acts2{display:flex;flex-direction:row;gap:6px;align-items:center}</style>
 <div class="panels">
 <div class="panel" hidden style="display:none"><h2>آخر الوصولات</h2><div id="last"><div class="empty">جاري التحميل…</div></div></div>
 <div class="panel" style="grid-column:1/-1"><h2>عملاء الشهر حسب الموظفة</h2><p style="margin:0;font-size:13px;color:var(--mute)">العملاء اللي تاريخهم بشهر 12 بشيت المتابعة</p><div id="staffc" style="display:flex;flex-direction:column;gap:12px"><div class="empty">جاري التحميل…</div></div></div>
@@ -1227,7 +1229,7 @@ async function loadClients(){
       ch.append(b);
     });
     $('clSub').textContent = 'من شيت ' + fmName() + ' – ' + clients.length + ' عميل';
-    renderClients(); loadColors(); renderToday(); initDaily();
+    renderClients(); loadColors(); renderToday(); initDaily(); renderLapsed();
   } catch (e) { clLoaded = false; $('clList').textContent = ''; $('clList').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 
@@ -1753,6 +1755,7 @@ function route(){
   if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON)) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
   if (r !== 'att') attStopAll();
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
+  if (r === 'home' && (ROLE === 'admin' || ROLE === 'office')) { if (!clLoaded && mcp) loadClients(); else renderLapsed(); }
   ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if (r === 'clients') rollCheck();
@@ -2410,6 +2413,43 @@ const QUOTES = ['كل يوم فرصة جديدة حتى نكون أحسن من �
   'قاف تكبر بيكم، وإنتو سر نجاحها 🌟', 'الشغل الحلو يحجي عن صاحبه بدون ما يحجي 👌', 'خطوة صغيرة كل يوم تسوي فرق كبير 🚀', 'العميل الراضي أحسن إعلان إلنا 🤝',
   'الفريق الواحد يوصل أبعد من أي شخص لحاله 🫶', 'ابتسامتك أول شي يشوفه العميل، خليها حلوة 😊', 'التميّز عادة مو حدث 🏆', 'الالتزام هو اللي يحوّل الحلم لحقيقة ⏰',
   'الفكرة الحلوة تستاهل تنتعب عليها 💡', 'قيمتك بشغلك، وشغلك يبين قيمتك 💼', 'كل عميل قصة نجاح جديدة نكتبها سوا 📈', 'اليوم يوم حلو حتى نسوي شي يفرحنا 🌈'];
+// ---------- عملاء ما جددوا (الرئيسية: المدير وايلاف والإداريات) ----------
+const LAP_DAYS = 7;
+const FEED_MSG = (c) => 'هلا بيك أستاذ ' + (c.cl || '') + ' 🌷\nنتمنى تكون مرتاح ويه خدمات قاف لـ «' + (c.co || c.cl || '') + '».\nيهمنا نسمع رأيك: شلون جانت الخدمة؟ وإذا عندك أي ملاحظة كلنا حتى نطور.\nوإذا حاب تجدد اشتراكك، إحنا بالخدمة.';
+function lapList(){
+  const t = todayD(), upto = t.m === FM ? t.d : 31; const out = [];
+  clients.forEach(c => {
+    const days = c.days || []; if (days.some(v => String(v).includes(HANDED))) return;
+    let le = 0, rem = 0; days.forEach((v, k) => { if (splitNote(v).includes(ENDT)) le = k + 1; });
+    if (!le || le <= lastRenew(c) || upto - le < LAP_DAYS) return;
+    days.forEach((v, k) => { if (k + 1 > le && splitNote(v).includes(REMIND)) rem = k + 1; });
+    out.push({c, le, ago: upto - le, done: !!rem && upto - rem < 7});
+  });
+  return out;
+}
+function renderLapsed(){
+  const P = $('lapP'); if (!P) return; if (!(ROLE === 'admin' || ROLE === 'office') || !clLoaded) { P.hidden = true; return; }
+  const host = ROLE === 'admin' ? document.querySelector('#homeBody .kpis') : document.querySelector('#v-welcome .wbox'); if (host && P.previousElementSibling !== host) host.after(P);
+  if (ROLE !== 'admin') P.style.cssText = 'gap:10px;max-width:760px;width:100%;margin:22px auto 0';
+  const list = lapList(); P.hidden = false; txt($('lapH'), '🔁 عملاء ما جددوا (' + list.length + ')');
+  const L = $('lapL'); L.textContent = '';
+  if (!list.length) { L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو عملاء منتهين وما جددوا 👌'})); return; }
+  const secs = [...new Set(list.map(x => x.c.sec || '—'))];
+  secs.forEach(sec => {
+    L.append(Object.assign(document.createElement('div'), {className: 'lapS', textContent: sec}));
+    list.filter(x => (x.c.sec || '—') === sec).sort((a, b) => (a.done - b.done) || (b.ago - a.ago)).forEach(x => {
+      const c = x.c, r = document.createElement('div'); r.className = 'lapR' + (x.done ? ' dn' : '');
+      const info = document.createElement('div'); info.append(Object.assign(document.createElement('b'), {textContent: (c.co || c.cl) + (c.co && c.cl ? ' – ' + c.cl : '')}));
+      info.append(Object.assign(document.createElement('small'), {textContent: 'انتهى ' + FM + '/' + x.le + ' · صارله ' + x.ago + ' يوم · ' + (c.work || '—') + (c.staff ? ' · ' + c.staff : '')}));
+      const acts = document.createElement('div'); acts.className = 'acts2'; acts.append(waBtn(c.ph, FEED_MSG(c), 'واتساب'));
+      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn ghost'; ok.style.cssText = 'min-height:34px;font-size:13px;padding:4px 12px'; ok.textContent = x.done ? 'تم التواصل ✓' : '✓ تواصلنا'; ok.disabled = x.done;
+      ok.addEventListener('click', async () => { const t = todayD(); if (t.m !== FM) return; ok.disabled = true; ok.textContent = '…';
+        try { const res = (await api('saveNote', {row: c.row, co: c.co, ph: c.ph, day: t.d, note: REMIND})).result; c.days[t.d - 1] = res.value; c.notes = c.days.map((v, k) => ({d: k + 1, v})).filter(v => v.v); renderLapsed(); }
+        catch (e) { ok.disabled = false; ok.textContent = '✓ تواصلنا'; alert(errText(e)); } });
+      acts.append(ok); r.append(info, acts); L.append(r);
+    });
+  });
+}
 function renderWelcome(){
   const n = USERNAME || ''; const male = MALE.includes(n.split(' ')[0]);
   txt($('wHello'), 'هلا ' + (n || 'بيك') + '، ' + (male ? 'نورت' : 'نورتي') + ' شركة قاف 🌟');
