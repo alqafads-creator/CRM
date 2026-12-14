@@ -182,6 +182,8 @@ button,input,select{font:inherit;color:inherit}
 <div class="hhead">
 <div><h1 style="margin:0;font-size:28px">متابعة العملاء</h1><p id="clSub">من شيت المتابعة</p></div>
 <span id="clRefresh" hidden></span></div>
+<div class="panel" id="rollP" hidden style="border:2px solid #B05E2D;gap:10px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div><h2 style="margin:0" id="rollH">📋 جهّز متابعة الشهر الجديد</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="rollSub"></p></div>
+<button class="btn" type="button" id="rollGo">عرض اللي راح ينتقل</button></div><div id="rollBody" hidden style="display:flex;flex-direction:column;gap:8px;font-size:14px"></div><p class="msg" id="rollMsg" role="status" style="margin:0"></p></div>
 <a class="big" id="clSheetLink" hidden style="margin:0 auto;min-height:170px" href="https://docs.google.com/spreadsheets/d/183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c/edit?gid=821631803" target="_blank" rel="noopener">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M3 15h18M9 3v18"></path></svg>
 <b>الانتقال إلى المتابعة</b><small>يفتح شيت المتابعة بـ Google Sheets</small>
@@ -1753,6 +1755,7 @@ function route(){
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
   ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
+  if (r === 'clients') rollCheck();
   if (r === 'clients') requestAnimationFrame(() => { dwFix(); fz1Fix(); });
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
@@ -1974,6 +1977,41 @@ async function loadMySlip(){
 
 
 const isBoss = () => ROLE === 'admin' || ROLE === 'manager';
+// ---------- نقل المتابعة للشهر الجديد (من 28 لحد 2، للمدير وإيلاف) ----------
+let ROLL = null;
+async function rollCheck(){
+  const P = $('rollP'); if (ROLE !== 'admin') { P.hidden = true; return; }
+  try { ROLL = (await api('rollState')).roll; } catch (_) { P.hidden = true; return; }
+  if (!ROLL || !ROLL.show) { P.hidden = true; return; } P.hidden = false;
+  txt($('rollH'), '📋 جهّز متابعة شهر ' + ROLL.T.m + ' / ' + ROLL.T.y);
+  txt($('rollSub'), ROLL.locked ? '✓ انتقلت بتاريخ ' + ROLL.done + '. الشهر الجديد بدا، فالنقل مقفول حتى ما ينمسح شغله.'
+    : ROLL.done ? '✓ انتقلت بتاريخ ' + ROLL.done + '. تكدر تعيده لحد آخر يوم بالشهر (يمسح ملف الشهر الجديد وينقل من جديد بآخر شكل).'
+    : 'الزر يطلع من يوم 28 لحد يوم 2. الأفضل تنقل آخر يوم بالليل، حتى يدخل كل اللي انضاف وجدد.');
+  $('rollGo').hidden = ROLL.locked; $('rollGo').textContent = ROLL.done ? 'إعادة النقل' : 'عرض اللي راح ينتقل';
+}
+document.addEventListener('DOMContentLoaded', () => {
+  $('rollGo').addEventListener('click', async () => {
+    const B = $('rollBody'), go = $('rollGo'); go.disabled = true; $('rollMsg').textContent = '';
+    try {
+      const p = (await api('rollPreview')).roll; B.textContent = ''; B.hidden = false;
+      const line = (t, st) => { const d = document.createElement('div'); d.textContent = t; if (st) d.style.cssText = st; B.append(d); return d; };
+      line('✅ ينتقل ' + p.total + ' عميل لملف شهر ' + p.T.m + (p.hasTarget ? ' (الملف موجود ومربوط)' : ' (راح يتسوى ملف جديد «' + p.T.m + ' / ' + p.T.y + '» ويتشارك وياكم)'), 'font-weight:800');
+      p.bySec.forEach(x => line('• ' + x.sec + ': ' + x.n));
+      line('🔴 ما ينتقلون (' + p.red.length + '):', 'font-weight:800;margin-top:6px;color:#B42318');
+      if (!p.red.length) line('ماكو'); p.red.forEach(x => line('• ' + (x.co || x.cl) + (x.cl && x.co ? ' – ' + x.cl : '') + ' · ' + x.sec + ' · ' + x.why));
+      line('⏰ انتهاء اشتراك يطيح بشهر ' + p.T.m + ' (' + p.ends.length + '):', 'font-weight:800;margin-top:6px');
+      if (!p.ends.length) line('ماكو'); p.ends.forEach(x => line('• ' + x.co + ' يوم ' + x.day));
+      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn'; ok.style.cssText = 'margin-top:8px;align-self:flex-start'; ok.textContent = (p.done ? 'نفذ إعادة النقل' : 'نفذ النقل') + ' (' + p.total + ' عميل)';
+      ok.addEventListener('click', async () => { ok.disabled = true; ok.textContent = 'جاري النقل…';
+        try { const r = (await api('rollDo')).roll; B.textContent = ''; B.hidden = true; $('rollMsg').className = 'msg ok';
+          $('rollMsg').textContent = '✓ تجهزت متابعة شهر ' + r.T.m + ': انتقل ' + r.total + ' عميل، و' + r.red.length + ' أحمر ما انتقل.' + (r.created ? ' انسوى ملف جديد' + (r.shared ? ' وانشارك ويه: ' + r.shared : '') + '.' : '') + ' يشتغل بالبرنامج من يوم 1.';
+          rollCheck(); }
+        catch (e) { ok.disabled = false; ok.textContent = 'نفذ النقل'; $('rollMsg').className = 'msg err'; $('rollMsg').textContent = errText(e); } });
+      B.append(ok);
+    } catch (e) { $('rollMsg').className = 'msg err'; $('rollMsg').textContent = errText(e); }
+    finally { go.disabled = false; }
+  });
+});
 
 // ---------- بصمة الحضور ----------
 let ATT = null, attStream = null, attLoop = 0, attQrT = 0, attKeyObj = null, attIpC = null, attBusy = false;

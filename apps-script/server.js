@@ -53,6 +53,9 @@ function doPost(e) {
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_() }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
+    if (a === 'rollState') { need_(role, 'admin'); return out_({ ok: true, roll: rollState_() }); }
+    if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
+    if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
     if (a === 'salNets') { need_(role, 'admin'); return out_({ ok: true, staff: salNets_(Number(p.month)) }); }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
@@ -204,6 +207,73 @@ function paintEnd_(sh, row, d) {
 function unpaintEnd_(sh, row, d) {
   const c = sh.getRange(row, dayCol_(sh, d)); const parts = String(c.getDisplayValue() || '').split(' \\ ').map(x => x.trim()).filter(x => x && x !== END_TXT);
   c.setValue(parts.join(' \\ ')).setBackground(null).setFontColor(null).setFontWeight(null);
+}
+// ================= نقل المتابعة للشهر الجديد (زر من 28 لحد 2) =================
+const ymOf_ = (y, m) => y + '-' + String(m).padStart(2, '0');
+function followIdFor_(ym) { return cfg_()['follow:' + ym] || (ym === '2026-12' ? FOLLOW_ID : ''); }
+function rollState_() {
+  const t = new Date(), d = Number(fmt_(t, 'd')), y = Number(fmt_(t, 'yyyy')), m = Number(fmt_(t, 'M'));
+  let S, T; if (d >= 28) { S = { y: y, m: m }; T = m === 12 ? { y: y + 1, m: 1 } : { y: y, m: m + 1 }; }
+  else if (d <= 2) { T = { y: y, m: m }; S = m === 1 ? { y: y - 1, m: 12 } : { y: y, m: m - 1 }; }
+  else return { show: false };
+  const sk = ymOf_(S.y, S.m), tk = ymOf_(T.y, T.m), done = cfg_()['roll:' + tk] || '';
+  return { show: true, S: S, T: T, sk: sk, tk: tk, src: followIdFor_(sk), tgt: followIdFor_(tk), done: done, locked: d <= 2 && !!done };
+}
+function rollNotify_() {
+  const st = rollState_(); if (!st.show || st.done || cfg_()['roll_n:' + st.tk]) return;
+  cfgSet_('roll_n:' + st.tk, fmt_(new Date(), 'yyyy-MM-dd HH:mm'));
+  notify_('boss', '📋 صار وقت تجهيز متابعة شهر ' + st.T.m + '. افتح «متابعة العملاء» واضغط «جهّز متابعة الشهر الجديد» (الأفضل آخر يوم بالليل).', '#clients');
+}
+// يقرا ملف الشهر الحالي ويقرر شنو ينتقل؛ do=true ينفّذ
+function rollPlan_(doIt) {
+  const st = rollState_(); if (!st.show) throw new Error('زر النقل يشتغل من يوم 28 لحد يوم 2 بس');
+  if (!st.src) throw new Error('ما لكيت ملف متابعة شهر ' + st.S.m);
+  if (doIt && st.locked) throw new Error('الشهر الجديد بدا والنقل صار سابقاً. ما أعيده حتى ما ينمسح شغل الشهر الجديد.');
+  const ps = SpreadsheetApp.openById(st.src).getSheetByName(FOLLOW_TAB); if (!ps) throw new Error('ما لكيت تبويب «متابعة» بملف شهر ' + st.S.m);
+  const PL = lay_(ps), last = ps.getLastRow(); if (last < PL.first) throw new Error('ملف شهر ' + st.S.m + ' فارغ');
+  const v = ps.getRange(PL.first, 1, last - PL.first + 1, PL.cols).getDisplayValues(), bg = ps.getRange(PL.first, 1, last - PL.first + 1, 1).getBackgrounds();
+  const out = [], red = [], ends = [], cnt = {}; let sec = '';
+  v.forEach((r, i) => {
+    if (isHdr_(r)) { sec = String(r[4]).trim(); out.push({ hdr: sec, bg: bg[i][0] }); return; }
+    if (!r.slice(0, 7).some(x => String(x).trim())) return;
+    const days = r.slice(PL.d0 - 1, PL.d0 + 30); let lastEnd = 0, lastRen = 0, handed = false;
+    days.forEach((x, k) => { const t = String(x); if (t.includes('تم تسليم الحساب')) handed = true; if (t.includes(END_TXT)) lastEnd = k + 1; if (t.includes('تجديد اشتراك')) lastRen = k + 1; });
+    const b = String(bg[i][0] || '').toLowerCase(), who = { co: r[0], cl: r[2], sec: sec };
+    if (handed) { red.push(Object.assign(who, { why: 'تم تسليم الحساب' })); return; }
+    if (lastEnd > lastRen) { red.push(Object.assign(who, { why: 'منتهي اشتراكه بدون تجديد' })); return; }
+    if (b === '#ff0000' || b === HAND_BG.toLowerCase()) { red.push(Object.assign(who, { why: 'سطره أحمر' })); return; }
+    const e = String(r[PL.cols - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/); const endDay = e && Number(e[1]) === st.T.m ? Number(e[2]) : 0;
+    if (endDay) ends.push({ co: r[0] || r[2], day: endDay });
+    out.push({ vals: r.slice(0, 7), bg: bg[i][0], endDay: endDay, exp: endDay ? r[PL.cols - 1] : '' }); cnt[sec] = (cnt[sec] || 0) + 1;
+  });
+  const plan = { S: st.S, T: st.T, done: st.done, locked: st.locked, hasTarget: !!st.tgt, total: out.filter(x => !x.hdr).length, bySec: Object.keys(cnt).map(k => ({ sec: k, n: cnt[k] })), red: red, ends: ends };
+  if (!doIt) return plan;
+  // الملف الهدف: الموجود والمربوط، وإلا ملف جديد بنفس الشكل ويتشارك ويه نفس الناس
+  let tss, created = false, shared = '';
+  if (st.tgt) tss = SpreadsheetApp.openById(st.tgt);
+  else {
+    tss = SpreadsheetApp.create(st.T.m + ' / ' + st.T.y); created = true; const sh0 = tss.getSheets()[0].setName(FOLLOW_TAB);
+    if (sh0.getMaxColumns() < 39) sh0.insertColumnsAfter(sh0.getMaxColumns(), 39 - sh0.getMaxColumns());
+    sh0.getRange(1, 1, 1, 39).setValues([['اسم الشركة', 'التحويل', 'اسم العميل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'اسم الموضفة'].concat(Array.from({ length: 31 }, (_, k) => st.T.m + '-' + (k + 1)), ['تاريخ الانتهاء'])]).setFontWeight('bold');
+    sh0.setFrozenRows(1); sh0.setFrozenColumns(7); try { sh0.setRightToLeft(true); } catch (e) {}
+    try { const own = SpreadsheetApp.openById(st.src).getOwner(); const ow = own ? own.getEmail() : ''; const eds = SpreadsheetApp.openById(st.src).getEditors().map(u => u.getEmail()).filter(x => x && x !== ow); if (eds.length) tss.addEditors(eds); shared = eds.join('، '); } catch (e) { shared = 'ما قدرت أشاركه: ' + e.message; }
+  }
+  const ns = tss.getSheetByName(FOLLOW_TAB); if (!ns) throw new Error('ملف الشهر الجديد ما بيه تبويب «متابعة»');
+  delete LAY_[tss.getId() + '|' + ns.getSheetId()]; const L = lay_(ns);
+  const need = L.first - 1 + out.length + 5; if (ns.getMaxRows() < need) ns.insertRowsAfter(ns.getMaxRows(), need - ns.getMaxRows());
+  if (ns.getMaxRows() >= L.first) ns.getRange(L.first, 1, ns.getMaxRows() - L.first + 1, ns.getMaxColumns()).clear();
+  if (out.length) {
+    const W = L.cols, vals = [], bgs = [], fcs = [], fws = [];
+    out.forEach(o => {
+      const row = Array(W).fill(''), b = Array(W).fill(o.bg || '#ffffff'), fc = Array(W).fill('#000000'), fw = Array(W).fill(o.hdr ? 'bold' : 'normal');
+      if (o.hdr) row[4] = o.hdr; else { o.vals.forEach((x, k) => { row[k] = x; }); if (o.endDay) { const c = L.d0 - 1 + o.endDay - 1; row[c] = END_TXT; b[c] = END_BG; fc[c] = '#ffffff'; fw[c] = 'bold'; row[W - 1] = o.exp; } }
+      vals.push(row); bgs.push(b); fcs.push(fc); fws.push(fw);
+    });
+    const rg = ns.getRange(L.first, 1, out.length, W); rg.setNumberFormat('@').setValues(vals); rg.setBackgrounds(bgs).setFontColors(fcs).setFontWeights(fws);
+  }
+  cfgSet_('follow:' + st.tk, tss.getId()); cfgSet_('roll:' + st.tk, fmt_(new Date(), 'yyyy-MM-dd HH:mm'));
+  notify_('boss', '📋 تجهزت متابعة شهر ' + st.T.m + ': ' + plan.total + ' عميل انتقل، و' + red.length + ' أحمر ما انتقل.', '#clients');
+  return Object.assign(plan, { did: true, created: created, shared: shared, url: tss.getUrl(), done: cfg_()['roll:' + st.tk] });
 }
 function carryOne_(ns, key, d) { // key = [co, br, cl, ph] من ملف الشهر السابق
   if (!ns) return; const v = ns.getRange(1, 1, ns.getLastRow(), 4).getDisplayValues();
@@ -1278,7 +1348,7 @@ function notifAuto_() {
   } catch (e) {}
 }
 function notifList_(who, role) {
-  notifAuto_(); attAutoSync_(); slipRoll_();
+  notifAuto_(); attAutoSync_(); slipRoll_(); try { rollNotify_(); } catch (e) {}
   const c = CacheService.getScriptCache(); let all = null; const hit = c.get('qaf_notif');
   if (hit) all = JSON.parse(hit);
   else {
