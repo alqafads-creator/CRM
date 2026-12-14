@@ -589,7 +589,7 @@ body.fsm{overflow:hidden}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">ميزانية الشركة</h1><p>من شيت «خاص جدا 2026» – المبالغ بالألف د.ع</p></div>
-<label class="f" style="min-width:150px" id="bgMw" hidden>الشهر<select class="in" id="bgM"></select></label></div>
+<span id="bgMw" hidden style="display:contents"><label class="f" style="min-width:110px">السنة<select class="in" id="bgY"></select></label><label class="f" style="min-width:150px">الشهر<select class="in" id="bgM"></select></label></span></div>
 <a class="big" style="margin:0 auto;min-height:170px" href="https://docs.google.com/spreadsheets/d/1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY/edit?gid=1262354331" target="_blank" rel="noopener">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-6"></path></svg>
 <b>الانتقال إلى الميزانية</b><small>يفتح شيت «خاص جدا» بـ Google Sheets</small></a>
@@ -617,7 +617,7 @@ body.fsm{overflow:hidden}
 <div class="panel" hidden><h2>الصرفيات</h2><div id="bgExSum" style="display:flex;flex-direction:column;gap:12px"></div></div>
 <div class="exs" id="bgExG" hidden></div>
 <style>.exsal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.exsal>.panel{margin:0}@media(max-width:900px){.exsal{grid-template-columns:minmax(0,1fr)}}</style><div class="exsal"><div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div><div class="panel"><div class="dhead"><h2 id="bgSaH">رواتب الموظفين</h2></div><div style="overflow:auto"><table class="ct" id="bgSaT"></table></div><div class="cbig" id="bgSaS" style="margin-top:10px"></div></div></div>
-<div class="panel"><div class="dhead"><h2>سنة 2026 شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
+<div class="panel"><div class="dhead"><h2 id="bgYH">السنة شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
 <div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div>
 </div>
 </div>
@@ -816,7 +816,12 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 {
 const SRV = 'Google Sheets';
 const periodMonth = (dt) => { const d = dt || new Date(); let m = d.getMonth() + 1; if (d.getDate() >= 28) m = m % 12 + 1; return m; }; // شهر الخاص جدا من 28 إلى 28
-const MONEY = {id:'1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY', tab:'شهر ' + periodMonth()};
+const MONEY26 = '1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY';
+// السنة المالية: من 28/12 الشهر = 1 من السنة الجاية
+const periodYear = () => { const d = new Date(); return (d.getMonth() === 11 && d.getDate() >= 28) ? d.getFullYear() + 1 : d.getFullYear(); };
+const MONEY = {id: MONEY26, tab: 'شهر ' + periodMonth(), y: periodYear()};
+let moneyIds = null; // {2026: id, 2027: id}
+async function moneyIdOf(y){ if (!moneyIds) { const j = await api('tabs', {year: 2026}); moneyIds = {2026: j.id}; if ((j.years || []).includes(2027)) moneyIds[2027] = (await api('tabs', {year: 2027})).id; } if (!moneyIds[y]) throw {message: 'ملف خاص جدا ' + y + ' مو مربوط'}; return moneyIds[y]; }
 const FOLLOW = {id:'183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c', tab:'متابعة', sheetId:821631803};
 let FM = 12, FY = 2026; // شهر وسنة ملف المتابعة الحالي (يجي من الخادم)
 const fmName = () => '«' + FM + '- ' + FY + '»';
@@ -1115,6 +1120,7 @@ function txt(el, t){ el.textContent = t; }
 async function loadHome(){
   if (!mcp) { txt($('last'), ''); $('last').append(Object.assign(document.createElement('div'), {className:'empty', textContent:'سجّل دخول برمز الإدارة.'})); return; }
   try {
+    MONEY.id = await moneyIdOf(MONEY.y);
     const rows = ledger(values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${MONEY.tab}'!A3:P400`})));
     const sums = {}, counts = {}, list = []; let exp = 0;
     for (const k in BLOCKS) { sums[k] = 0; counts[k] = 0; }
@@ -1585,16 +1591,16 @@ $('dbMore').addEventListener('click', () => { dbShown += 40; renderDebts(); });
 
 // ---------- الميزانية ----------
 function ledger(rows){ const out = []; for (const r of rows) { if (r && String(r[1] || '').trim() === 'المجموع الكلي') break; out.push(r || []); } return out; }
-let tabs = null, bgCache = {}, bgYearDone = false;
-async function monthTabs(){
-  if (tabs) return tabs;
-  const sh = ((await api('tabs')).tabs || []).map(t => ({properties: {title: t}}));
-  tabs = sh.map(x => x.properties.title).map(t => ({t, m: Number((t.match(/شهر\s*(\d+)/) || [])[1])})).filter(x => x.m).sort((a, b) => a.m - b.m);
-  return tabs;
+let tabs = {}, bgCache = {}, bgYearDone = false, BGY = periodYear(), bgYears = [2026];
+async function monthTabs(y){
+  y = y || BGY; if (tabs[y]) return tabs[y];
+  const j = await api('tabs', {year: y}); bgYears = j.years || bgYears;
+  tabs[y] = (j.tabs || []).map(t => ({t, m: Number((t.match(/شهر\s*(\d+)/) || [])[1])})).filter(x => x.m).sort((a, b) => a.m - b.m);
+  return tabs[y];
 }
-async function monthData(t){
-  if (bgCache[t]) return bgCache[t];
-  const all = values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${t}'!A1:P400`}));
+async function monthData(t, y){
+  y = y || BGY; const ck = y + '|' + t; if (bgCache[ck]) return bgCache[ck];
+  const all = values(await call('get_values', {spreadsheetId: await moneyIdOf(y), range: `'${t}'!A1:P400`}));
   const rows = ledger(all.slice(2));
   const inc = {zayouna: 0, mansour: 0, online: 0}, ex1 = [], ex2 = [], rec = {zayouna: [], mansour: [], online: []};
   let sec2 = '';
@@ -1605,15 +1611,19 @@ async function monthData(t){
     const l2 = String(r[10] || '').trim(), a2 = pnum(r[11]); if (l2 && !a2) sec2 = l2; else if (l2 && a2) ex2.push({l: l2, a: a2, s: sec2});
   });
   const d = {inc, rec, ex1, ex2, tin: inc.zayouna + inc.mansour + inc.online, tout: ex1.reduce((a, x) => a + x.a, 0) + ex2.reduce((a, x) => a + x.a, 0)};
-  bgCache[t] = d; return d;
+  bgCache[ck] = d; return d;
 }
 const sgn = (n) => (n < 0 ? '−' : '') + fk(Math.abs(n));
+async function bgFillMonths(){ const ts = await monthTabs(BGY), sel = $('bgM'); sel.textContent = ''; ts.forEach(x => sel.append(new Option(x.t, x.t)));
+  const cur = (BGY === periodYear() && ts.find(x => x.m === periodMonth())) || ts[ts.length - 1]; if (cur) sel.value = cur.t; }
 async function budgetGate(){
   const on = unlocked && !!mcp; $('bgLock').hidden = unlocked; $('bgBody').hidden = !on; $('bgMw').hidden = !on;
   if (!on || location.hash !== '#budget') return;
   try {
-    const ts = await monthTabs(); const sel = $('bgM');
-    if (!sel.options.length) { ts.forEach(x => sel.append(new Option(x.t, x.t))); const cur = ts.find(x => x.m === periodMonth()) || ts[ts.length - 1]; sel.value = cur.t; sel.addEventListener('input', renderBudget); }
+    if (!(await monthTabs(2026)) || !bgYears.includes(BGY)) BGY = 2026;
+    const ys = $('bgY'); if (!ys.options.length) { bgYears.forEach(y => ys.append(new Option(String(y), String(y)))); ys.value = String(BGY);
+      ys.addEventListener('input', async () => { BGY = Number(ys.value); $('bgM').textContent = ''; bgYearDone = false; await bgFillMonths(); renderBudget(); loadYear(); }); }
+    if (!$('bgM').options.length) { await bgFillMonths(); $('bgM').addEventListener('input', renderBudget); }
     renderBudget(); if (!bgYearDone) loadYear();
   } catch (e) { txt($('bgYear'), ''); $('bgYear').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
@@ -1673,11 +1683,11 @@ async function renderBudget(){
 const HAND_FROM = '2026-12-13'; let recLogC = null;
 // تاريخ «12/3» → 2026-12-03 حسب شهر التبويب (الشهر المالي من 28 إلى 27)
 function tabDay(t, dstr){ const m = Number((t.match(/\d+/) || [])[0]); const dm = String(dstr || '').match(/^(\d{1,2})\s*[\/\\]\s*(\d{1,2})$/); if (!dm) return '';
-  const mm = Number(dm[1]); const y = (mm === m || m !== 1) ? MONEY_YEAR_ : MONEY_YEAR_ - 1; return y + '-' + String(mm).padStart(2, '0') + '-' + String(Number(dm[2])).padStart(2, '0'); }
+  const mm = Number(dm[1]); const y = (mm === m || m !== 1) ? BGY : BGY - 1; return y + '-' + String(mm).padStart(2, '0') + '-' + String(Number(dm[2])).padStart(2, '0'); }
 async function handMarks(t, d){
   const out = {zayouna: [], mansour: [], online: []};
   let log = []; try { if (!recLogC || Date.now() - recLogC.t > 60000) recLogC = {t: Date.now(), v: (await api('recLog', {})).log || []}; log = recLogC.v; } catch (_) { return out; }
-  const m = Number((t.match(/\d+/) || [])[0]); const per = {from: (m === 1 ? MONEY_YEAR_ - 1 : MONEY_YEAR_) + '-' + String(m === 1 ? 12 : m - 1).padStart(2, '0'), to: MONEY_YEAR_ + '-' + String(m).padStart(2, '0')};
+  const m = Number((t.match(/\d+/) || [])[0]); const per = {from: (m === 1 ? BGY - 1 : BGY) + '-' + String(m === 1 ? 12 : m - 1).padStart(2, '0'), to: BGY + '-' + String(m).padStart(2, '0')};
   const have = {}; log.forEach(r => { const k = r.br + '|' + r.day + '|' + r.k; have[k] = (have[k] || 0) + 1; });
   [['zayouna', 'زيونة'], ['mansour', 'منصور'], ['online', 'اونلاين']].forEach(([k, br]) => d.rec[k].forEach((x, i) => {
     const dm = String(x.d).match(/^(\d{1,2})\s*[\/\\]\s*(\d{1,2})$/); if (!dm || !x.a) return;
@@ -1689,7 +1699,7 @@ async function handMarks(t, d){
   return out;
 }
 async function expTable(t, d){
-  const m = Number((t.match(/\d+/) || [])[0]); const ym = MONEY_YEAR_ + '-' + String(m).padStart(2, '0');
+  const m = Number((t.match(/\d+/) || [])[0]); const ym = BGY + '-' + String(m).padStart(2, '0');
   let log = []; try { log = (await api('expMonth', {ym})).exp || []; } catch (_) {}
   const rows = d.ex1.map(x => ({type: 'قاصة', l: x.l, a: x.a})).concat(d.ex2.filter(x => !x.s).map(x => ({type: 'اونلاين', l: x.l, a: x.a})));
   const tb = $('bgExT'); tb.textContent = ''; txt($('bgExH'), 'صرفيات ' + t);
@@ -1714,9 +1724,8 @@ async function expTable(t, d){
   sal.forEach((x, i) => { const tr = st.insertRow(); [i + 1, x.name, x.dept || '—', x.net == null ? 'ماكو شريط لهالشهر' : fk(x.net)].forEach(v => { tr.insertCell().textContent = v; }); });
   const ok = sal.filter(x => x.net != null); const sb = document.createElement('div'); const ssp = document.createElement('span'); ssp.textContent = 'مجموع الرواتب الصافية (' + ok.length + ' موظف)'; const sbb = document.createElement('b'); sbb.textContent = fk(ok.reduce((a, x) => a + x.net, 0)); sb.append(ssp, sbb); SS.append(sb);
 }
-const MONEY_YEAR_ = 2026;
 async function loadYear(){
-  bgYearDone = true; const box = $('bgYear');
+  bgYearDone = true; const box = $('bgYear'); txt($('bgYH'), 'سنة ' + BGY + ' شهر بشهر');
   try {
     const ts = await monthTabs(); const data = [];
     for (const x of ts) { try { data.push({t: x.t, m: x.m, d: await monthData(x.t)}); } catch (_) {} }

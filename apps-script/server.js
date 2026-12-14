@@ -93,7 +93,8 @@ function doPost(e) {
     }
     if (a === 'get') return out_({ ok: true, values: get_(role, p.id, p.range) });
     if (a === 'colors') return out_({ ok: true, colors: colors_() });
-    if (a === 'tabs') { need_(role, 'admin'); return out_({ ok: true, tabs: SpreadsheetApp.openById(MONEY_ID).getSheets().map(s => s.getName()) }); }
+    if (a === 'tabs') { need_(role, 'admin'); const nx = moneyNextId_(), y = Number(p.year) || MONEY_YEAR; const id = y === MONEY_YEAR + 1 ? nx : MONEY_ID; if (!id) throw new Error('ملف خاص جدا ' + y + ' مو مربوط');
+      return out_({ ok: true, id: id, year: y, years: [MONEY_YEAR].concat(nx ? [MONEY_YEAR + 1] : []), tabs: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p, role) });
     if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
     if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
@@ -133,7 +134,7 @@ function need_(role, want) {
 }
 
 function get_(role, id, range) {
-  if (id === MONEY_ID) need_(role, 'admin');
+  if (id === MONEY_ID || (id && id === moneyNextId_())) need_(role, 'admin');
   else if (id !== followId_() && id !== FOLLOW_ID && id !== DEBT_ID) throw new Error('شيت غير مسموح');
   const m = String(range || '').match(/^'?(.+?)'?!([A-Z]+\d+:[A-Z]+\d+)$/);
   if (!m) throw new Error('نطاق غير صحيح');
