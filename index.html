@@ -694,6 +694,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 .pick{position:relative}.hits{position:absolute;inset-inline:0;top:100%;margin-top:4px;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .hit{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;cursor:pointer;border-top:1px solid var(--line);font-size:15px}.hit:first-child{border-top:0}.hit:hover,.hit:focus-visible{background:var(--field)}
 .hit small{display:block;color:var(--mute);font-size:13px}
+.sibW{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:14px}.sibW b{font-size:14px}.sibW .hit{border:1px solid var(--line);border-radius:10px}.sibW .hit.on{border:2px solid var(--brown);background:var(--field)}
 .picked{font-size:14px;color:#17663F;background:light-dark(#E7F6EE,#173126);padding:8px 12px;border-radius:10px}
 </style>
 <div class="seg" role="group" aria-label="نوع العميل"><button type="button" id="cNew" aria-pressed="true">عميل جديد</button><button type="button" id="cOld" aria-pressed="false">عميل قديم</button></div>
@@ -702,6 +703,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div class="hits" id="hits" hidden></div>
 </div>
 <div class="picked" id="picked" hidden></div>
+<div class="sibW" id="sibW" hidden></div>
 <div class="msg err" id="owe" hidden style="display:block;font-weight:600"></div>
 <div class="grid">
 <label class="f">اسم العميل<input class="in" id="client" autocomplete="off" placeholder="مثلاً علاء صفاء"></label>
@@ -986,24 +988,30 @@ const serial = (iso) => { const [y,m,d] = iso.split('-').map(Number); return Mat
 let ctype = 'new', pickedC = null;
 function setCtype(t){
   ctype = t; $('cNew').setAttribute('aria-pressed', String(t === 'new')); $('cOld').setAttribute('aria-pressed', String(t === 'old'));
-  $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true; $('owe').hidden = true;
+  $('pickW').hidden = t !== 'old'; $('hits').hidden = true; pickedC = null; $('picked').hidden = true; $('sibW').hidden = true; $('owe').hidden = true;
   $('toFollow').checked = t === 'new'; $('toFollow').closest('label').hidden = t !== 'new' || isBoss();
   if (t === 'old') { $('pickQ').value = ''; if (!clLoaded && mcp) loadClients(); if (!dbLoaded && mcp) loadDebts(); setTimeout(() => $('pickQ').focus(), 50); }
 }
 $('cNew').addEventListener('click', () => setCtype('new'));
 $('cOld').addEventListener('click', () => setCtype('old'));
+// حالة سطر العميل بالمتابعة: 🔴 منتهي اشتراكه، 🟡 مطلوب فلوس، ⚪ عادي
+const cStat = (c) => (c.color === 'أحمر' || redDay(c)) ? '🔴 منتهي اشتراكه' : c.color === 'أصفر' ? '🟡 مطلوب فلوس' : '⚪ عادي';
+const sibsOf = (c) => { const ph = String(c.ph || '').replace(/^0/, ''), cl = nAr(c.cl); return clients.filter(x => (ph && String(x.ph || '').replace(/^0/, '') === ph) || (cl && cl.length > 3 && nAr(x.cl) === cl)); };
+function hitBtn(c, on){ const b = document.createElement('button'); b.type = 'button'; b.className = 'hit' + (on ? ' on' : '');
+  b.textContent = (c.co || c.cl) + '  ' + cStat(c); const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.br, c.sec || c.staff].filter(Boolean).join(' · '); b.append(sm);
+  const w = document.createElement('small'); w.textContent = (c.work || '—') + (c.date ? ' · آخر تاريخ ' + c.date : ''); b.append(w);
+  const ow = oweText(c); if (ow) { const o = document.createElement('small'); o.style.cssText = 'color:#B42318;font-weight:700'; o.textContent = '⚠️ ' + ow; b.append(o); }
+  b.addEventListener('click', () => pickClient(c)); return b; }
 $('pickQ').addEventListener('input', () => {
   const q = $('pickQ').value.trim(), box = $('hits'); box.textContent = '';
   if (!q) { box.hidden = true; return; }
   if (!clients.length) { box.hidden = false; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: clLoaded ? 'جاري تحميل العملاء…' : 'ماكو عملاء.'})); return; }
-  const seen = new Set();
-  const list = clients.filter(c => (c.co + ' ' + c.cl + ' ' + c.ph).includes(q)).filter(c => { const k = c.co + '|' + c.ph; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
+  const seen = new Set(), list = [];
+  clients.filter(c => (c.co + ' ' + c.cl + ' ' + c.ph).includes(q)).forEach(c => sibsOf(c).concat([c]).forEach(x => { if (!seen.has(x.row)) { seen.add(x.row); list.push(x); } }));
+  list.splice(20);
   box.hidden = false;
   if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ما لكيت عميل بهالاسم.'}));
-  list.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hit';
-    b.textContent = c.co || c.cl; const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.br, c.sec || c.staff].filter(Boolean).join(' · '); b.append(sm);
-    const ow = oweText(c); if (ow) { const o = document.createElement('small'); o.style.cssText = 'color:#B42318;font-weight:700'; o.textContent = '⚠️ ' + ow; b.append(o); }
-    b.addEventListener('click', () => pickClient(c)); box.append(b); });
+  list.forEach(c => box.append(hitBtn(c, false)));
 });
 const nAr = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').trim();
 function debtHits(c){
@@ -1060,7 +1068,9 @@ function pickClient(c){
   const tr = c.br === 'منصور' ? 'mansour' : c.br === 'اونلاين' ? 'online' : 'zayouna'; $('transfer').value = tr;
   const st = c.staff || c.sec; if ([...$('staff').options].some(o => o.value === st)) $('staff').value = st;
   checkOwe(c);
-  $('picked').hidden = false; $('picked').textContent = '✓ ' + (c.co || c.cl) + ' – آخر اشتراك: ' + (c.work || '—') + (c.date ? ' (' + c.date + ')' : '');
+  $('picked').hidden = false; $('picked').textContent = '✓ ' + (c.co || c.cl) + ' ' + cStat(c) + ' – آخر اشتراك: ' + (c.work || '—') + (c.date ? ' (' + c.date + ')' : '');
+  const sb = sibsOf(c), sw = $('sibW'); sw.textContent = ''; sw.hidden = sb.length < 2;
+  if (sb.length > 1) { sw.append(Object.assign(document.createElement('b'), {textContent: (c.cl || c.co) + ' عنده ' + sb.length + ' سطور بالمتابعة — اختار الشركة اللي يدفع عليها:'})); sb.forEach(x => sw.append(hitBtn(x, x.row === c.row))); }
   update();
 }
 $('f').addEventListener('submit', async (ev) => {
