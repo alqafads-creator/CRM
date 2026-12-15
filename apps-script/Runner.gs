@@ -47,6 +47,11 @@ function app_() { return build_(code_()); }
 function doGet(e) { return app_().doGet(e); }
 function doPost(e) { const a = app_(); try { sync_(false); } catch (x) {} return a.doPost(e); }
 
+// مؤقت Google كل ٥ دقايق: الشغل الخلفي (خصومات البصمة، التنبيهات، فحص الاشتراكات) + فحص التحديثات — بدون ما ينتظره أي موظف
+function tick() { try { sync_(false); } catch (e) {} app_().doPost({ __tick: true, postData: { contents: '{"action":"bgTick"}' } }); }
+// زر ▶ مرة وحدة: يشغّل المؤقت
+function setupTick() { ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tick').forEach(t => ScriptApp.deleteTrigger(t)); ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create(); tick(); Logger.log('المؤقت شغال ✓'); }
+
 // هذا السطر بس حتى Google تعطي صلاحية الشيتات
 function scopes_() { SpreadsheetApp.openById('x'); LockService.getScriptLock(); PropertiesService.getScriptProperties(); UrlFetchApp.fetch('x'); }
 

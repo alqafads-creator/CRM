@@ -37,13 +37,16 @@ const BLOCKS = {
 
 let USER_ = null;
 const GROUPS_ = { 'المدير': 'admin', 'الإداريين': 'office', 'الموظفين': 'staff' }; // رموز المجموعات بشيت المستخدمين
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.perf) return ContentService.createTextOutput(CacheService.getScriptCache().get('qaf_perf') || '[]').setMimeType(ContentService.MimeType.JSON); // قياس السرعة (أسماء العمليات والوقت بس)
   return out_({ ok: true, app: 'qaf-admin', v: String(PropertiesService.getScriptProperties().getProperty('qs_ver') || '').slice(0, 7) }); // v = نسخة الكود الشغالة
 }
 
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (e && e.__tick === true && req.action === 'bgTick') return out_({ ok: true, ran: bgTick_() }); // من مؤقت Google بس (ما يوصل من الإنترنت)
+    PERF_ = { a: String(req.action || ''), t: Date.now() };
     if (req.action === 'pushSeen') { const q = req.params || {}; pushSeen_(String(q.dev || ''), String(q.id || '')); return out_({ ok: true }); }
     if (req.action === 'pushPull') { const dv = String((req.params || {}).dev || ''); const it = pushPull_(dv); return out_({ ok: true, items: it, last: it.length ? null : pushLast_(dv) }); } // من service worker (بدون رمز، بمفتاح الجهاز)
     const who = auth_(req.pin); const role = who.role; USER_ = who;
@@ -122,8 +125,14 @@ function doPost(e) {
   }
 }
 
-let PUSH_PEND = false;
+let PUSH_PEND = false, PERF_ = null;
+// قياس: آخر 300 طلب (العملية + الوقت بالملي ثانية + الدور) — بدون أي بيانات
+function perf_(o) {
+  if (!PERF_) return; const ms = Date.now() - PERF_.t, a = PERF_.a; PERF_ = null;
+  try { const c = CacheService.getScriptCache(), l = JSON.parse(c.get('qaf_perf') || '[]'); l.push([a, ms, (USER_ && USER_.role) || '', fmt_(new Date(), 'HH:mm:ss'), o && o.ok ? 1 : 0]); c.put('qaf_perf', JSON.stringify(l.slice(-300)), 21600); } catch (e) {}
+}
 function out_(o) {
+  perf_(o);
   if (PUSH_PEND && o && o.ok) o._push = 1; // الصفحة تطلب الإرسال بطلب منفصل (حتى ما يتأخر الحفظ)
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }

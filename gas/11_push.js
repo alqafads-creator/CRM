@@ -113,6 +113,13 @@ function notifyReceipt_(d, kind) {
   else notify_('boss', '🧾 وصل جديد: ' + who + ' · ' + kIqd_(d.paid) + ' د.ع' + (staff ? ' · ' + staff : ''), '#newcl');
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
+// ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
+function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 15 * 60000;
+function bgTick_() {
+  PropertiesService.getScriptProperties().setProperty('bg_at', String(Date.now()));
+  const t = Date.now(); bgJobs_(); try { pushFlush_(); } catch (e) {} return Date.now() - t;
+}
 function notifAuto_() {
   const c = CacheService.getScriptCache(); if (c.get('qaf_notif_auto')) return; c.put('qaf_notif_auto', '1', 300);
   const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), m = minOf_(fmt_(now, 'HH:mm')), fri = fmt_(now, 'u') === '5';
@@ -142,7 +149,7 @@ function notifAuto_() {
   } catch (e) {}
 }
 function notifList_(who, role) {
-  notifAuto_(); attAutoSync_(); slipRoll_(); try { rollNotify_(); } catch (e) {} try { pushFlush_(); } catch (e) {}
+  if (!bgOn_()) bgJobs_(); try { pushFlush_(); } catch (e) {} // إذا مؤقت Google شغال، الشغل الخلفي ما ينتظره الموظف
   const c = CacheService.getScriptCache(); let all = null; const hit = c.get('qaf_notif');
   if (hit) all = JSON.parse(hit);
   else {
