@@ -114,7 +114,7 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 15 * 60000;
 function bgTick_() {
   PropertiesService.getScriptProperties().setProperty('bg_at', String(Date.now()));

@@ -666,6 +666,21 @@ function readSlip_(tab, cfgBase) {
   const ded = items.filter(x => x.ded).reduce((a, x) => a + x.amount, 0);
   return { base: base, items: items, add: add, ded: ded, net: base + add - ded, free: free >= 0 ? free + 1 : 0, adjRow: adj >= 0 ? adj + 1 : 0, totRow: tot + 1, netRow: net + 1, hasBase: !!cfgBase || String(d[tot][3]).trim() !== '' };
 }
+// ---- نسخة جاهزة من كل شريط بالذاكرة المؤقتة (صفحة الرواتب تفتح بثانية بدل ٢٠) ----
+// تتحدث: فوراً بعد أي تعديل من البرنامج (finishSlip_)، وكل ٣٠ دقيقة من المؤقت (للتعديلات اليدوية بالشيت)
+const SLIP_CK = (id, month) => 'qaf_slip_' + month + '_' + id;
+function slipPut_(s, month, info) { try { CacheService.getScriptCache().put(SLIP_CK(s.id, month), JSON.stringify(info), 21600); } catch (e) {} }
+function slipInfo_(tab, r) { return { tab: tab.getName(), gid: tab.getSheetId(), base: r.base, hasBase: r.hasBase, add: r.add, ded: r.ded, net: r.net, items: r.items }; }
+function slipGet_(s, month, create) {
+  const hit = CacheService.getScriptCache().get(SLIP_CK(s.id, month)); if (hit) return JSON.parse(hit);
+  const tab = slipTab_(SpreadsheetApp.openById(s.id), month, create); if (!tab) return { none: true };
+  const info = slipInfo_(tab, readSlip_(tab, s.base)); slipPut_(s, month, info); return info;
+}
+function slipWarm_(force) {
+  const c = CacheService.getScriptCache(); if (!force && c.get('qaf_slip_warm')) return; c.put('qaf_slip_warm', '1', 1800);
+  const m = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')).m;
+  staffList_().filter(s => s.id).forEach(s => { try { const tab = slipTab_(SpreadsheetApp.openById(s.id), m, false); if (tab) slipPut_(s, m, slipInfo_(tab, readSlip_(tab, s.base))); } catch (e) {} });
+}
 function moneyIdFor_(year) { return year === MONEY_YEAR ? MONEY_ID : (year === MONEY_YEAR + 1 ? moneyNextId_() : ''); }
 function salaryCells_(year, month) {
   const id = moneyIdFor_(year); if (!id) return null;
@@ -681,9 +696,9 @@ function salaries_(p) {
     const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
     if (money) { const r = money.k.find(x => x[0].trim() === s.k); o.money = r ? r[1] : null; }
     try {
-      const ss = SpreadsheetApp.openById(s.id); const tab = slipTab_(ss, month);
-      if (!tab) { o.err = 'ماكو تبويب شهر ' + month + ' بملفها'; return o; }
-      const r = readSlip_(tab, s.base); o.tab = tab.getName(); o.url += '#gid=' + tab.getSheetId();
+      const r = slipGet_(s, month);
+      if (r.none) { o.err = 'ماكو تبويب شهر ' + month + ' بملفها'; return o; }
+      o.tab = r.tab; o.url += '#gid=' + r.gid;
       o.base = r.base; o.hasBase = r.hasBase; o.add = r.add; o.ded = r.ded; o.net = r.net; o.items = r.items;
     } catch (e) { o.err = String(e && e.message || e); }
     return o;
@@ -712,6 +727,7 @@ function finishSlip_(s, tab, year, month) {
   if (s.base) tab.getRange(r.totRow, 4).setValue(s.base);
   if (r.adjRow) tab.getRange(r.adjRow, 4).setValue(parts.length > 1 ? parts.join('') + '=' + r.net : '');
   tab.getRange(r.netRow, 4).setValue(r.net);
+  slipPut_(s, month, slipInfo_(tab, r)); // النسخة الجاهزة تتحدث فوراً
   let money = 'ماكو ملف خاص جدا لهالسنة';
   const m = salaryCells_(year, month);
   if (m) {
@@ -1000,12 +1016,10 @@ function staffAll_() {
 // صافي راتب كل موظف من شريطه لشهر معين (للميزانية)
 function salNets_(month) {
   if (!(month >= 1 && month <= 12)) throw new Error('شهر غلط');
-  const c = CacheService.getScriptCache(), ck = 'qaf_salnets_' + month, hit = c.get(ck); if (hit) return JSON.parse(hit);
-  const out = staffList_().filter(s => s.id).map(s => {
-    try { const tab = slipTab_(SpreadsheetApp.openById(s.id), month, false); if (!tab) return { name: s.n, dept: s.dept, net: null }; return { name: s.n, dept: s.dept, net: readSlip_(tab, s.base).net }; }
+  return staffList_().filter(s => s.id).map(s => {
+    try { const r = slipGet_(s, month, false); return { name: s.n, dept: s.dept, net: r.none ? null : r.net }; }
     catch (e) { return { name: s.n, dept: s.dept, net: null }; }
   });
-  c.put(ck, JSON.stringify(out), 60); return out;
 }
 function staffList_() { return staffAll_().filter(x => x.active); }
 function staffSave_(p) {
@@ -1448,7 +1462,7 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 15 * 60000;
 function bgTick_() {
   PropertiesService.getScriptProperties().setProperty('bg_at', String(Date.now()));

@@ -19,12 +19,10 @@ function staffAll_() {
 // صافي راتب كل موظف من شريطه لشهر معين (للميزانية)
 function salNets_(month) {
   if (!(month >= 1 && month <= 12)) throw new Error('شهر غلط');
-  const c = CacheService.getScriptCache(), ck = 'qaf_salnets_' + month, hit = c.get(ck); if (hit) return JSON.parse(hit);
-  const out = staffList_().filter(s => s.id).map(s => {
-    try { const tab = slipTab_(SpreadsheetApp.openById(s.id), month, false); if (!tab) return { name: s.n, dept: s.dept, net: null }; return { name: s.n, dept: s.dept, net: readSlip_(tab, s.base).net }; }
+  return staffList_().filter(s => s.id).map(s => {
+    try { const r = slipGet_(s, month, false); return { name: s.n, dept: s.dept, net: r.none ? null : r.net }; }
     catch (e) { return { name: s.n, dept: s.dept, net: null }; }
   });
-  c.put(ck, JSON.stringify(out), 60); return out;
 }
 function staffList_() { return staffAll_().filter(x => x.active); }
 function staffSave_(p) {
