@@ -1455,7 +1455,7 @@ function notifyReceipt_(d, kind) {
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
 function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
-const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 15 * 60000;
+const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 25 * 60000; // المؤقت كل ١٠ دقايق
 // ---- نسخة احتياطية كل جمعة: خاص جدا (هالسنة + الجاية) + المتابعة + ادارة المهام ← مجلد «نسخ قاف الاحتياطية» بـ Drive. نخلي آخر 8 جمع ----
 const BK_DIR = 'نسخ قاف الاحتياطية';
 function backupWeekly_(force) {
@@ -1491,18 +1491,7 @@ function notifAuto_() {
       });
     }
   } catch (e) {}
-  try {
-    if (m < 540) return; // بعد 9 الصبح
-    const t = new Date(now.getTime() + 864e5); const tm = Number(fmt_(t, 'M')), td = Number(fmt_(t, 'd'));
-    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB); if (!sh) return;
-    const v = sh.getRange(1, 1, sh.getLastRow(), cols_(sh)).getDisplayValues();
-    v.forEach((r, i) => {
-      if (i < lay_(sh).first - 1) return; const e = String(r[cols_(sh) - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
-      if (!e || Number(e[1]) !== tm || Number(e[2]) !== td) return;
-      const staff = String(r[6] || '').trim(); if (!staff) return;
-      notify_('name:' + staff, '📅 اشتراك ينتهي باجر: ' + (r[0] || r[2]).trim() + (r[4] ? ' · ' + r[4].trim() : ''), '#clients', 'exp:' + day + ':' + (i + 1));
-    });
-  } catch (e) {}
+  // تنبيه «📅 اشتراك ينتهي باجر» انلغى بطلب المدير
 }
 function notifList_(who, role) {
   if (!bgOn_()) bgJobs_(); try { pushFlush_(); } catch (e) {} // إذا مؤقت Google شغال، الشغل الخلفي ما ينتظره الموظف
