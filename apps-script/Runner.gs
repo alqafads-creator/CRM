@@ -55,7 +55,7 @@ function backupNow() { try { sync_(true); } catch (e) {} Logger.log(app_().doPos
 function setupTick() { ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tick').forEach(t => ScriptApp.deleteTrigger(t)); ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create(); tick(); Logger.log('المؤقت شغال ✓'); }
 
 // هذا السطر بس حتى Google تعطي صلاحية الشيتات
-function scopes_() { SpreadsheetApp.openById('x'); LockService.getScriptLock(); PropertiesService.getScriptProperties(); UrlFetchApp.fetch('x'); DriveApp.getRootFolder(); }
+function scopes_() { SpreadsheetApp.openById('x'); LockService.getScriptLock(); PropertiesService.getScriptProperties(); UrlFetchApp.fetch('x'); DriveApp.getRootFolder(); DriveApp.createFolder('x'); }
 
 // زر ▶: يجيب آخر تحديث هسة ويتأكد الخادم شغال
 function test() {
