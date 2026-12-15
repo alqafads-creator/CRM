@@ -211,7 +211,7 @@ button,input,select{font:inherit;color:inherit}
 .sh .fz1{position:sticky;right:calc(42px + var(--c0w,150px));z-index:2}
 .sh thead .rn,.sh thead .c0,.sh thead .fz1{z-index:4}
 .sh td.c0,.sh td.fz1{background:inherit}
-.sh tr.hl>td{box-shadow:inset 0 0 0 9999px rgba(37,99,235,.22)}.sh tr.hl>td.rn{background:#2563EB;color:#fff;font-weight:800;box-shadow:none}
+.sh tr.shMore td{text-align:center;color:var(--mute);font-size:13px;padding:14px}.sh tr.hl>td{box-shadow:inset 0 0 0 9999px rgba(37,99,235,.22)}.sh tr.hl>td.rn{background:#2563EB;color:#fff;font-weight:800;box-shadow:none}
 .sh tr.sec td{background:#1F4E9E;font-weight:700;color:#fff;font-size:14px;padding:7px 0;max-width:none;overflow:visible}
 .sh .secName{position:sticky;right:0;display:inline-block;text-align:center;width:var(--shw,900px)}
 .sh td.d{min-width:90px;max-width:160px}
@@ -1312,7 +1312,7 @@ function redDay(c){
   days.forEach((v, k) => { const d = k + 1; if (d <= upto && d > lr && splitNote(v).includes(ENDT)) r = Math.max(r, d); });
   return r;
 }
-let shSel = 0; // السطر المظلل (للعرض بس)
+let shSel = 0, shIO = null; // السطر المظلل (للعرض بس) + مراقب «ارسم الباقي»
 function renderSheet(list){
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
@@ -1328,7 +1328,8 @@ function renderSheet(list){
     sorted = sorted.map(c => ({c, rd: redDay(c)})).sort((a, b) => (first[a.c.sec] - first[b.c.sec]) || ((b.rd > 0) - (a.rd > 0)) || (b.rd - a.rd) || (a.c.row - b.c.row)).map(x => x.c);
   }
   if (!sorted.length) { const r = body.insertRow(); const c = r.insertCell(); c.colSpan = 40; c.className = 'empty'; c.textContent = 'ماكو عملاء بهالفلتر.'; }
-  sorted.forEach(c => {
+  // نرسم ٦٠ سطر، والباقي ينضاف وحده لما تنزل (الجدول الكامل ١٦ ألف خانة يثقّل التلفون)
+  const addRow = (c) => {
     if ($('clSort').value === 'sheet' && c.sec !== sec) { sec = c.sec; const r = body.insertRow(); r.className = 'sec'; r.insertCell().className = 'rn'; const h = r.insertCell(); h.colSpan = 40; const t = document.createElement('span'); t.textContent = c.sec || '—'; t.className = 'secName'; h.append(t); }
     const isRed = redDay(c) > 0 || c.handed;
     const r = body.insertRow(); const bg = isRed ? '#E53935' : (c.rgb ? 'rgb(' + c.rgb.map(x => Math.round(x * 255)).join(',') + ')' : '#fff'); r.style.background = bg;
@@ -1351,7 +1352,17 @@ function renderSheet(list){
       if (d === rmd && c.ph && waNum(c.ph) && !c.days.slice(d - 1).some(x => splitNote(x).includes(REMIND))) { const b = document.createElement('button'); b.type = 'button'; b.className = 'wab'; b.innerHTML = WA_SVG; b.title = 'تذكير العميل بانتهاء الاشتراك'; b.addEventListener('click', (e) => { e.stopPropagation(); doRemind(c, d, b); }); td.append(b); }
     }
     const ex = r.insertCell(); ex.textContent = c.exp || ''; if (c.exp) ex.className = 'expc';
-  });
+  };
+  let drawn = 0; if (shIO) { shIO.disconnect(); shIO = null; }
+  const more = () => {
+    const end = Math.min(sorted.length, drawn + 60); for (; drawn < end; drawn++) addRow(sorted[drawn]);
+    const old = body.querySelector('tr.shMore'); if (old) old.remove();
+    if (drawn < sorted.length && 'IntersectionObserver' in window) {
+      const sr = body.insertRow(); sr.className = 'shMore'; const sc = sr.insertCell(); sc.colSpan = 40; sc.textContent = '… ' + (sorted.length - drawn) + ' عميل بعد';
+      shIO = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { shIO.disconnect(); shIO = null; more(); } }, {rootMargin: '600px'}); shIO.observe(sr);
+    } else for (; drawn < sorted.length; drawn++) addRow(sorted[drawn]);
+  };
+  more();
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
@@ -1548,7 +1559,8 @@ $('dSave').addEventListener('click', async () => {
   } catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
   finally { busy = false; $('dSave').disabled = false; $('dSave').textContent = 'حفظ المتابعة'; }
 });
-['clQ', 'clStaff', 'clBranch', 'clSort'].forEach(id => $(id).addEventListener('input', () => { clShown = 60; renderClients(); }));
+let clQT = 0; // البحث ينتظر ربع ثانية بعد آخر حرف
+['clQ', 'clStaff', 'clBranch', 'clSort'].forEach(id => $(id).addEventListener('input', () => { clShown = 60; clearTimeout(clQT); if (id === 'clQ') clQT = setTimeout(renderClients, 250); else renderClients(); }));
 $('clMore').addEventListener('click', () => { clShown += 60; renderClients(); });
 $('clRefresh').addEventListener('click', loadClients);
 

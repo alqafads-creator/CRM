@@ -35,7 +35,7 @@
       side.insertAdjacentHTML('afterbegin', '<div class="xm-lights" aria-hidden="true">' + '<i></i>'.repeat(14) + '</div>');
       brand && brand.insertAdjacentHTML('afterend', '<div class="xm-greet">🎄 كل عام وانتم بخير · 2027 سعيدة ✨</div>');
     }
-    snow();
+    // snow(); — الثلج مطفي: يرسم بلا توقف ويثقّل التلفون
   }
 
   function snow() {
