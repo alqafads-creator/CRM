@@ -38,7 +38,7 @@ const BLOCKS = {
 let USER_ = null;
 const GROUPS_ = { 'المدير': 'admin', 'الإداريين': 'office', 'الموظفين': 'staff' }; // رموز المجموعات بشيت المستخدمين
 function doGet() {
-  return out_({ ok: true, app: 'qaf-admin' });
+  return out_({ ok: true, app: 'qaf-admin', v: String(PropertiesService.getScriptProperties().getProperty('qs_ver') || '').slice(0, 7) }); // v = نسخة الكود الشغالة
 }
 
 function doPost(e) {
