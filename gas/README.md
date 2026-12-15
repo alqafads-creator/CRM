@@ -4,11 +4,8 @@
 
     node tools/build.js
 
-- يجمع الأقسام بـ `apps-script/server.js` (اللي يقراه Loader الحالي).
-- يجهز `dist/` للنشر المباشر.
+يجمع الأقسام بـ `apps-script/server.js` ويكتب بصمته بـ `apps-script/version.txt`.
 
-بعد «تحويل البرنامج»: كل دفع لـ main ينشر وحده لـ Google عن طريق GitHub Actions (`.github/workflows/deploy-gas.yml`).
-الأسرار المطلوبة بـ GitHub: `CLASPRC_JSON`، `GAS_SCRIPT_ID`، `GAS_DEPLOYMENT_ID`.
-الرموز `ADMIN_PIN` و`STAFF_PIN` بخصائص السكربت بـ Apps Script، مو بالكود.
-
-للرجوع للطريقة القديمة: الصق `apps-script/Loader.gs` بالمشروع وانشر.
+بـ Apps Script اكو ملف واحد: المشغّل (`apps-script/Runner.gs`، مع سطري الرموز بأوله).
+يحتفظ بالكود داخل المشروع، ويفحص `version.txt` كل ٥ دقايق؛ إذا تغيّر يسحب `server.js`، يفحصه، ويشغّله. إذا التحديث بيه خطأ يبقى القديم.
+زر ▶ `test` بالمحرر: يسحب آخر تحديث هسة ويطبع النسخة.
