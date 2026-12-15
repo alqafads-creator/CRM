@@ -49,11 +49,13 @@ function doPost(e) { const a = app_(); try { sync_(false); } catch (x) {} return
 
 // مؤقت Google كل ٥ دقايق: الشغل الخلفي (خصومات البصمة، التنبيهات، فحص الاشتراكات) + فحص التحديثات — بدون ما ينتظره أي موظف
 function tick() { try { sync_(false); } catch (e) {} app_().doPost({ __tick: true, postData: { contents: '{"action":"bgTick"}' } }); }
+// زر ▶: نسخة احتياطية هسة (بدون انتظار الجمعة)
+function backupNow() { try { sync_(true); } catch (e) {} Logger.log(app_().doPost({ __tick: true, postData: { contents: '{"action":"backupNow"}' } }).getContent()); }
 // زر ▶ مرة وحدة: يشغّل المؤقت
 function setupTick() { ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'tick').forEach(t => ScriptApp.deleteTrigger(t)); ScriptApp.newTrigger('tick').timeBased().everyMinutes(5).create(); tick(); Logger.log('المؤقت شغال ✓'); }
 
 // هذا السطر بس حتى Google تعطي صلاحية الشيتات
-function scopes_() { SpreadsheetApp.openById('x'); LockService.getScriptLock(); PropertiesService.getScriptProperties(); UrlFetchApp.fetch('x'); }
+function scopes_() { SpreadsheetApp.openById('x'); LockService.getScriptLock(); PropertiesService.getScriptProperties(); UrlFetchApp.fetch('x'); DriveApp.getRootFolder(); }
 
 // زر ▶: يجيب آخر تحديث هسة ويتأكد الخادم شغال
 function test() {

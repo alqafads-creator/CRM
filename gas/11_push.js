@@ -114,8 +114,24 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 15 * 60000;
+// ---- نسخة احتياطية كل جمعة: خاص جدا (هالسنة + الجاية) + المتابعة + ادارة المهام ← مجلد «نسخ قاف الاحتياطية» بـ Drive. نخلي آخر 8 جمع ----
+const BK_DIR = 'نسخ قاف الاحتياطية';
+function backupWeekly_(force) {
+  const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), pr = PropertiesService.getScriptProperties();
+  if (!force && (fmt_(now, 'u') !== '5' || Number(fmt_(now, 'H')) < 3 || pr.getProperty('bk_last') === day)) return 'skip';
+  if (typeof DriveApp === 'undefined') return 'no drive';
+  const it = DriveApp.getFoldersByName(BK_DIR), dir = it.hasNext() ? it.next() : DriveApp.createFolder(BK_DIR);
+  const ids = [[MONEY_ID, 'خاص جدا ' + MONEY_YEAR], [moneyNextId_(), 'خاص جدا ' + (MONEY_YEAR + 1)], [followId_(), 'المتابعة'], [DEBT_ID, 'ادارة المهام']];
+  const done = [];
+  ids.forEach(([id, n]) => { if (!id || done.some(x => x[0] === id)) return; try { DriveApp.getFileById(id).makeCopy('نسخة ' + day + ' · ' + n, dir); done.push([id, n]); } catch (e) {} });
+  pr.setProperty('bk_last', day);
+  // نحذف (للسلة) النسخ الأقدم من 8 أسابيع
+  const old = fmt_(new Date(now.getTime() - 56 * 864e5), 'yyyy-MM-dd'), fs = dir.getFiles();
+  while (fs.hasNext()) { const f = fs.next(), m = f.getName().match(/^نسخة (\d{4}-\d{2}-\d{2})/); if (m && m[1] < old) f.setTrashed(true); }
+  return done.map(x => x[1]).join('، ');
+}
 function bgTick_() {
   PropertiesService.getScriptProperties().setProperty('bg_at', String(Date.now()));
   const t = Date.now(); bgJobs_(); try { pushFlush_(); } catch (e) {} return Date.now() - t;

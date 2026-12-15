@@ -45,7 +45,8 @@ function doGet(e) {
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (e && e.__tick === true && req.action === 'bgTick') return out_({ ok: true, ran: bgTick_() }); // من مؤقت Google بس (ما يوصل من الإنترنت)
+    if (e && e.__tick === true && req.action === 'bgTick') return out_({ ok: true, ran: bgTick_() });
+    if (e && e.__tick === true && req.action === 'backupNow') return out_({ ok: true, done: backupWeekly_(true) }); // زر ▶ backupNow بالمشغّل // من مؤقت Google بس (ما يوصل من الإنترنت)
     PERF_ = { a: String(req.action || ''), t: Date.now() };
     if (req.action === 'pushSeen') { const q = req.params || {}; pushSeen_(String(q.dev || ''), String(q.id || '')); return out_({ ok: true }); }
     if (req.action === 'pushPull') { const dv = String((req.params || {}).dev || ''); const it = pushPull_(dv); return out_({ ok: true, items: it, last: it.length ? null : pushLast_(dv) }); } // من service worker (بدون رمز، بمفتاح الجهاز)
