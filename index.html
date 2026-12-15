@@ -625,7 +625,7 @@ body.fsm{overflow:hidden}
 <div class="tri" id="bgTri"></div>
 <div class="panel" hidden><h2>الصرفيات</h2><div id="bgExSum" style="display:flex;flex-direction:column;gap:12px"></div></div>
 <div class="exs" id="bgExG" hidden></div>
-<style>.exsal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.exsal>.panel{margin:0}@media(max-width:900px){.exsal{grid-template-columns:minmax(0,1fr)}}</style><div class="exsal"><div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div><div class="panel"><div class="dhead"><h2 id="bgSaH">رواتب الموظفين</h2></div><div style="overflow:auto"><table class="ct" id="bgSaT"></table></div><div class="cbig" id="bgSaS" style="margin-top:10px"></div></div></div>
+<style>.exsal>.panel{margin:0}</style><div class="exsal"><div class="panel"><div class="dhead"><h2 id="bgExH">صرفيات الشهر</h2></div><div style="overflow:auto"><table class="ct" id="bgExT"></table></div><div class="cbig" id="bgExS" style="margin-top:10px"></div></div></div>
 <div class="panel"><div class="dhead"><h2 id="bgYH">السنة شهر بشهر</h2><div class="legend"><span><i style="background:#2FA57A"></i>الوارد</span><span><i style="background:#B42318"></i>الصرفيات</span></div></div>
 <div id="bgYear" style="display:flex;flex-direction:column;gap:10px"><div class="empty">جاري التحميل…</div></div>
 </div>
@@ -1745,15 +1745,6 @@ async function expTable(t, d){
   });
   const c = rows.filter(x => x.type === 'قاصة').reduce((a, x) => a + x.a, 0), o = rows.filter(x => x.type === 'اونلاين').reduce((a, x) => a + x.a, 0);
   const S = $('bgExS'); S.textContent = ''; [['قاصة زيونة', c], ['اونلاين', o], ['المجموع الكلي', c + o]].forEach(([n, v]) => { const b = document.createElement('div'); const sp = document.createElement('span'); sp.textContent = n; const bb = document.createElement('b'); bb.textContent = fk(v); b.append(sp, bb); S.append(b); });
-  // رواتب الموظفين: الصافي مباشرة من شريط راتب كل موظف لنفس الشهر
-  const st = $('bgSaT'); st.textContent = ''; txt($('bgSaH'), 'رواتب الموظفين · ' + t); const SS = $('bgSaS'); SS.textContent = '';
-  const sh = st.insertRow(); ['ت', 'الموظف', 'القسم', 'الراتب الصافي'].forEach(x => { const th = document.createElement('th'); th.textContent = x; sh.append(th); });
-  const wait = st.insertRow().insertCell(); wait.colSpan = 4; wait.textContent = 'جاري القراءة من أشرطة الرواتب…';
-  let sal = []; try { sal = (await api('salNets', {month: m})).staff || []; } catch (er) { wait.textContent = errText(er); return; }
-  wait.parentElement.remove();
-  if (!sal.length) { const td = st.insertRow().insertCell(); td.colSpan = 4; td.textContent = 'ماكو موظفين'; }
-  sal.forEach((x, i) => { const tr = st.insertRow(); [i + 1, x.name, x.dept || '—', x.net == null ? 'ماكو شريط لهالشهر' : fk(x.net)].forEach(v => { tr.insertCell().textContent = v; }); });
-  const ok = sal.filter(x => x.net != null); const sb = document.createElement('div'); const ssp = document.createElement('span'); ssp.textContent = 'مجموع الرواتب الصافية (' + ok.length + ' موظف)'; const sbb = document.createElement('b'); sbb.textContent = fk(ok.reduce((a, x) => a + x.net, 0)); sb.append(ssp, sbb); SS.append(sb);
 }
 async function loadYear(){
   bgYearDone = true; const box = $('bgYear'); txt($('bgYH'), 'سنة ' + BGY + ' شهر بشهر');

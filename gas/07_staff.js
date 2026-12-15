@@ -16,14 +16,6 @@ function staffAll_() {
   const rows = n > 0 ? sh.getRange(2, 1, n, 6).getDisplayValues().filter(r => r[0].trim()).map(r => ({ n: r[0].trim(), dept: r[1].trim(), base: num_(r[2]), id: r[3].trim(), k: r[4].trim() || r[0].trim(), active: r[5].trim() !== 'بطل' })) : [];
   c.put('qaf_staff', JSON.stringify(rows), 300); return rows;
 }
-// صافي راتب كل موظف من شريطه لشهر معين (للميزانية)
-function salNets_(month) {
-  if (!(month >= 1 && month <= 12)) throw new Error('شهر غلط');
-  return staffList_().filter(s => s.id).map(s => {
-    try { const r = slipGet_(s, month, false); return { name: s.n, dept: s.dept, net: r.none ? null : r.net }; }
-    catch (e) { return { name: s.n, dept: s.dept, net: null }; }
-  });
-}
 function staffList_() { return staffAll_().filter(x => x.active); }
 function staffSave_(p) {
   const name = String(p.name || '').trim(); if (!name) throw new Error('اكتب اسم الموظف');

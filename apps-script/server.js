@@ -67,7 +67,6 @@ function doPost(e) {
     if (a === 'rollState') { need_(role, 'admin'); return out_({ ok: true, roll: rollState_() }); }
     if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
     if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
-    if (a === 'salNets') { need_(role, 'admin'); return out_({ ok: true, staff: salNets_(Number(p.month)) }); }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
@@ -1012,14 +1011,6 @@ function staffAll_() {
   const sh = staffSheet_(); const n = sh.getLastRow() - 1;
   const rows = n > 0 ? sh.getRange(2, 1, n, 6).getDisplayValues().filter(r => r[0].trim()).map(r => ({ n: r[0].trim(), dept: r[1].trim(), base: num_(r[2]), id: r[3].trim(), k: r[4].trim() || r[0].trim(), active: r[5].trim() !== 'بطل' })) : [];
   c.put('qaf_staff', JSON.stringify(rows), 300); return rows;
-}
-// صافي راتب كل موظف من شريطه لشهر معين (للميزانية)
-function salNets_(month) {
-  if (!(month >= 1 && month <= 12)) throw new Error('شهر غلط');
-  return staffList_().filter(s => s.id).map(s => {
-    try { const r = slipGet_(s, month, false); return { name: s.n, dept: s.dept, net: r.none ? null : r.net }; }
-    catch (e) { return { name: s.n, dept: s.dept, net: null }; }
-  });
 }
 function staffList_() { return staffAll_().filter(x => x.active); }
 function staffSave_(p) {
