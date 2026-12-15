@@ -2471,8 +2471,9 @@ function lapList(){
   });
   return out;
 }
+const LAP_ON = false; // «عملاء ما جددوا» مطفية حالياً — خليها true حتى ترجع
 function renderLapsed(){
-  const P = $('lapP'); if (!P) return; if (!(ROLE === 'admin' || ROLE === 'office') || !clLoaded) { P.hidden = true; return; }
+  const P = $('lapP'); if (!P) return; if (!LAP_ON) { P.hidden = true; return; } if (!(ROLE === 'admin' || ROLE === 'office') || !clLoaded) { P.hidden = true; return; }
   const host = ROLE === 'admin' ? document.querySelector('#homeBody .kpis') : document.querySelector('#v-welcome .wbox'); if (host && P.previousElementSibling !== host) host.after(P);
   if (ROLE !== 'admin') P.style.cssText = 'gap:10px;max-width:760px;width:100%;margin:22px auto 0';
   const list = lapList(); P.hidden = false; txt($('lapH'), '🔁 عملاء ما جددوا (' + list.length + ')');
