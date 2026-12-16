@@ -1235,7 +1235,7 @@ async function loadClients(){
     const ch = $('clChips'); ch.textContent = '';
     [['', 'الكل (' + clients.length + ')'], ['__none', 'بلا متابعة هالشهر (' + clients.filter(c => !c.last).length + ')'], ...top.map(([k, n]) => [k, k + ' (' + n + ')'])].forEach(([k, label]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label; b.setAttribute('aria-pressed', String(clStat === k));
-      b.addEventListener('click', () => { clStat = k; clShown = 60; [...ch.children].forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); renderClients(); });
+      b.addEventListener('click', () => { clStat = k; clShown = 60; shReset = true; [...ch.children].forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); renderClients(); });
       ch.append(b);
     });
     $('clSub').textContent = 'من شيت ' + fmName() + ' – ' + clients.length + ' عميل';
@@ -1313,8 +1313,10 @@ function redDay(c){
   days.forEach((v, k) => { const d = k + 1; if (d <= upto && d > lr && splitNote(v).includes(ENDT)) r = Math.max(r, d); });
   return r;
 }
-let shSel = 0, shIO = null; // السطر المظلل (للعرض بس) + مراقب «ارسم الباقي»
+let shSel = 0, shIO = null, shDrawn = 0, shReset = true; // السطر المظلل (للعرض بس) + مراقب «ارسم الباقي»
 function renderSheet(list){
+  // بعد حفظ خانة أو أي تحديث: نرجع نرسم نفس عدد الأسطر ونرجع لنفس مكان التمرير (بس الفلتر/البحث يرجع للأول)
+  const W0 = $('shW'), keep = shReset ? 0 : shDrawn, pos = [scrollX, scrollY, W0.scrollLeft, W0.scrollTop]; shReset = false;
   const T = $('shT'); T.textContent = ''; const t = todayD();
   const hd = T.createTHead().insertRow();
   { const th = document.createElement('th'); th.className = 'rn'; th.textContent = '#'; hd.append(th); } // رقم السطر بالشيت
@@ -1356,12 +1358,12 @@ function renderSheet(list){
   };
   let drawn = 0; if (shIO) { shIO.disconnect(); shIO = null; }
   const more = () => {
-    const end = Math.min(sorted.length, drawn + 60); for (; drawn < end; drawn++) addRow(sorted[drawn]);
+    const end = Math.min(sorted.length, Math.max(drawn + 60, keep)); for (; drawn < end; drawn++) addRow(sorted[drawn]); shDrawn = drawn;
     const old = body.querySelector('tr.shMore'); if (old) old.remove();
     if (drawn < sorted.length && 'IntersectionObserver' in window) {
       const sr = body.insertRow(); sr.className = 'shMore'; const sc = sr.insertCell(); sc.colSpan = 40; sc.textContent = '… ' + (sorted.length - drawn) + ' عميل بعد';
       shIO = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { shIO.disconnect(); shIO = null; more(); } }, {rootMargin: '600px'}); shIO.observe(sr);
-    } else for (; drawn < sorted.length; drawn++) addRow(sorted[drawn]);
+    } else { for (; drawn < sorted.length; drawn++) addRow(sorted[drawn]); shDrawn = drawn; }
   };
   more();
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
@@ -1369,6 +1371,7 @@ function renderSheet(list){
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
   $('shT').style.setProperty('--shw', $('shW').clientWidth + 'px');
   dwFix(); fz1Fix(); requestAnimationFrame(() => { dwFix(); fz1Fix(); });
+  if (keep) { scrollTo(pos[0], pos[1]); W0.scrollLeft = pos[2]; W0.scrollTop = pos[3]; } // نفس المكان قبل الحفظ
   txt($('shNote'), rule);
   if (!renderSheet.scrolled) { const th = T.querySelector('th.today'); if (th) { const w = $('shW'); w.scrollLeft = th.offsetLeft - w.clientWidth / 2; renderSheet.scrolled = true; } }
 }
@@ -1561,7 +1564,7 @@ $('dSave').addEventListener('click', async () => {
   finally { busy = false; $('dSave').disabled = false; $('dSave').textContent = 'حفظ المتابعة'; }
 });
 let clQT = 0; // البحث ينتظر ربع ثانية بعد آخر حرف
-['clQ', 'clStaff', 'clBranch', 'clSort'].forEach(id => $(id).addEventListener('input', () => { clShown = 60; clearTimeout(clQT); if (id === 'clQ') clQT = setTimeout(renderClients, 250); else renderClients(); }));
+['clQ', 'clStaff', 'clBranch', 'clSort'].forEach(id => $(id).addEventListener('input', () => { clShown = 60; shReset = true; clearTimeout(clQT); if (id === 'clQ') clQT = setTimeout(renderClients, 250); else renderClients(); }));
 $('clMore').addEventListener('click', () => { clShown += 60; renderClients(); });
 $('clRefresh').addEventListener('click', loadClients);
 
