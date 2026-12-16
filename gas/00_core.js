@@ -57,7 +57,7 @@ function doPost(e) {
     if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
     if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
-    if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
+    if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, flim: FOLLOW_LIMIT[who.name] || null, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
     if (a === 'pushFlush') return out_({ ok: true, n: pushFlush_() });
@@ -100,6 +100,7 @@ function doPost(e) {
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
     if (a === 'followDel' || a === 'followColor') { need_(role, 'admin'); return out_({ ok: true, result: followEdit_(a, p) }); }
     if (a === 'saveRow') {
+      if (FOLLOW_LIMIT[who.name]) throw new Error('تعديل بيانات العميل مو ضمن صلاحيتچ');
       const keys = Object.keys((p && p.f) || {});
       const ok = role === 'admin' || role === 'manager' || (role === 'office' && keys.length === 1 && keys[0] === 'ph'); // الإداريين: رقم العميل بس
       if (!ok) throw new Error(role === 'office' ? 'الإداريين يعدلون رقم العميل وأعمدة التواريخ بس' : 'تعديل بيانات العميل للمديرة بس');
@@ -177,6 +178,19 @@ function colors_() {
   return sh.getRange(1, 1, sh.getLastRow(), 1).getBackgrounds().map(r => r[0]);
 }
 
+// إداريات بصلاحية متابعة محدودة: ro = مشاهدة بس · sec = تكتب بهالقسم بس وبخانة اليوم
+const FOLLOW_LIMIT = { 'سبا': { ro: true }, 'سلى': { sec: 'الاستوديو' } };
+function secOfRow_(sh, row) {
+  const first = lay_(sh).first, v = sh.getRange(first, 1, Math.max(1, row - first + 1), 5).getDisplayValues();
+  for (let i = v.length - 1; i >= 0; i--) { const r = v[i]; if (!String(r[0]).trim() && !String(r[2]).trim() && String(r[4]).trim()) return String(r[4]).replace('ترويج', '').trim(); }
+  return '';
+}
+function followGuard_(name, sh, row, day, today) {
+  const L = FOLLOW_LIMIT[name]; if (!L) return;
+  if (L.ro) throw new Error('المتابعة عندچ للمشاهدة بس');
+  if (day !== today) throw new Error('تكدرين تكتبين بخانة اليوم (' + today + ') بس');
+  if (L.sec && secOfRow_(sh, row) !== L.sec) throw new Error('تكدرين تكتبين بقسم ' + L.sec + ' بس');
+}
 function saveNote_(p, role, name) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -186,6 +200,7 @@ function saveNote_(p, role, name) {
     // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
     const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
     if (role === 'staff' && day !== today) throw new Error('تكدر تكتب بخانة اليوم (' + today + ') بس');
+    followGuard_(name, sh, row, day, today);
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
     const cell = sh.getRange(row, dayCol_(sh, day));

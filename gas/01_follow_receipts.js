@@ -90,6 +90,7 @@ function delNote_(p, role, name) {
     if (!(row >= lay_(sh).first) || !(day >= 1 && day <= 31) || !part) throw new Error('بيانات ناقصة');
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
+    followGuard_(name, sh, row, day, Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd')));
     if (role === 'staff') {
       const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
       if (day !== today) throw new Error('تكدر تحذف من خانة اليوم بس');

@@ -847,7 +847,7 @@ const num = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
 const fmt = (n) => n.toLocaleString('en-US') + ' د.ع';
 const days = (n) => n === 1 ? 'يوم' : n === 2 ? 'يومين' : (n >= 3 && n <= 10) ? n + ' أيام' : n + ' يوم';
 let items = [{svc:'',plat:'',work:'',qty:'',price:''}];
-let mcp = null, busy = false, unlocked = false, savedOnce = false, USERNAME = '', USERDEPT = '', ATTON = false;
+let mcp = null, busy = false, unlocked = false, savedOnce = false, USERNAME = '', USERDEPT = '', ATTON = false, FLIM = null; // FLIM: صلاحية متابعة محدودة لإدارية معينة
 
 const today = new Date();
 $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
@@ -1186,8 +1186,9 @@ const isProg = (c) => /البرمجة|برمجة/.test(String(c.sec || '')) || S
 const promoDays = (w) => { w = String(w || ''); let m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return +m[1]; if (/شهرين/.test(w)) return 60; m = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (m) return m[1] * 30; return /شهر/.test(w) ? 30 : 0; };
 const splitNote = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
 const lastRenew = (c) => { let l = 0; (c.days || []).forEach((v, k) => { if (splitNote(v).some(x => x.startsWith('تجديد اشتراك'))) l = k + 1; }); return l; };
-function canDelPart(d, part){
+function canDelPart(d, part, c){
   if (part.startsWith('تجديد اشتراك')) return ROLE === 'admin' || ROLE === 'manager';
+  if (FLIM) return canEditDay(d, c);
   if (ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office') return true;
   const t = todayD(); return ROLE === 'staff' && t.m === FM && d === t.d;
 }
@@ -1276,7 +1277,10 @@ function renderClients(){
   if (so === 'old') list = list.slice().sort((a, b) => (a.last ? a.last.d : 0) - (b.last ? b.last.d : 0));
   renderSheet(list);
 }
-function canEditDay(d){ const t = todayD(); return ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office' || (ROLE === 'staff' && t.m === FM && d === t.d); }
+const anyDayRole = () => ROLE === 'admin' || ROLE === 'manager' || (ROLE === 'office' && !FLIM);
+function canEditDay(d, c){ const t = todayD();
+  if (FLIM) return !FLIM.ro && !!FLIM.sec && !!c && (c.sec || '') === FLIM.sec && t.m === FM && d === t.d; // سبا: مشاهدة بس · سلى: قسمها وخانة اليوم
+  return anyDayRole() || (ROLE === 'staff' && t.m === FM && d === t.d); }
 function editPhone(td, c){
   if (td.querySelector('input')) return;
   const old = c.ph; const inp = document.createElement('input'); inp.className = 'in'; inp.dir = 'ltr'; inp.inputMode = 'tel'; inp.value = old ? '0' + old.replace(/^0/, '') : '';
@@ -1343,12 +1347,12 @@ function renderSheet(list){
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
       if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
       if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
-      if (i === 3 && ROLE === 'office') { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
+      if (i === 3 && ROLE === 'office' && !FLIM) { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
       if (i === 3 && c.ph && waNum(c.ph)) td.append(waBtn(c.ph)); });
     const rmd = remindDay(c);
     const lastR = lastRenew(c);
     for (let d = 1; d <= 31; d++) {
-      const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d);
+      const td = r.insertCell(); const v = c.days[d - 1] || ''; td.textContent = v; td.title = v; const ok = canEditDay(d, c);
       td.className = 'd ' + (ok ? 'ed' : 'ro') + (t.m === FM && d === t.d ? ' today' : '') + (v.includes(ENDT) && d > lastR ? ' endc' : '');
       if (ok) td.addEventListener('click', () => openClient(c, d));
       if (t.m === FM && d === t.d && d !== rmd && c.ph && waNum(c.ph) && (isNewToday(c, d) || /تجديد اشتراك/.test(v))) { const ren = /تجديد اشتراك/.test(v); td.append(waBtn(c.ph, isPromoC(c) ? (ren ? RENEW_MSG : WELCOME)(stName(c)) : null)); }
@@ -1367,6 +1371,8 @@ function renderSheet(list){
   };
   more();
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
+    : FLIM && FLIM.ro ? 'المتابعة عندچ للمشاهدة بس.'
+    : FLIM && FLIM.sec ? 'تكدرين تكتبين بقسم ' + FLIM.sec + ' بس، بعمود اليوم (' + FM + '-' + t.d + '): اضغطي على الخانة المحددة بالأحمر.'
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
   $('shT').style.setProperty('--shw', $('shW').clientWidth + 'px');
@@ -1520,7 +1526,7 @@ function openClient(c, pickDay){
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
     .forEach(([k, v]) => { if (!v) return; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('div'); b.textContent = v; if (k === 'الرقم') { b.dir = 'ltr'; b.style.textAlign = 'right'; if (waNum(c.ph)) b.append(' ', waBtn(c.ph, null, '💬 دردشة')); } kv.append(a, b); });
-  const {m, d} = todayD(); const anyDay = ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office';
+  const {m, d} = todayD(); const anyDay = anyDayRole();
   const ds = $('dNoteDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option(FM + '-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = FM + '/' + ds.value; }); }
   $('dDayW').hidden = !anyDay; ds.value = (pickDay || (m === FM ? d : 1)); $('dToday').textContent = anyDay ? FM + '/' + ds.value : m + '/' + d;
   $('dEdit').hidden = !(ROLE === 'admin' || ROLE === 'manager'); $('dEditF').hidden = true;
@@ -1531,7 +1537,7 @@ function openClient(c, pickDay){
   if (!c.notes.length) tl.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ماكو متابعات بعد.'}));
   c.notes.slice().reverse().forEach(x => { const r = document.createElement('div'); const e = document.createElement('em'); e.textContent = FM + '/' + x.d; const v = document.createElement('span'); v.className = 'nps';
     splitNote(x.v).forEach(part => { const b = document.createElement('span'); b.className = 'np' + (part === ENDT && x.d > lastRenew(c) ? ' end' : ''); b.append(document.createTextNode(part));
-      if (canDelPart(x.d, part)) { const del = document.createElement('button'); del.type = 'button'; del.className = 'npx'; del.textContent = '🗑'; del.title = 'حذف'; del.setAttribute('aria-label', 'حذف ' + part); del.addEventListener('click', () => delPart(c, x.d, part, del)); b.append(del); }
+      if (canDelPart(x.d, part, c)) { const del = document.createElement('button'); del.type = 'button'; del.className = 'npx'; del.textContent = '🗑'; del.title = 'حذف'; del.setAttribute('aria-label', 'حذف ' + part); del.addEventListener('click', () => delPart(c, x.d, part, del)); b.append(del); }
       v.append(b); });
     r.append(e, v); tl.append(r); });
   $('clOv').hidden = false; setTimeout(() => $('dNote').focus(), 50);
@@ -1544,7 +1550,7 @@ QUICK.forEach(q => { const b = document.createElement('button'); b.type = 'butto
 { const b = document.createElement('button'); b.type = 'button'; b.id = 'qHand'; b.className = 'chip first'; b.textContent = HANDED; b.addEventListener('click', () => { $('dNote').value = HANDED; $('dNote').focus(); }); $('dQuick').append(b); }
 $('dSave').addEventListener('click', async () => {
   const c = cur, note = $('dNote').value.trim(); if (!c || !note || busy) return;
-  const t = todayD(); const anyDay = ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office';
+  const t = todayD(); const anyDay = anyDayRole();
   const d = anyDay ? Number($('dNoteDay').value) : t.d; if (!anyDay && t.m !== FM) return;
   let days;
   if (note.startsWith(FIRST)) {
@@ -2546,7 +2552,7 @@ function applyRole(){
 async function doLogin(pin){
   PIN = pin; alertGone.done = false; const j = await api('login');
   if (j.money) moneyIds = j.money; // ملفات خاص جدا توصل ويه الدخول (بدون طلبات إضافية)
-  ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; mcp = {};
+  ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; FLIM = j.flim || null; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}
