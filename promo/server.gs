@@ -128,16 +128,13 @@ function batch_(rel) { // طلب مجمّع: لحد 50 رابط بطلب واح�
   return j.map(x => x && x.code === 200 ? JSON.parse(x.body || '{}') : null);
 }
 function diag() {
-  const T = (lab, fn) => { const t = Date.now(); try { const r = fn(); Logger.log(lab + ': ' + ((Date.now() - t) / 1000) + 's · ' + r); return r; } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
-  const accs = accounts_(false), camps = [], st = encodeURIComponent(JSON.stringify(LIVE));
-  T('حملات الحسابات (batch، 50 حساب بالطلب)', () => {
-    for (let i = 0; i < accs.length; i += 50) batch_(accs.slice(i, i + 50).map(a => a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=id')).forEach(b => ((b && b.data) || []).forEach(x => camps.push(x.id)));
-    return camps.length + ' حملة';
-  });
-  T('أرقام الحملات (batch، 50 حملة بالطلب)', () => {
-    let n = 0;
-    for (let i = 0; i < camps.length; i += 50) batch_(camps.slice(i, i + 50).map(c => c + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type')).forEach(b => { if (b && b.data && b.data.length) n++; });
-    return n + ' حملة بيها أرقام';
+  const accs = accounts_(false).slice(0, 50), st = encodeURIComponent(JSON.stringify(LIVE));
+  const body = { batch: JSON.stringify(accs.map(a => ({ method: 'GET', relative_url: a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=id' }))), include_headers: 'false' };
+  ['https://graph.facebook.com', 'https://graph.facebook.com/', 'https://graph.facebook.com/v25.0'].forEach(u => {
+    const t = Date.now();
+    try { const r = UrlFetchApp.fetch(u, { method: 'post', payload: body, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true }); const j = JSON.parse(r.getContentText()); Logger.log(u + ' ✓ ' + ((Date.now() - t) / 1000) + 's · ' + (Array.isArray(j) ? j.length + ' ردود' : JSON.stringify(j).slice(0, 150))); }
+    catch (e) { Logger.log(u + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); }
+    Utilities.sleep(1500);
   });
 }
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
