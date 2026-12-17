@@ -486,30 +486,61 @@ function payDlg(c){
   $('ov').hidden = false; $('pX').onclick = closeDlg;
 }
 
-// ===== حذف العميل (حقيقي) =====
-function rmClient(c){
-  const run = C.filter(x => x.acc === c.acc);
+// ===== حذف العميل (حقيقي): تنبيه الجماهير ← اسم الصفحة ← كتابة «حذف» ← الخطوات =====
+const audUrl = (act) => 'https://adsmanager.facebook.com/adsmanager/audiences?act=' + String(act).replace(/^act_/, '') + '&business_id=' + BM_ID;
+async function rmClient(c){
+  let page = null;
   $('dlg').innerHTML = `<h3>🗑 حذف العميل ${esc(c.co)}</h3>
-    <p style="margin:0;line-height:1.7">الحساب الإعلاني <span dir="ltr">${esc(c.acc)}</span> يطلع من حساب أعمال شركة قاف. العميل يبقى عنده حسابه وصفحته عادي.</p>
-    ${run.length ? `<div class="alert a-r" style="font-size:13px">⚠️ عنده ${run.length} حملة ظاهرة هسة. بعد الحذف قاف ما تكدر تديرها.</div>` : ''}
+    <p class="mute" style="margin:0" dir="ltr">${esc(c.acc)}</p>
+    <div class="sumT" id="rmInfo">⏳ جاري فحص الحساب…</div>
+    <label class="f">اسم صفحة العميل<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="rmPq" placeholder="اكتب اسم الصفحة" style="flex:1"><button class="btn ghost" id="rmPs" type="button">🔍 بحث</button></div></label>
+    <div id="rmPl" class="sc" style="flex-direction:column;align-items:stretch"></div>
+    <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="rmNoPg"> العميل ما عنده صفحة بحساب الأعمال</label>
+    <label class="f">للتأكيد اكتب كلمة «حذف»<input id="rmTy" autocomplete="off"></label>
     <div class="panel" style="padding:10px 12px;gap:6px" id="rmSteps">
-      <div data-s="1"><i class="ico">⬜</i> إخراج الحساب الإعلاني من حساب أعمال شركة قاف</div>
-      <div data-s="2"><i class="ico">⬜</i> خروج حسابنا من صفحة العميل <span class="mute">(تسويها بنفسك بضغطة)</span></div>
+      <div data-s="1"><i class="ico">⬜</i> إيقاف الحملات النشطة</div>
+      <div data-s="2"><i class="ico">⬜</i> إخراج الحساب الإعلاني من حساب أعمال شركة قاف</div>
+      <div data-s="3"><i class="ico">⬜</i> إخراج الصفحة من حساب أعمال شركة قاف</div>
+      <div data-s="4"><i class="ico">⬜</i> إزالة أدمن الصفحة <span class="mute">(يدوي بضغطة)</span></div>
     </div>
-    <div class="row" id="rmBtns"><button class="btn danger" id="rmGo">🗑 نعم، احذف العميل</button><button class="btn ghost" id="rmNo">إلغاء</button></div>`;
+    <div class="row" id="rmBtns"><button class="btn danger" id="rmGo" disabled>🗑 احذف العميل</button><button class="btn ghost" id="rmNo">إلغاء</button></div>`;
   $('ov').hidden = false; $('rmNo').onclick = closeDlg;
-  const mark = (n, t) => { document.querySelector('#rmSteps [data-s="' + n + '"] .ico').textContent = t; };
+  const mark = (n, t) => { const e = document.querySelector('#rmSteps [data-s="' + n + '"] .ico'); if (e) e.textContent = t; };
+  const ready = () => { $('rmGo').disabled = !($('rmAud') && $('rmAud').checked && (page || $('rmNoPg').checked) && $('rmTy').value.trim() === 'حذف'); };
+  ['rmTy', 'rmNoPg'].forEach(id => $(id).addEventListener('input', ready)); $('rmNoPg').addEventListener('change', () => { if ($('rmNoPg').checked) { page = null; $('rmPl').textContent = ''; } ready(); });
+  const pick = (p) => { page = p; $('rmNoPg').checked = false; $('rmPl').innerHTML = `<div class="post"><img src="${esc(p.pic || '')}" class="thumb" alt="" referrerpolicy="no-referrer"><div><b>${esc(p.name)}</b><div class="mute" dir="ltr">${esc(p.id)}</div></div><span class="st g" style="margin-inline-start:auto">✓ هاي الصفحة</span></div>`; ready(); };
+  const search = async () => {
+    const q = $('rmPq').value.trim(); if (!q) return; $('rmPl').innerHTML = '<span class="mute">⏳</span>'; page = null; ready();
+    const r = await api('findPage', {q}); if (!r) { $('rmPl').textContent = ''; return; }
+    const L = r.pages || []; $('rmPl').textContent = '';
+    if (!L.length) { $('rmPl').innerHTML = '<span class="mute">ما لكيت صفحة بهالاسم بحساب الأعمال</span>'; return; }
+    if (L.length === 1) { pick(L[0]); return; }
+    L.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ed'; b.style.textAlign = 'right'; b.textContent = p.name + ' · ' + p.id; b.onclick = () => pick(p); $('rmPl').append(b); });
+  };
+  $('rmPs').onclick = search; $('rmPq').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+  // فحص الحساب: الحملات النشطة والجماهير (البرنامج ما يحذف الجماهير، بس ينبّه)
+  const inf = await api('clientInfo', {acc: c.acc});
+  const info = inf ? inf.info : {active: 0, audiences: [], pages: []};
+  const na = info.audiences.length;
+  $('rmInfo').innerHTML = `⏸ <b>الحملات النشطة:</b> ${info.active} — تتوقف تلقائياً<br>👥 <b>الجماهير المحفوظة:</b> ${na}${na ? ' <span class="mute">(' + esc(info.audiences.slice(0, 5).join('، ')) + (na > 5 ? '…' : '') + ')</span>' : ''}
+    <div class="alert a-r" style="font-size:13px;margin-top:6px">⚠️ قبل الحذف: احذف الجماهير المحفوظة بحساب العميل بنفسك. البرنامج ما يحذفها.</div>
+    <div class="row" style="gap:8px;margin-top:6px"><a class="ed" href="${audUrl(c.acc)}" target="_blank" rel="noopener" style="text-decoration:none">👥 فتح جماهير الحساب</a><label style="font-size:13px;font-weight:700"><input type="checkbox" id="rmAud"> نعم، حذفت الجماهير</label></div>`;
+  $('rmAud').addEventListener('change', ready);
+  if (info.pages.length === 1) $('rmPq').value = info.pages[0].name;
   $('rmGo').onclick = async () => {
-    $('rmBtns').innerHTML = '<span class="mute">جاري الحذف…</span>'; mark(1, '⏳');
-    const r = await api('removeAcc', {acc: c.acc});
-    if (!r) { mark(1, '❌'); $('rmBtns').innerHTML = '<button class="btn ghost" id="rmNo2">سد</button>'; $('rmNo2').onclick = closeDlg; return; }
-    mark(1, '✅'); mark(2, '👉');
+    $('rmBtns').innerHTML = '<span class="mute">جاري الحذف…</span>';
+    const fail = (n) => { mark(n, '❌'); $('rmBtns').innerHTML = '<span class="mute">وكف الحذف هنا. الخطوات اللي قبلها صارت.</span><button class="btn ghost" id="rmNo2">سد</button>'; $('rmNo2').onclick = () => { closeDlg(); sync(true); }; };
+    mark(1, '⏳'); const s1 = await api('rmStep', {acc: c.acc, step: 'pause'}); if (!s1) return fail(1); mark(1, '✅');
+    mark(2, '⏳'); const s2 = await api('rmStep', {acc: c.acc, step: 'acc'}); if (!s2) return fail(2); mark(2, '✅');
+    if (page) { mark(3, '⏳'); const s3 = await api('rmStep', {acc: c.acc, step: 'page', page: page.id}); if (!s3) return fail(3); mark(3, '✅'); } else mark(3, '➖');
     RAW = RAW.filter(x => x.acc !== c.acc); C = C.filter(x => x.acc !== c.acc); render();
-    if (ENDS) ENDS = ENDS.filter(x => x.acc !== c.acc); DEL.unshift({co: c.co, id: c.acc, at: new Date().toLocaleString('ar-IQ', {day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit'}), by: ME.name}); renderAcc();
-    const pages = (r.res && r.res.pages) || [];
-    $('rmBtns').innerHTML = (pages.length ? pages.map(p => `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">فتح صفحة ${esc(p.name)}</a>`).join('') : '<span class="mute">ما لكيت صفحة مربوطة بالحساب · اطلع منها يدوياً إذا موجودة</span>') + '<button class="btn ghost" id="rmDone">طلعت من الصفحة ✔</button>';
-    $('dlg').insertAdjacentHTML('beforeend', '<p class="hint" style="margin:0">بالصفحة: الإعدادات ← «وصول الصفحة» ← حسابنا ← «إزالة». بعدها ارجع واضغط «طلعت من الصفحة».</p>');
-    $('rmDone').onclick = () => { mark(2, '✅'); setTimeout(() => { closeDlg(); toast('🗑 انحذف العميل ' + c.co); }, 400); };
+    if (ENDS) ENDS = ENDS.filter(x => x.acc !== c.acc);
+    DEL.unshift({co: c.co, id: c.acc, at: new Date().toLocaleString('ar-IQ', {day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit'}), by: ME.name}); renderAcc();
+    if (!page) { mark(4, '➖'); $('rmBtns').innerHTML = '<button class="btn" id="rmDone">تم ✔</button>'; $('rmDone').onclick = () => { closeDlg(); toast('🗑 انحذف العميل ' + c.co); }; return; }
+    mark(4, '👉');
+    $('rmBtns').innerHTML = `<a class="btn" href="https://www.facebook.com/${esc(page.id)}" target="_blank" rel="noopener">فتح صفحة ${esc(page.name)}</a><button class="btn ghost" id="rmDone">شلت الأدمن ✔</button>`;
+    $('dlg').insertAdjacentHTML('beforeend', '<p class="hint" style="margin:0">بالصفحة: «الإعدادات» ← «وصول الصفحة» ← حسابنا ← «إزالة». بعدها ارجع واضغط «شلت الأدمن».</p>');
+    $('rmDone').onclick = () => { mark(4, '✅'); setTimeout(() => { closeDlg(); toast('🗑 انحذف العميل ' + c.co); }, 400); };
   };
 }
 

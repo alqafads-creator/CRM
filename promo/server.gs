@@ -165,12 +165,37 @@ function edit_(p) {
   write_(ops); forget_(); return true;
 }
 // حذف عميل: يطلّع حسابه الإعلاني من حساب أعمال شركة قاف، ويرجّع صفحاته حتى تطلع منها بنفسك
-function removeAcc_(acc) {
-  acc = String(acc || ''); if (!/^act_\d+$/.test(acc)) throw new Error('رقم الحساب غلط');
-  if (!accounts_(false).some(a => a.id === acc)) throw new Error('الحساب مو موجود بحساب أعمال شركة قاف');
-  let pages = []; try { pages = (batch_([acc + '/promote_pages?fields=id,name,link&limit=10'])[0] || {}).data || []; } catch (e) {}
-  write_([{ method: 'DELETE', url: BM_ID + '/client_ad_accounts', body: { adaccount_id: acc } }]);
-  forget_(); return { pages: pages.map(x => ({ id: x.id, name: x.name, link: x.link || ('https://www.facebook.com/' + x.id) })) };
+// ---- حذف عميل: خطوات منفصلة حتى الواجهة تبين كل خطوة ----
+function okAcc_(acc) { acc = String(acc || ''); if (!/^act_\d+$/.test(acc)) throw new Error('رقم الحساب غلط'); if (!accounts_(false).some(a => a.id === acc)) throw new Error('الحساب مو موجود بحساب أعمال شركة قاف'); return acc; }
+function clientInfo_(acc) { // الحملات النشطة وعدد الجماهير المحفوظة (للتنبيه بس — البرنامج ما يحذف الجماهير)
+  acc = okAcc_(acc);
+  const r = batch_([acc + '/campaigns?effective_status=' + encodeURIComponent('["ACTIVE"]') + '&fields=id,name&limit=100', acc + '/customaudiences?fields=id,name&limit=200', acc + '/promote_pages?fields=id,name&limit=10']);
+  return { active: ((r[0] || {}).data || []).length, audiences: ((r[1] || {}).data || []).map(x => x.name), pages: ((r[2] || {}).data || []).map(x => ({ id: x.id, name: x.name })) };
+}
+function bmPages_() { // صفحات حساب الأعمال (للبحث بالاسم)
+  const c = CacheService.getScriptCache(), h = c.get('pr_bmpages'); if (h) return JSON.parse(h);
+  const out = []; ['client_pages', 'owned_pages'].forEach(e => { try { graphAll_(BM_ID + '/' + e, { fields: 'id,name', limit: 200 }).forEach(x => out.push({ id: x.id, name: x.name, own: e === 'owned_pages' })); } catch (x) {} });
+  try { c.put('pr_bmpages', JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
+function findPage_(q) {
+  const n = norm_(q); if (n.length < 2) throw new Error('اكتب اسم الصفحة');
+  return bmPages_().filter(x => !x.own && norm_(x.name).includes(n)).slice(0, 8).map(x => ({ id: x.id, name: x.name, pic: 'https://graph.facebook.com/' + x.id + '/picture?type=square' }));
+}
+function rmStep_(p) {
+  const acc = okAcc_(p.acc);
+  if (p.step === 'pause') {
+    const ids = ((batch_([acc + '/campaigns?effective_status=' + encodeURIComponent('["ACTIVE"]') + '&fields=id&limit=100'])[0] || {}).data || []).map(x => x.id);
+    for (let i = 0; i < ids.length; i += 50) write_(ids.slice(i, i + 50).map(id => ({ url: id, body: { status: 'PAUSED' } })));
+    forget_(); return { n: ids.length };
+  }
+  if (p.step === 'acc') { write_([{ method: 'DELETE', url: BM_ID + '/client_ad_accounts', body: { adaccount_id: acc } }]); forget_(); return { ok: 1 }; }
+  if (p.step === 'page') {
+    const id = String(p.page || ''); if (!/^\d+$/.test(id)) throw new Error('رقم الصفحة غلط');
+    if (!bmPages_().some(x => x.id === id && !x.own)) throw new Error('الصفحة مو موجودة كصفحة عميل بحساب الأعمال');
+    write_([{ method: 'DELETE', url: BM_ID + '/client_pages', body: { page_id: id } }]); CacheService.getScriptCache().remove('pr_bmpages'); return { ok: 1 };
+  }
+  throw new Error('خطوة غير معروفة');
 }
 function graph_(path, params) {
   const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
@@ -256,7 +281,9 @@ function doPost(e) {
     if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }
     if (req.action === 'insights') return out_({ ok: true, ins: insights_(req.ids, !!req.force) });
     if (req.action === 'edit') return out_({ ok: true, done: edit_(req) });
-    if (req.action === 'removeAcc') return out_({ ok: true, res: removeAcc_(req.acc) });
+    if (req.action === 'clientInfo') return out_({ ok: true, info: clientInfo_(req.acc) });
+    if (req.action === 'findPage') return out_({ ok: true, pages: findPage_(req.q) });
+    if (req.action === 'rmStep') return out_({ ok: true, res: rmStep_(req) });
     if (req.action === 'img') return out_({ ok: true, data: imgData_(req.url) });
     if (req.action === 'ends') return out_({ ok: true, ends: endsToday_(!!req.force) });
     if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
