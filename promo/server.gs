@@ -281,6 +281,7 @@ function doPost(e) {
     if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }
     if (req.action === 'insights') return out_({ ok: true, ins: insights_(req.ids, !!req.force) });
     if (req.action === 'edit') return out_({ ok: true, done: edit_(req) });
+    if (req.action === 'delCamp') { const id = String(req.id || ''); if (!/^\d+$/.test(id)) throw new Error('رقم الحملة غلط'); write_([{ method: 'DELETE', url: id }]); forget_(); return out_({ ok: true }); }
     if (req.action === 'clientInfo') return out_({ ok: true, info: clientInfo_(req.acc) });
     if (req.action === 'findPage') return out_({ ok: true, pages: findPage_(req.q) });
     if (req.action === 'rmStep') return out_({ ok: true, res: rmStep_(req) });

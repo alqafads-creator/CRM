@@ -478,15 +478,31 @@ async function togCamp(c, btn){
 // ===== قائمة ⋮ لكل حملة =====
 function openMenu(btn, c){
   closeMenu(); const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu';
-  m.innerHTML = `<a href="${amUrl(c.acc)}" target="_blank" rel="noopener">🗂️ فتح حساب العميل</a><button data-m="pay">💳 تسديد ديون الترويج</button><button data-m="shot">📸 أخذ لقطة الشاشة</button><button data-m="rm" class="dng">🗑 حذف العميل</button>`;
+  m.innerHTML = `<a href="${amUrl(c.acc)}" target="_blank" rel="noopener">🗂️ فتح حساب العميل</a><button data-m="pay">💳 تسديد ديون الترويج</button><button data-m="shot">📸 أخذ لقطة الشاشة</button><button data-m="del" class="dng">❌ حذف الحملة بالكامل</button><button data-m="rm" class="dng">🗑 حذف العميل</button>`;
   document.body.append(m);
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px'; m.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
-  m.onclick = (e) => { const b = e.target.closest('[data-m],a'); if (!b) return; closeMenu(); const k = b.dataset.m; if (k === 'pay') payDlg(c); else if (k === 'shot') shotDlg(c); else if (k === 'rm') rmClient(c); };
+  m.onclick = (e) => { const b = e.target.closest('[data-m],a'); if (!b) return; closeMenu(); const k = b.dataset.m; if (k === 'pay') payDlg(c); else if (k === 'shot') shotDlg(c); else if (k === 'rm') rmClient(c); else if (k === 'del') delCamp(c); };
 }
 function closeMenu(){ const m = $('menu'); if (m) m.remove(); }
 document.addEventListener('click', (e) => { if (!e.target.closest('#menu,[data-mn]')) closeMenu(); });
 addEventListener('scroll', closeMenu, true);
+
+// ===== حذف الحملة بالكامل (ما ترجع) =====
+function delCamp(c){
+  $('dlg').innerHTML = `<h3>❌ حذف الحملة بالكامل</h3>
+    <div class="sumT"><b>${esc(c.name)}</b><br><span class="mute">${esc(c.co)} · ${esc(c.acc)}</span></div>
+    <div class="alert a-r" style="font-size:13px">⚠️ الحملة تنحذف من Meta ويا مجموعاتها وإعلاناتها، وما ترجع. أرقامها تبقى بالتقارير.</div>
+    <label class="f">للتأكيد اكتب كلمة «حذف»<input id="dcTy" autocomplete="off"></label>
+    <div class="row"><button class="btn danger" id="dcGo" disabled>❌ احذف الحملة</button><button class="btn ghost" id="dcNo">إلغاء</button></div><div class="mute" id="dcMsg"></div>`;
+  $('ov').hidden = false; $('dcNo').onclick = closeDlg;
+  $('dcTy').addEventListener('input', () => { $('dcGo').disabled = $('dcTy').value.trim() !== 'حذف'; });
+  $('dcGo').onclick = async () => {
+    $('dcGo').disabled = true; $('dcMsg').textContent = '⏳ جاري الحذف…';
+    const r = await api('delCamp', {id: c.id}); if (!r) { $('dcMsg').textContent = ''; $('dcGo').disabled = false; return; }
+    RAW = RAW.filter(x => x.id !== c.id); C = C.filter(x => x.id !== c.id); render(); closeDlg(); toast('❌ انحذفت الحملة من Meta');
+  };
+}
 
 // ===== تسديد ديون الترويج (الدفع يصير منك بصفحة Meta) =====
 const payUrl = (act) => 'https://business.facebook.com/billing_hub/accounts/details/?asset_id=' + String(act).replace(/^act_/, '') + '&business_id=' + BM_ID + '&placement=standalone';
