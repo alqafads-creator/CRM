@@ -96,17 +96,31 @@ const LIVE = ['ACTIVE', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REV
 function campaigns_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
   const accs = accounts_(false), out = [], st = encodeURIComponent(JSON.stringify(LIVE));
-  const cf = 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time';
+  const cf = 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time,adsets.limit(25){end_time,effective_status,daily_budget,lifetime_budget}', now = Date.now();
   {
-    batchMany_(accs.map(a => a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=' + cf)).forEach((b, k) => {
+    batchMany_(accs.map(a => a.id + '/campaigns?limit=100&effective_status=' + st + '&fields=' + cf)).forEach((b, k) => {
       const a = accs[k];
-      ((b && b.data) || []).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
-        daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time }));
+      // الحملة تنحسب شغالة إذا مو خالصة: وقتها ما انتهى، وبيها مجموعة إعلانية وقتها ما انتهى
+      // (Meta تخلي الحملة «ACTIVE» حتى بعد ما تخلص مجموعاتها، فلازم نفحص التواريخ)
+      ((b && b.data) || []).filter(cp => {
+        if (cp.stop_time && Date.parse(cp.stop_time) < now) return false;
+        const sets = (cp.adsets && cp.adsets.data) || [];
+        if (!sets.length) return cp.effective_status !== 'ACTIVE';
+        return sets.some(z => live_(z, now));
+      }).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
+        daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : sumB_(cp, 'daily_budget', now), life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : sumB_(cp, 'lifetime_budget', now), start: cp.start_time, stop: cp.stop_time || ends_(cp) }));
     });
   }
   const res = { at: new Date().toISOString(), accounts: accs.length, camps: out };
   try { c.put('pr_camps', JSON.stringify(res), 120); } catch (e) {}
   return res;
+}
+function live_(z, now) { return (!z.end_time || Date.parse(z.end_time) > now) && LIVE.concat(['CAMPAIGN_PAUSED']).indexOf(z.effective_status) >= 0; }
+function sumB_(cp, k, now) { // ميزانية المجموعات الشغالة إذا الميزانية مو على مستوى الحملة
+  return ((cp.adsets && cp.adsets.data) || []).filter(z => live_(z, now)).reduce((t, z) => t + (z[k] ? Number(z[k]) / 100 : 0), 0);
+}
+function ends_(cp) { // نهاية الحملة = آخر نهاية لمجموعاتها
+  const e = ((cp.adsets && cp.adsets.data) || []).map(a => a.end_time).filter(Boolean).sort(); return e.length ? e[e.length - 1] : undefined;
 }
 // نخلي بس أنواع النتائج اللي تنعرض (حتى يبقى الحجم صغير)
 const KEEP = ['onsite_conversion.messaging_conversation_started_7d', 'lead', 'link_click', 'post_engagement', 'video_view', 'like'];
