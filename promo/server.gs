@@ -12,18 +12,19 @@ function token_() { return PropertiesService.getScriptProperties().getProperty('
 // ---- الدخول ----
 function who_(pin) {
   pin = String(pin || '').trim(); if (!pin) return null;
-  const c = CacheService.getScriptCache(); let rows = c.get('pr_users');
+  const c = CacheService.getScriptCache(), fails = Number(c.get('pr_fails') || 0);
+  if (fails >= 10) throw new Error('محاولات كثيرة. انتظر 10 دقايق.');
+  let rows = c.get('pr_users');
   if (!rows) {
     const sh = SpreadsheetApp.openById(USERS_FILE).getSheetByName('المستخدمين');
     rows = JSON.stringify(sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 5).getDisplayValues());
     c.put('pr_users', rows, 300);
   }
   const r = JSON.parse(rows).find(x => String(x[1]).trim() === pin && String(x[3]).trim() !== 'لا');
-  if (!r) return null;
+  if (!r) { c.put('pr_fails', String(fails + 1), 600); return null; }
   const role = String(r[2]).trim(), dept = String(r[4] || '').trim(), name = String(r[0]).trim();
   if (role === 'admin') return { name: name, boss: true, staff: staffList_(rows) };
-  if (dept === 'الترويج') return { name: name, boss: false, staff: staffList_(rows) };
-  return null; // البرنامج لقسم الترويج والإدارة بس
+  c.put('pr_fails', String(fails + 1), 600); return null; // الترويج للمدير بس
 }
 
 function staffList_(rows) { // موظفات قسم الترويج (للتعيين والفلتر)
@@ -146,7 +147,7 @@ function insights_(ids, force) {
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}'), me = who_(req.pin);
-    if (!me) return out_({ ok: false, error: 'الرمز غلط أو ما عندك صلاحية على الترويج' });
+    if (!me) return out_({ ok: false, error: 'الرمز غلط أو هذا القسم للمدير بس' });
     if (req.action === 'login') return out_({ ok: true, name: me.name, boss: me.boss, staff: me.staff, linked: !!token_() });
     if (!token_()) return out_({ ok: false, error: 'البرنامج بعده ما مربوط بـ Meta' });
     if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }

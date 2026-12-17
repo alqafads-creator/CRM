@@ -106,6 +106,7 @@ button,input,select{font:inherit;color:inherit}
 <a href="#budget" id="n-budget">ميزانية الشركة</a>
 <a href="#newcl" id="n-newcl" hidden>جرد اليوم</a>
 <a href="#users" id="n-users" hidden>⚙️ الإعدادات</a>
+<a href="promo/" id="n-promo" target="_blank" rel="opener" hidden>📣 ترويج قاف</a>
 <a href="#" id="logout" style="margin-top:12px">تسجيل خروج</a>
 </div>
 </nav>
@@ -2534,7 +2535,7 @@ function setUnlocked(v){
 function applyRole(){
   const adm = ROLE === 'admin';
   $('toW').style.display = isBoss() ? 'flex' : 'none'; if (isBoss()) $('toFollow').closest('label').hidden = true;
-  $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
+  $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm; $('n-promo').hidden = !adm;
   const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
   $('n-myslip').hidden = !(allow && allow.includes('myslip') && USERNAME);
@@ -2565,6 +2566,7 @@ $('loginF').addEventListener('submit', async (ev) => {
   try { await doLogin(pin); } catch (e) { $('loginMsg').textContent = (e && e.message) || 'صار خطأ'; $('loginPin').value = ''; }
   finally { $('loginBtn').disabled = false; }
 });
+$('n-promo').addEventListener('click', () => { try { localStorage.setItem('qp_hand', PIN); } catch (_) {} }); // يدخل للترويج بلا رمز ثاني
 $('logout').addEventListener('click', (e) => { e.preventDefault(); try { sessionStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
 window.addEventListener('hashchange', route); route();
 $('print').addEventListener('click', () => window.print());

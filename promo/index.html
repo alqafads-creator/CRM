@@ -118,7 +118,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   <nav class="tabs"><button class="on" data-t="camps">الحملات</button><button data-t="accs">حسابات العملاء</button></nav>
 </header>
 <div class="demo">الحملات حقيقية من Meta · رفع الحملات والتشغيل والتعديل وحسابات العملاء بعدها تجريبية</div>
-<div class="login" id="login"><div class="panel"><img src="../logo.png" alt="قاف"><h2 style="margin:0">📣 ترويج قاف</h2><p class="hint" style="margin:0">ادخل برمز دخولك لبرنامج قاف</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="pinGo">دخول</button><div class="mute" id="pinErr"></div></div></div>
+<div class="login" id="login"><div class="panel"><img src="../logo.png" alt="قاف"><h2 style="margin:0">📣 ترويج قاف</h2><p class="hint" style="margin:0">للمدير فقط · ادخل برمز الإدارة</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="pinGo">دخول</button><div class="mute" id="pinErr"></div></div></div>
 
 <main class="wrap" id="v-camps">
   <div class="hd"><h1>📣 الحملات</h1><p id="upd">حملات العملاء بمكان واحد</p></div>
@@ -458,8 +458,8 @@ async function sync(force){
 }
 async function login(pin){
   PIN = pin; $('pinErr').textContent = '…'; const r = await api('login');
-  if (!r) { $('pinErr').textContent = 'الرمز غلط أو ما عندك صلاحية'; try { localStorage.removeItem('qp_pin'); } catch (e) {} $('login').hidden = false; return; }
-  try { localStorage.setItem('qp_pin', pin); } catch (e) {}
+  if (!r) { $('pinErr').textContent = 'الرمز غلط أو هذا القسم للمدير بس'; try { sessionStorage.removeItem('qp_pin'); } catch (e) {} $('login').hidden = false; return; }
+  try { sessionStorage.setItem('qp_pin', pin); } catch (e) {}
   ME = {name: r.name, boss: r.boss}; STAFF = r.staff || []; fStaff = isBoss() ? 'الكل' : ME.name;
   $('sStaff').textContent = ''; STAFF.forEach(s => $('sStaff').append(new Option(s, s)));
   $('who').textContent = '👤 ' + ME.name + (ME.boss ? ' (مدير)' : '');
@@ -468,7 +468,8 @@ async function login(pin){
 $('pinGo').onclick = () => { const v = $('pin').value.trim(); if (v) login(v); };
 $('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pinGo').click(); });
 $('sync').onclick = () => sync(true);
-let saved = ''; try { saved = localStorage.getItem('qp_pin') || ''; } catch (e) {}
+// الدخول من زر «ترويج قاف» بواجهة الشركة: الرمز يوصل مرة وحدة وينمسح فوراً
+let saved = ''; try { saved = localStorage.getItem('qp_hand') || sessionStorage.getItem('qp_pin') || ''; localStorage.removeItem('qp_hand'); localStorage.removeItem('qp_pin'); } catch (e) {}
 if (saved) { $('login').hidden = true; login(saved); } else $('pin').focus();
 </script>
 </body>
