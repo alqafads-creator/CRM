@@ -165,8 +165,8 @@ function accounts_(force) {
 const LIVE = ['ACTIVE', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW'];
 function campaigns_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
-  const accs = accounts_(false), out = [], st = encodeURIComponent(JSON.stringify(LIVE));
-  const cf = 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time,adsets.limit(25){end_time,effective_status,daily_budget,lifetime_budget},ads.limit(1){creative{thumbnail_url,image_url}}', now = Date.now();
+  const accs = accounts_(false), out = [], st = encodeURIComponent(JSON.stringify(LIVE.concat(['PAUSED'])));
+  const cf = 'id,name,effective_status,updated_time,objective,daily_budget,lifetime_budget,start_time,stop_time,adsets.limit(25){end_time,effective_status,daily_budget,lifetime_budget},ads.limit(1){creative{thumbnail_url,image_url}}', now = Date.now();
   {
     batchMany_(accs.map(a => a.id + '/campaigns?limit=100&effective_status=' + st + '&fields=' + cf)).forEach((b, k) => {
       const a = accs[k];
@@ -174,6 +174,8 @@ function campaigns_(force) {
       // (Meta تخلي الحملة «ACTIVE» حتى بعد ما تخلص مجموعاتها، فلازم نفحص التواريخ)
       ((b && b.data) || []).filter(cp => {
         if (cp.stop_time && Date.parse(cp.stop_time) < now) return false;
+        // الموقوفة يدوياً: تطلع إذا انوقفت خلال آخر 14 يوم ووقتها ما خلص (حتى ترجع تشغلها من البرنامج)
+        if (cp.effective_status === 'PAUSED' && !(Date.parse(cp.updated_time) > now - 14 * 864e5)) return false;
         const sets = (cp.adsets && cp.adsets.data) || [];
         if (!sets.length) return cp.effective_status !== 'ACTIVE';
         return sets.some(z => live_(z, now));
