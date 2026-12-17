@@ -122,22 +122,21 @@ function doPost(e) {
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
 function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(true); Logger.log('وقت جلب الأرقام: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).length + ' حملة بيها أرقام'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
 // فحص السرعة (للتطوير)
+function batch_(rel) { // طلب مجمّع: لحد 50 رابط بطلب واحد
+  const r = fetchRetry_(GRAPH, { method: 'post', payload: { batch: JSON.stringify(rel.map(u => ({ method: 'GET', relative_url: u }))), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && j.error.message) || 'batch'));
+  return j.map(x => x && x.code === 200 ? JSON.parse(x.body || '{}') : null);
+}
 function diag() {
   const T = (lab, fn) => { const t = Date.now(); try { const r = fn(); Logger.log(lab + ': ' + ((Date.now() - t) / 1000) + 's · ' + r); return r; } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
-  const accs = accounts_(false), camps = [];
-  T('حملات الحسابات (ids، 50 حساب بالطلب، ورا بعض)', () => {
-    for (let i = 0; i < accs.length; i += 50) {
-      const j = graph_('', { ids: accs.slice(i, i + 50).map(a => a.id).join(','), fields: 'campaigns.effective_status(' + JSON.stringify(LIVE) + ').limit(50){id}' });
-      Object.keys(j).forEach(k => ((j[k].campaigns && j[k].campaigns.data) || []).forEach(x => camps.push(x.id)));
-    }
+  const accs = accounts_(false), camps = [], st = encodeURIComponent(JSON.stringify(LIVE));
+  T('حملات الحسابات (batch، 50 حساب بالطلب)', () => {
+    for (let i = 0; i < accs.length; i += 50) batch_(accs.slice(i, i + 50).map(a => a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=id')).forEach(b => ((b && b.data) || []).forEach(x => camps.push(x.id)));
     return camps.length + ' حملة';
   });
-  T('أرقام الحملات (ids، 50 حملة بالطلب، ورا بعض)', () => {
+  T('أرقام الحملات (batch، 50 حملة بالطلب)', () => {
     let n = 0;
-    for (let i = 0; i < camps.length; i += 50) {
-      const j = graph_('', { ids: camps.slice(i, i + 50).join(','), fields: 'insights.date_preset(maximum){spend,reach,actions,cost_per_action_type}' });
-      Object.keys(j).forEach(k => { if (j[k] && j[k].insights) n++; });
-    }
+    for (let i = 0; i < camps.length; i += 50) batch_(camps.slice(i, i + 50).map(c => c + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type')).forEach(b => { if (b && b.data && b.data.length) n++; });
     return n + ' حملة بيها أرقام';
   });
 }
