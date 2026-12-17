@@ -187,7 +187,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
       <h2>📊 الحملات هسة</h2>
       <div class="kpis">
         <div class="k g"><small>حملات شغالة</small><b id="kOn">0</b></div>
-        <div class="k"><small>الصرف الحال للحملات الظاهرة</small><b id="kSp">$0</b></div>
+        <div class="k"><small>الصرف الحالي للحملات الظاهرة</small><b id="kSp">$0</b></div>
         <div class="k r"><small>تحتاج انتباه</small><b id="kAl">0</b></div>
         <div class="k"><small>قيد المراجعة</small><b id="kEnd">0</b></div>
       </div>
@@ -334,14 +334,14 @@ function render(){
   const groups = Object.values(G); groups.forEach(g => g.list.sort((x, y) => rank(x) - rank(y)));
   groups.sort((x, y) => rank(x.list[0]) - rank(y.list[0]) || y.list.length - x.list.length || x.co.localeCompare(y.co, 'ar'));
   const thumb = (c) => c.img ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="thumb">🖼️</div>';
-  const HD = '<div class="chd"><div>الحملة</div><div>الحالة</div><div>المدة</div><div>الميزانية</div><div>الصرف الحال</div><div>النتائج</div><div>الكلفة</div><div>الموظفة</div><div></div></div>';
+  const HD = '<div class="chd"><div>الحملة</div><div>الحالة</div><div>المدة</div><div>الميزانية</div><div>الصرف الحالي</div><div>النتائج</div><div>الكلفة</div><div>الموظفة</div><div></div></div>';
   groups.forEach(g => {
     const open = !!q || OPEN.has(g.acc), act = g.list.filter(live).length, als = g.list.filter(c => c.alert).length, sp = g.list.reduce((t, c) => t + c.total, 0);
     const sec = document.createElement('section'); sec.className = 'gc' + (open ? ' open' : '') + (als ? ' al' : '');
     sec.innerHTML = `<header class="gh" data-g="${esc(g.acc)}"><div class="av">${esc((g.co || '؟').trim().charAt(0))}</div>
       <div class="gt"><b>${esc(g.co)}</b><span>${esc(g.acc)}</span></div>
       <div class="pills">${act ? `<span class="pill g">● ${act} نشطة</span>` : ''}${als ? `<span class="pill r">⚠ ${als} تنبيه</span>` : ''}<span class="pill">${g.list.length} حملة</span></div>
-      <div class="gsp"><small>الصرف الحال</small><b>${g.list.every(c => c.loaded) ? money(sp) : '…'}</b></div><span class="chev">‹</span></header>`;
+      <div class="gsp"><small>الصرف الحالي</small><b>${g.list.every(c => c.loaded) ? money(sp) : '…'}</b></div><span class="chev">‹</span></header>`;
     const body = document.createElement('div'); body.className = 'gb'; if (open) body.innerHTML = HD;
     if (open) g.list.forEach(c => {
       const [cls, lab] = c.blocked ? ['rr', c.blocked] : (MST[c.stRaw] || ST[stateOf(c)]);
@@ -352,7 +352,7 @@ function render(){
         <div class="cv cst"><span class="sp ${cls}">${esc(lab)}</span></div>
         <div class="cv"><div class="lb">المدة</div>${c.from} ← ${c.to}${prog}</div>
         <div class="cv"><div class="lb">الميزانية</div><b>${c.budget ? money(c.budget) : '—'}</b>${c.daily ? '<div class="mute">' + money(c.daily) + ' يومياً</div>' : ''}</div>
-        <div class="cv sp2"><div class="lb">الصرف الحال</div><b>${c.loaded ? money(c.total) : '…'}</b>${c.loaded && c.budget ? '<div class="mute"><bdi dir="ltr">' + Math.min(999, Math.round(c.total / c.budget * 100)) + '%</bdi> من الميزانية</div>' : ''}</div>
+        <div class="cv sp2"><div class="lb">الصرف الحالي</div><b>${c.loaded ? money(c.total) : '…'}</b>${c.loaded && c.budget ? '<div class="mute"><bdi dir="ltr">' + Math.min(999, Math.round(c.total / c.budget * 100)) + '%</bdi> من الميزانية</div>' : ''}</div>
         <div class="cv r3"><div class="lb">النتائج</div><b>${esc(c.res)}</b></div>
         <div class="cv r3"><div class="lb">الكلفة</div><b>${esc(c.cost)}</b></div>
         <div class="cv stf"><div class="lb">الموظفة</div>${c.staff ? `<button class="chip2" data-as="${c.id}">${esc(c.staff)}</button>` : `<button class="chip2 add" data-as="${c.id}">+ تعيين</button>`}</div>
@@ -589,7 +589,7 @@ function shotDlg(c){
     x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = '700 64px "IBM Plex Sans Arabic"'; x.fillText(c.co, W - 260, 140);
     x.fillStyle = '#C9C2DA'; x.font = '500 34px "IBM Plex Sans Arabic"'; x.fillText(c.kind ? c.cl + ' · ' + c.kind : c.obj, W - 260, 200);
     const box = (i, lab, val) => { const col = i % 2, row = Math.floor(i / 2), bx = col ? 70 : 560, by = 320 + row * 230; x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.roundRect(bx, by, 450, 200, 28); x.fill(); x.fillStyle = '#C9C2DA'; x.font = '500 32px "IBM Plex Sans Arabic"'; x.fillText(lab, bx + 410, by + 62); x.fillStyle = '#fff'; x.font = '700 66px "IBM Plex Sans Arabic"'; x.fillText(val, bx + 410, by + 150); };
-    box(0, 'النتائج', c.res); box(1, 'الكلفة', c.cost); box(2, 'الصرف الحال', money(c.total)); box(3, 'الميزانية', money(c.budget)); box(4, 'المدة', c.from + ' ← ' + c.to); box(5, 'الحالة', (MST[c.stRaw] || ST[stateOf(c)])[1].replace(/^\S+\s(?=\S)/, (m) => /[\u0600-\u06FF]/.test(m) ? m : ''));
+    box(0, 'النتائج', c.res); box(1, 'الكلفة', c.cost); box(2, 'الصرف الحالي', money(c.total)); box(3, 'الميزانية', money(c.budget)); box(4, 'المدة', c.from + ' ← ' + c.to); box(5, 'الحالة', (MST[c.stRaw] || ST[stateOf(c)])[1].replace(/^\S+\s(?=\S)/, (m) => /[\u0600-\u06FF]/.test(m) ? m : ''));
     x.fillStyle = '#C9C2DA'; x.font = '500 30px "IBM Plex Sans Arabic"'; if (c.reg) x.fillText('الاستهداف: ' + c.reg + ' · ' + c.int + ' · ' + c.age + ' · ' + c.gen, W - 70, 1060);
     if (c.staff) x.fillText('الموظفة: ' + c.staff, W - 70, 1110);
     x.fillStyle = '#B05E2D'; x.font = '700 34px "IBM Plex Sans Arabic"'; x.fillText('شركة قاف للترويج والتسويق', W - 70, 1260);
