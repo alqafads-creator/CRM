@@ -71,28 +71,23 @@ function accounts_(force) {
   return all;
 }
 // الحملات: الشغالة + المرفوضة + اللي بيها مشكلة + قيد المراجعة (الواكفة والمنتهية ما تنجاب)
+// طلب واحد لكل 25 حساب (الحسابات ويا حملاتها سوية) — طلبات قليلة = أسرع وكوكل ما يرفضها
 function campaigns_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
-  const accs = accounts_(force), out = [];
-  const fields = 'name,effective_status,status,objective,daily_budget,lifetime_budget,start_time,stop_time,updated_time,' +
-    'insights.date_preset(maximum){spend,reach,actions,cost_per_action_type},insights.date_preset(today).as(today){spend}';
-  // طلب GET لكل حساب، 10 حسابات سوية (fetchAll) — طلبات POST المجمّعة كوكل يرفضها أحياناً
-  const filt = encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW'] }]));
-  const hdr = { Authorization: 'Bearer ' + token_() };
-  for (let i = 0; i < accs.length; i += 20) {
-    if (i) Utilities.sleep(200);
-    const part = accs.slice(i, i + 20);
-    const reqs = part.map(a => ({ url: GRAPH + a.id + '/campaigns?limit=50&fields=' + encodeURIComponent(fields) + '&filtering=' + filt, headers: hdr, muteHttpExceptions: true }));
-    let res;
-    for (let t = 0; ; t++) { try { res = UrlFetchApp.fetchAll(reqs); break; } catch (e) { if (t >= 3) throw e; Utilities.sleep(2000 * (t + 1)); } }
-    res.forEach((r, k) => {
-      if (r.getResponseCode() !== 200) return; const a = part[k], body = JSON.parse(r.getContentText() || '{}');
-      (body.data || []).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
-        daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time,
-        total: cp.insights && cp.insights.data && cp.insights.data[0] ? Number(cp.insights.data[0].spend) : 0,
-        ins: cp.insights && cp.insights.data ? cp.insights.data[0] : null }));
+  const cf = 'name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time,insights.date_preset(maximum){spend,reach,actions,cost_per_action_type}';
+  const f = { fields: 'id,name,account_status,disable_reason,currency,campaigns.effective_status(["ACTIVE","WITH_ISSUES","DISAPPROVED","IN_PROCESS","PENDING_REVIEW"]).limit(50){' + cf + '}', limit: 25 };
+  const seen = {}, accs = [], out = [];
+  ['owned_ad_accounts', 'client_ad_accounts'].forEach(e => {
+    graphAll_(BM_ID + '/' + e, f).forEach(a => {
+      if (seen[a.id]) return; seen[a.id] = 1; accs.push(a);
+      ((a.campaigns && a.campaigns.data) || []).forEach(cp => {
+        const ins = cp.insights && cp.insights.data ? cp.insights.data[0] : null;
+        out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
+          daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time,
+          total: ins ? Number(ins.spend) : 0, ins: ins });
+      });
     });
-  }
+  });
   const res = { at: new Date().toISOString(), accounts: accs.length, camps: out };
   try { c.put('pr_camps', JSON.stringify(res), 60); } catch (e) {}
   return res;
