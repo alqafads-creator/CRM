@@ -111,12 +111,21 @@ function campaigns_(force) {
 // نخلي بس أنواع النتائج اللي تنعرض (حتى يبقى الحجم صغير)
 const KEEP = ['onsite_conversion.messaging_conversation_started_7d', 'lead', 'link_click', 'post_engagement', 'video_view', 'like'];
 function keep_(a) { return (a || []).filter(x => KEEP.indexOf(x.action_type) >= 0); }
-// الأرقام من بداية كل حملة: {رقم الحملة: {spend, reach, actions, cost_per_action_type}}
-function insights_(force) {
-  const c = CacheService.getScriptCache(), hit = !force && c.get('pr_ins'); if (hit) return JSON.parse(hit);
-  const ids = campaigns_(false).camps.map(x => x.id), map = {};
-  batchMany_(ids.map(id => id + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type')).forEach((b, k) => { const d = b && b.data && b.data[0]; if (d) map[ids[k]] = { spend: d.spend, reach: d.reach, actions: keep_(d.actions), cost_per_action_type: keep_(d.cost_per_action_type) }; });
-  try { c.put('pr_ins', JSON.stringify(map), 300); } catch (e) {}
+// الأرقام من بداية الحملة لمجموعة حملات (لحد 50): {رقم الحملة: {spend, reach, actions, cost_per_action_type}}
+// الواجهة تطلبها على دفعات سوية، فالأرقام تبين تدريجياً. كل حملة تنحفظ 5 دقايق.
+function insights_(ids, force) {
+  ids = (ids || []).map(String).filter(x => /^\d+$/.test(x)).slice(0, 50);
+  const c = CacheService.getScriptCache(), map = {}, miss = [];
+  const got = force ? {} : c.getAll(ids.map(id => 'ins_' + id));
+  ids.forEach(id => { const h = got['ins_' + id]; if (h) map[id] = JSON.parse(h); else miss.push(id); });
+  if (miss.length) {
+    const put = {};
+    batch_(miss.map(id => id + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type')).forEach((b, k) => {
+      const d = b && b.data && b.data[0], v = d ? { spend: d.spend, reach: d.reach, actions: keep_(d.actions), cost_per_action_type: keep_(d.cost_per_action_type) } : {};
+      map[miss[k]] = v; put['ins_' + miss[k]] = JSON.stringify(v);
+    });
+    try { c.putAll(put, 300); } catch (e) {}
+  }
   return map;
 }
 
@@ -127,7 +136,7 @@ function doPost(e) {
     if (req.action === 'login') return out_({ ok: true, name: me.name, boss: me.boss, staff: me.staff, linked: !!token_() });
     if (!token_()) return out_({ ok: false, error: 'البرنامج بعده ما مربوط بـ Meta' });
     if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }
-    if (req.action === 'insights') return out_({ ok: true, ins: insights_(!!req.force) });
+    if (req.action === 'insights') return out_({ ok: true, ins: insights_(req.ids, !!req.force) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
     return out_({ ok: false, error: 'عملية غير معروفة' });
@@ -135,5 +144,5 @@ function doPost(e) {
 }
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
-function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(true); Logger.log('وقت جلب الأرقام: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).length + ' حملة بيها أرقام'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
+function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(d.camps.slice(0, 50).map(x => x.id), true); Logger.log('وقت جلب أرقام 50 حملة: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).filter(k => ins[k].spend).length + ' بيها صرف'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }

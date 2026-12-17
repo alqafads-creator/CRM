@@ -19,6 +19,8 @@ button{cursor:pointer}
 .tabs{display:flex;gap:6px;margin-inline-start:auto}
 .tabs button{background:transparent;border:0;color:#dcd6ea;padding:8px 14px;border-radius:999px;font-weight:600}
 .tabs button.on{background:var(--brown);color:#fff}
+.sync{background:var(--brown);color:#fff;border:0;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13px;white-space:nowrap}.sync:disabled{opacity:.6}
+.login{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:70;padding:16px}.login .panel{max-width:360px;width:100%;align-items:stretch;text-align:center}.login img{width:70px;margin:0 auto}.login input{border:1.5px solid var(--brown);border-radius:12px;padding:11px;font-size:18px;text-align:center;letter-spacing:4px}
 .who{display:flex;align-items:center;gap:6px;font-size:13px;color:#dcd6ea}.who select{border-radius:8px;border:0;padding:4px 6px;font-weight:600;background:#fff;color:#1E1A28}
 .demo{background:#FFF4E0;color:#8C4A22;text-align:center;font-size:13px;font-weight:600;padding:7px 12px;border-bottom:1px solid #F1D9B5}
 .wrap{max-width:1500px;margin:0 auto;padding:18px 22px 40px;display:flex;flex-direction:column;gap:16px}
@@ -112,10 +114,11 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
 <header class="top">
   <img src="../logo.png" alt="قاف">
   <div class="ttl">📣 ترويج قاف</div>
-  <label class="who" title="بالبرنامج الحقيقي ينعرف من رمز الدخول">دخلت كـ <select id="me"></select></label>
+  <span class="who" id="who"></span><button class="sync" id="sync" title="جيب الحملات من Meta هسة">🔄 مزامنة</button>
   <nav class="tabs"><button class="on" data-t="camps">الحملات</button><button data-t="accs">حسابات العملاء</button></nav>
 </header>
-<div class="demo">نسخة عرض للواجهة · كل الأرقام تجريبية · ما مربوطة بـ Meta بعد</div>
+<div class="demo">الحملات حقيقية من Meta · رفع الحملات والتشغيل والتعديل وحسابات العملاء بعدها تجريبية</div>
+<div class="login" id="login"><div class="panel"><img src="../logo.png" alt="قاف"><h2 style="margin:0">📣 ترويج قاف</h2><p class="hint" style="margin:0">ادخل برمز دخولك لبرنامج قاف</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="pinGo">دخول</button><div class="mute" id="pinErr"></div></div></div>
 
 <main class="wrap" id="v-camps">
   <div class="hd"><h1>📣 الحملات</h1><p id="upd">حملات العملاء بمكان واحد</p></div>
@@ -130,12 +133,12 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
       <div class="row"><button class="btn" id="prep">تجهيز الحملة</button><span class="hint">كل شي بسطر: العميل · رابط المنشور · الأيام والمبلغ · المنطقة · الاستهداف. اللي ما تكتبه تختاره بالملخص.</span></div>
     </section>
     <section class="panel">
-      <h2>📊 اليوم</h2>
+      <h2>📊 الحملات هسة</h2>
       <div class="kpis">
         <div class="k g"><small>حملات شغالة</small><b id="kOn">0</b></div>
-        <div class="k"><small>صرف اليوم</small><b id="kSp">$0</b></div>
+        <div class="k"><small>الصرف الكلي للحملات الظاهرة</small><b id="kSp">$0</b></div>
         <div class="k r"><small>تحتاج انتباه</small><b id="kAl">0</b></div>
-        <div class="k"><small>خلصت اليوم</small><b id="kEnd">0</b></div>
+        <div class="k"><small>قيد المراجعة</small><b id="kEnd">0</b></div>
       </div>
     </section>
   </div>
@@ -172,7 +175,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
     <div class="flt" id="fStat"></div>
     <input class="search" id="q" placeholder="🔍 دور على عميل…">
   </div>
-  <div class="tw camp"><table><thead><tr><th>تشغيل · تعديل · الموظفة</th><th>العميل والتنبيه</th><th>الهدف</th><th>الاستهداف</th><th>المدة</th><th>الميزانية</th><th>صرف اليوم</th><th>الصرف الكلي</th><th>النتائج</th><th>الكلفة</th><th>الحالة</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="tw camp"><table><thead><tr><th>الموظفة</th><th>العميل والتنبيه</th><th>الهدف</th><th>اسم الحملة</th><th>المدة</th><th>الميزانية</th><th>الصرف الكلي</th><th>النتائج</th><th>الكلفة</th><th>الحالة</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="cards" id="cards"></div>
 </main>
 
@@ -201,25 +204,35 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const STAFF = ['نور كريم', 'زهراء محمد', 'زينب', 'هدير'];
-const USERS = [['محسن', 'admin'], ['ايلاف', 'admin']].concat(STAFF.map(s => [s, 'staff']));
-let ME = USERS[0]; const isBoss = () => ME[1] === 'admin';
+const API = '__API__'; // خادم الترويج (مشروع Google منفصل)
+let STAFF = [], ME = {name: '', boss: false}, PIN = ''; const isBoss = () => ME.boss;
 const nameParts = (co, reg, int, age, d) => ({camp: 'شركة قاف · ' + co + ' · ' + d, set: 'شركة قاف · ' + reg + ' · ' + int + ' · ' + age, ad: 'شركة قاف · منشور ' + d});
 const money = (n) => '$' + (Math.round(n * 10) / 10).toLocaleString('en-US');
 const toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2600); };
 
-// ===== بيانات تجريبية =====
-let C = [
-  {id:1, staff:'زينب', co:'مطعم الورد', cl:'علي حسون هاشم', kind:'منشور فيسبوك', obj:'رسائل', reg:'العراق', int:'ملابس', age:'18–65', gen:'الكل', from:'14/12', to:'18/12', day:1, days:5, budget:100, today:0, total:0, res:'—', cost:'—', state:'rej', on:false, alert:['a-r','🔴 انرفضت: نص المنشور يخالف سياسة الإعلانات']},
-  {id:2, staff:'هدير', co:'مارفل كيك', cl:'خير الله ابراهيم', kind:'ريلز انستغرام', obj:'تفاعل', reg:'بغداد', int:'حلويات', age:'18–45', gen:'نساء', from:'12/12', to:'16/12', day:3, days:5, budget:50, today:0, total:30, res:'2.1K تفاعل', cost:'$0.01', state:'stop', on:false, alert:['a-p','💳 بطاقة العميل ما دفعت · مبلغ غير مسدد']},
-  {id:3, staff:'زهراء محمد', co:'سيف للزي العربي', cl:'سيف محمد حبيب', kind:'منشور فيسبوك', obj:'رسائل', reg:'العراق', int:'أزياء رجالية', age:'20–55', gen:'رجال', from:'8/12', to:'17/12', day:9, days:10, budget:120, today:12.1, total:84.2, res:'167 رسالة', cost:'$0.50', state:'on', on:true, alert:['a-s','💸 شغالة والاشتراك منتهي بالمتابعة من 11/12']},
-  {id:4, staff:'نور كريم', co:'الامتياز للجلود', cl:'عبدالله محمد عبد', kind:'ريلز', obj:'رسائل', reg:'العراق', int:'أحذية', age:'18–65', gen:'الكل', from:'10/12', to:'14/12', day:5, days:5, budget:40, today:3.2, total:40, res:'96 رسالة', cost:'$0.42', state:'end', on:false, alert:['a-e','⏰ خلصت اليوم · تواصلوا للتجديد']},
-  {id:5, staff:'زينب', co:'اسماك سنبلة', cl:'علي محمد ذياب', kind:'منشور فيسبوك', obj:'رسائل', reg:'بغداد', int:'مطاعم', age:'18–65', gen:'الكل', from:'14/12', to:'18/12', day:3, days:5, budget:100, today:19.7, total:58.4, res:'143 رسالة', cost:'$0.41', state:'on', on:true},
-  {id:6, staff:'نور كريم', co:'مكتب الكردي', cl:'عباس فراس الشاه ولي', kind:'منشور فيسبوك', obj:'وصول', reg:'العراق', int:'عقارات', age:'25–60', gen:'الكل', from:'13/12', to:'22/12', day:2, days:10, budget:150, today:15, total:30, res:'41K وصول', cost:'$0.73/ألف', state:'on', on:true},
-  {id:7, staff:'زهراء محمد', co:'تكسي vip المطار', cl:'عمر جبار لازم', kind:'ريلز انستغرام', obj:'رسائل', reg:'بغداد', int:'سفر', age:'22–55', gen:'الكل', from:'13/12', to:'17/12', day:2, days:5, budget:75, today:14.6, total:29.8, res:'58 رسالة', cost:'$0.51', state:'on', on:true},
-  {id:9, staff:'', co:'ازياء بنت المنصور', cl:'حسام نجم ابراهيم', kind:'منشور انستغرام', obj:'رسائل', reg:'بغداد', int:'أزياء نسائية', age:'18–45', gen:'نساء', from:'15/12', to:'19/12', day:3, days:5, budget:60, today:11.9, total:35.6, res:'88 رسالة', cost:'$0.40', state:'on', on:true},
-  {id:8, staff:'هدير', co:'معمل و معرض سيف', cl:'سيف حسان احمد', kind:'منشور فيسبوك', obj:'رسائل', reg:'بغداد', int:'أثاث', age:'25–60', gen:'الكل', from:'14/12', to:'23/12', day:3, days:10, budget:150, today:14.8, total:44.1, res:'121 رسالة', cost:'$0.36', state:'on', on:true},
-];
+// ===== الحملات (من Meta عن طريق الخادم) =====
+let C = [];
+const OBJ = {OUTCOME_ENGAGEMENT: 'تفاعل', OUTCOME_TRAFFIC: 'زيارات', OUTCOME_AWARENESS: 'وصول', OUTCOME_LEADS: 'عملاء محتملين', OUTCOME_SALES: 'مبيعات', OUTCOME_APP_PROMOTION: 'تطبيق', MESSAGES: 'رسائل', POST_ENGAGEMENT: 'تفاعل', REACH: 'وصول', LINK_CLICKS: 'زيارات', VIDEO_VIEWS: 'مشاهدات فيديو', PAGE_LIKES: 'إعجابات'};
+const RES = [['onsite_conversion.messaging_conversation_started_7d', 'رسالة'], ['lead', 'عميل محتمل'], ['link_click', 'نقرة'], ['post_engagement', 'تفاعل'], ['video_view', 'مشاهدة'], ['like', 'إعجاب']];
+const dm = (t) => { if (!t) return ''; const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
+const kfmt = (n) => n >= 1e3 ? (Math.round(n / 100) / 10) + 'K' : String(n);
+function mapCamp(x){
+  const ins = x.ins || {}, acts = ins.actions || [], cpa = ins.cost_per_action_type || [];
+  let res = '—', cost = '—';
+  for (const [k, lab] of RES) { const a = acts.find(v => v.action_type === k); if (a) { res = kfmt(Number(a.value)) + ' ' + lab; const cc = cpa.find(v => v.action_type === k); if (cc) cost = money(Number(cc.value)); break; } }
+  if (res === '—' && ins.reach) { res = kfmt(Number(ins.reach)) + ' وصول'; if (x.total) cost = money(x.total / ins.reach * 1000) + '/ألف'; }
+  const st = new Date(x.start || Date.now()), en = x.stop ? new Date(x.stop) : null;
+  const days = en ? Math.max(1, Math.round((en - st) / 864e5)) : 0, day = Math.max(1, Math.min(days || 1e9, Math.ceil((Date.now() - st) / 864e5)));
+  const state = x.st === 'ACTIVE' ? 'on' : x.st === 'DISAPPROVED' ? 'rej' : x.st === 'WITH_ISSUES' ? 'stop' : 'review';
+  let alert = null;
+  if (x.accStatus === 3) alert = ['a-p', '💳 الحساب عليه مبلغ غير مسدد'];
+  else if (x.accStatus === 2) alert = ['a-r', '⛔ الحساب الإعلاني معطّل'];
+  else if (state === 'rej') alert = ['a-r', '🔴 انرفضت من Meta · افتح مدير الإعلانات للسبب'];
+  else if (state === 'stop') alert = ['a-r', '⚠️ بيها مشكلة · افتح مدير الإعلانات'];
+  return {id: x.id, acc: x.acc, staff: x.staff || '', co: x.accName || x.acc, cl: x.name, name: x.name, kind: '', obj: OBJ[x.obj] || x.obj || '—',
+    reg: '', int: '', age: '', gen: '', from: dm(x.start), to: en ? dm(x.stop) : 'مستمرة', day, days, budget: x.life || (x.daily ? x.daily * (days || 1) : 0), daily: x.daily,
+    total: x.total || 0, loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state, on: state === 'on', alert};
+}
 let A = [
   {co:'مطعم الورد', page:'facebook.com/alward.rest', id:'act_1874402211', st:'شغال', pay:'💳 فيزا ****4417', run:1, last:'14/12'},
   {co:'مارفل كيك', page:'facebook.com/marvelcake.iq', id:'act_5520918832', st:'⚠️ عليه مبلغ', pay:'💳 ماستر ****0921', run:0, last:'12/12'},
@@ -230,7 +243,7 @@ let A = [
   {co:'خان دجاج المضايف', page:'facebook.com/khan.almadayef', id:'act_7731200984', st:'شغال', pay:'💳 ماستر ****6612', run:0, last:'2/11'},
 ];
 let DEL = []; // سجل المحذوفين
-const BM_ID = ''; // رقم مدير أعمال قاف (ينضاف بالربط)
+const BM_ID = '151179427309042'; // مدير أعمال «شركة قاف»
 const amUrl = (act) => 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + String(act).replace(/^act_/, '') + (BM_ID ? '&business_id=' + BM_ID : '');
 const actOf = (co) => (A.find(a => a.co === co) || {}).id;
 const SUG = [{co:'ازياء بنت المنصور', end:'22/10'}, {co:'خان دجاج المضايف', end:'2/11'}];
@@ -242,42 +255,42 @@ function chipsRow(el, list, cur, set){ el.textContent = ''; list.forEach(([v, t]
 
 function stateOf(c){ return c.state === 'on' && !c.on ? 'paused' : c.state; }
 function render(){
-  const order = isBoss() ? STAFF : [ME[0]].concat(STAFF.filter(x => x !== ME[0]));
-  chipsRow($('fStaff'), [['الكل', 'الكل']].concat(order.map(s => [s, !isBoss() && s === ME[0] ? '⭐ حملاتي' : s])).concat([['', 'بدون موظفة']]), fStaff, v => fStaff = v);
-  chipsRow($('fStat'), [['all', 'كل الحالات'], ['al', '⚠️ تنبيهات'], ['on', '🟢 شغالة'], ['end', '⏸ منتهية']], fStat, v => fStat = v);
+  const order = isBoss() ? STAFF : [ME.name].concat(STAFF.filter(x => x !== ME.name));
+  chipsRow($('fStaff'), [['الكل', 'الكل']].concat(order.map(s => [s, !isBoss() && s === ME.name ? '⭐ حملاتي' : s])).concat([['', 'بدون موظفة']]), fStaff, v => fStaff = v);
+  chipsRow($('fStat'), [['all', 'كل الحالات'], ['al', '⚠️ تنبيهات'], ['on', '🟢 شغالة'], ['review', '🕓 قيد المراجعة']], fStat, v => fStat = v);
   const q = $('q').value.trim();
-  const L = C.filter(c => (fStaff === 'الكل' || c.staff === fStaff) && (fStat === 'all' || (fStat === 'al' ? !!c.alert : fStat === 'on' ? (c.state === 'on' && c.on) : c.state === 'end')) && (!q || (c.co + c.cl).includes(q)))
+  const L = C.filter(c => (fStaff === 'الكل' || c.staff === fStaff) && (fStat === 'all' || (fStat === 'al' ? !!c.alert : fStat === 'on' ? (c.state === 'on' && c.on) : c.state === fStat)) && (!q || (c.co + c.cl).includes(q)))
     .sort((a, b) => (b.alert ? 1 : 0) - (a.alert ? 1 : 0));
   const tb = $('tb'), cards = $('cards'); tb.textContent = ''; cards.textContent = '';
   L.forEach(c => {
     const [cls, lab] = ST[stateOf(c)];
     const canTog = c.state === 'on' || c.state === 'stop' && false;
     const al = c.alert ? `<span class="alert ${c.alert[0]}">${esc(c.alert[1])}</span>` : '';
-    const prog = c.state === 'on' ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div>` : '';
-    const ctl = `<div class="sc"><button class="tg${c.on ? ' on' : ''}" data-tog="${c.id}" title="إيقاف / تشغيل" ${c.state === 'on' ? '' : 'disabled'}></button><button class="ed" data-ed="${c.id}">✏️ تعديل</button>${c.staff ? `<span class="staff">${esc(c.staff)}</span>` : `<button class="ed" data-as="${c.id}" style="border-style:dashed">👤 تعيين موظفة</button>`}</div>`;
-    const act = actOf(c.co);
-    const icons = `<div class="sc"><button class="ic" data-shot="${c.id}" title="تصوير الحملة">📸</button>${act ? `<a class="ic" href="${amUrl(act)}" target="_blank" rel="noopener" title="فتح مدير إعلانات هذا العميل" style="text-decoration:none">🗂️</a>` : ''}${c.state === 'end' ? `<button class="ic" data-ren="${c.id}" title="تجديد">🔁</button>` : ''}</div>`;
-    const status = `<span class="st ${cls}">${c.state === 'on' && c.on ? '🟢 يوم ' + c.day + ' من ' + c.days : lab}</span>`;
+    const prog = c.state === 'on' && c.days ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div>` : '';
+    const ctl = `<div class="sc">${c.staff ? `<button class="staff" data-as="${c.id}" style="border:0" title="تغيير الموظفة">${esc(c.staff)}</button>` : `<button class="ed" data-as="${c.id}" style="border-style:dashed">👤 تعيين موظفة</button>`}</div>`;
+    const act = c.acc;
+    const icons = `<div class="sc"><button class="ic" data-shot="${c.id}" title="تصوير الحملة">📸</button>${act ? `<a class="ic" href="${amUrl(act)}" target="_blank" rel="noopener" title="فتح مدير إعلانات هذا العميل" style="text-decoration:none">🗂️</a>` : ''}</div>`;
+    const status = `<span class="st ${cls}">${c.state === 'on' && c.on ? (c.days ? '🟢 يوم ' + c.day + ' من ' + c.days : '🟢 شغالة') : lab}</span>`;
     const tr = document.createElement('tr'); if (c.alert) tr.className = 'al';
-    tr.innerHTML = `<td>${ctl}</td><td><div class="cl"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small>${esc(c.cl)} · ${esc(c.kind)}</small>${al}</div></div></td>
-      <td>${esc(c.obj)}</td><td class="mute">${esc(c.reg)} · ${esc(c.int)}<br>${esc(c.age)} · ${esc(c.gen)}</td><td>${c.from} ← ${c.to}${prog}</td>
-      <td class="num">${money(c.budget)}</td><td class="num">${money(c.today)}</td><td class="num">${money(c.total)}</td><td>${esc(c.res)}</td><td>${esc(c.cost)}</td><td>${status}</td><td>${icons}</td>`;
+    tr.innerHTML = `<td>${ctl}</td><td><div class="cl"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small dir="ltr" style="text-align:right">${esc(c.acc)}</small>${al}</div></div></td>
+      <td>${esc(c.obj)}</td><td class="mute" style="max-width:260px">${esc(c.name)}</td><td>${c.from} ← ${c.to}${prog}</td>
+      <td class="num">${c.budget ? money(c.budget) : '—'}${c.daily ? '<div class="mute">' + money(c.daily) + ' يومياً</div>' : ''}</td><td class="num">${c.loaded ? money(c.total) : '…'}</td><td>${esc(c.res)}</td><td>${esc(c.cost)}</td><td>${status}</td><td>${icons}</td>`;
     tb.append(tr);
     const cd = document.createElement('div'); cd.className = 'card' + (c.alert ? ' al' : '');
-    cd.innerHTML = `${ctl}<div class="cl" style="min-width:0"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small>${esc(c.cl)} · ${esc(c.kind)}</small>${al}</div></div>
-      <div class="mute">${esc(c.obj)} · ${esc(c.reg)} · ${esc(c.int)} · ${c.from} ← ${c.to}</div>${prog}
-      <div class="nums"><div><small>الميزانية</small><b>${money(c.budget)}</b></div><div><small>صرف اليوم</small><b>${money(c.today)}</b></div><div><small>الصرف الكلي</small><b>${money(c.total)}</b></div><div><small>النتائج</small><b>${esc(c.res)}</b></div><div><small>الكلفة</small><b>${esc(c.cost)}</b></div><div><small>الحالة</small><b>${status}</b></div></div>${icons}`;
+    cd.innerHTML = `${ctl}<div class="cl" style="min-width:0"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small dir="ltr" style="text-align:right">${esc(c.acc)}</small>${al}</div></div>
+      <div class="mute">${esc(c.obj)} · ${esc(c.name)} · ${c.from} ← ${c.to}</div>${prog}
+      <div class="nums"><div><small>الميزانية</small><b>${c.budget ? money(c.budget) : '—'}</b></div><div><small>الصرف الكلي</small><b>${c.loaded ? money(c.total) : '…'}</b></div><div><small>النتائج</small><b>${esc(c.res)}</b></div><div><small>الكلفة</small><b>${esc(c.cost)}</b></div><div><small>الحالة</small><b>${status}</b></div></div>${icons}`;
     cards.append(cd);
   });
-  if (!L.length) { tb.innerHTML = '<tr><td colspan="12" class="mute" style="text-align:center;padding:20px">ماكو حملات بهالفلتر</td></tr>'; cards.innerHTML = '<div class="card mute">ماكو حملات بهالفلتر</div>'; }
+  if (!L.length) { tb.innerHTML = '<tr><td colspan="10" class="mute" style="text-align:center;padding:20px">ماكو حملات بهالفلتر</td></tr>'; cards.innerHTML = '<div class="card mute">ماكو حملات بهالفلتر</div>'; }
   const on = C.filter(c => c.state === 'on' && c.on);
-  $('kOn').textContent = on.length; $('kSp').textContent = money(C.reduce((s, c) => s + c.today, 0)); $('kAl').textContent = C.filter(c => c.alert).length; $('kEnd').textContent = C.filter(c => c.state === 'end').length;
-  $('upd').textContent = 'حملات العملاء بمكان واحد · آخر تحديث ' + new Date().toLocaleTimeString('ar-IQ', {hour: 'numeric', minute: '2-digit'});
+  $('kOn').textContent = on.length; $('kSp').textContent = money(L.reduce((s, c) => s + c.total, 0)); $('kAl').textContent = C.filter(c => c.alert).length; $('kEnd').textContent = C.filter(c => c.state === 'review').length;
+  $('upd').textContent = 'الحملات الشغالة والمرفوضة واللي بيها مشكلة · ' + (SYNC ? 'آخر مزامنة ' + SYNC : 'جاري الجلب من Meta…');
 }
 ['q'].forEach(id => $(id).addEventListener('input', render));
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-tog],[data-ed],[data-shot],[data-ren],[data-as]'); if (!t) return;
-  const c = C.find(x => x.id === Number(t.dataset.tog || t.dataset.ed || t.dataset.shot || t.dataset.ren || t.dataset.as));
+  const c = C.find(x => String(x.id) === String(t.dataset.tog || t.dataset.ed || t.dataset.shot || t.dataset.ren || t.dataset.as)); if (!c) return;
   if (t.dataset.as) { assignDlg(c); return; }
   if (t.dataset.tog) { c.on = !c.on; if (!c.on) c.today = c.today; toast(c.on ? '▶️ انشغلت حملة ' + c.co : '⏸ توقفت حملة ' + c.co); render(); }
   else if (t.dataset.ed) editDlg(c);
@@ -304,7 +317,7 @@ function prep(){
   $('sA1').value = 18; $('sA2').value = 65;
   chipBox($('sReg'), regL.split(/[،,]/).map(s => s.trim()).filter(Boolean)); chipBox($('sInt'), intL ? intL.split(/[،,+و]\s*/).map(s => s.trim()).filter(Boolean) : []);
   $('sDays').value = dm ? dm[1] : 5; $('sAmt').value = am ? (am[1] || am[2] || am[3]) : 50; $('sType').value = 't';
-  $('sStaffW').hidden = !isBoss(); $('sByW').hidden = isBoss(); $('sBy').textContent = ME[0];
+  $('sStaffW').hidden = !isBoss(); $('sByW').hidden = isBoss(); $('sBy').textContent = ME.name;
   $('sumP').hidden = false; tot(); $('sumP').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 function tot(){
@@ -323,20 +336,20 @@ $('launch').onclick = () => {
   const d = Number($('sDays').value) || 1, a = Number($('sAmt').value) || 0, daily = $('sType').value === 'd';
   const f = (x) => x.getDate() + '/' + (x.getMonth() + 1);
   const who = toEn($('cmd').value).split('\n')[0].trim() || 'عميل';
-  C.unshift({id: Date.now(), staff: isBoss() ? $('sStaff').value : ME[0], co: $('sAcc').value.split(' \\ ')[0], cl: who, kind: $('sPostT').textContent, obj: $('sObj').value,
+  C.unshift({id: Date.now(), staff: isBoss() ? $('sStaff').value : ME.name, co: $('sAcc').value.split(' \\ ')[0], cl: who, kind: $('sPostT').textContent, obj: $('sObj').value,
     reg: [...$('sReg').querySelectorAll('.chip')].map(x => x.firstChild.textContent).join('، ') || 'العراق', int: [...$('sInt').querySelectorAll('.chip')].map(x => x.firstChild.textContent).join('، ') || '—',
     age: $('sA1').value + '–' + ($('sA2').value == 65 ? '65+' : $('sA2').value), gen: document.querySelector('#sGen .on').textContent,
     from: f(new Date()), to: f(new Date(Date.now() + (d - 1) * 864e5)), day: 1, days: d, budget: daily ? a * d : a, today: 0, total: 0, res: '—', cost: '—', state: 'review', on: false, alert: ['a-e', '🕓 انرفعت · تنتظر موافقة Meta (عادة أقل من ساعة)']});
-  $('sumP').hidden = true; fStaff = 'الكل'; fStat = 'all'; render(); toast('🚀 انرفعت الحملة (تجريبي)');
+  C.shift(); $('sumP').hidden = true; toast('🚀 رفع الحملات لـ Meta ينضاف بالخطوة الجاية — هسة ما انرفع شي');
 };
 
 // ===== تعيين موظفة لحملة انسوت من مدير الإعلانات =====
 function assignDlg(c){
-  $('dlg').innerHTML = `<h3>👤 تعيين موظفة</h3><p class="mute" style="margin:0">حملة ${esc(c.co)} انسوت من مدير الإعلانات مباشرة. اختار منو المسؤولة عنها:</p>
-    <label class="f">الموظفة<select id="asS">${STAFF.map(x => `<option${!isBoss() && x === ME[0] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+  $('dlg').innerHTML = `<h3>👤 تعيين موظفة</h3><p class="mute" style="margin:0">حملة ${esc(c.co)}: ${esc(c.name)}<br>اختار منو المسؤولة عنها:</p>
+    <label class="f">الموظفة<select id="asS" ${isBoss() ? '' : 'disabled'}>${(isBoss() ? ['<option value="">— بدون موظفة —</option>'] : []).concat(STAFF.map(x => `<option${(c.staff ? x === c.staff : !isBoss() && x === ME.name) ? ' selected' : ''}>${esc(x)}</option>`)).join('')}</select></label>
     <div class="row"><button class="btn" id="asOk">حفظ</button><button class="btn ghost" id="asNo">إلغاء</button></div>`;
   $('ov').hidden = false; $('asNo').onclick = closeDlg;
-  $('asOk').onclick = () => { c.staff = $('asS').value; closeDlg(); render(); toast('✅ انحسبت الحملة على ' + c.staff); };
+  $('asOk').onclick = async () => { $('asOk').disabled = true; const r = await api('assign', {id: c.id, staff: isBoss() ? $('asS').value : ME.name}); $('asOk').disabled = false; if (!r) return; c.staff = r.staff; const rw = RAW.find(x => x.id === c.id); if (rw) rw.staff = r.staff; closeDlg(); render(); toast(c.staff ? '✅ انحسبت الحملة على ' + c.staff : '✅ انشالت الموظفة'); };
 }
 // ===== التعديل =====
 function closeDlg(){ $('ov').hidden = true; }
@@ -364,11 +377,11 @@ function shotDlg(c){
     x.fillStyle = '#B05E2D'; x.fillRect(0, 0, W, 14);
     if (LOGO.complete && LOGO.naturalWidth) { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(W - 230, 60, 170, 170, 34); x.fill(); x.drawImage(LOGO, W - 215, 75, 140, 140); }
     x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = '700 64px "IBM Plex Sans Arabic"'; x.fillText(c.co, W - 260, 140);
-    x.fillStyle = '#C9C2DA'; x.font = '500 34px "IBM Plex Sans Arabic"'; x.fillText(c.cl + ' · ' + c.kind, W - 260, 200);
+    x.fillStyle = '#C9C2DA'; x.font = '500 34px "IBM Plex Sans Arabic"'; x.fillText(c.kind ? c.cl + ' · ' + c.kind : c.obj, W - 260, 200);
     const box = (i, lab, val) => { const col = i % 2, row = Math.floor(i / 2), bx = col ? 70 : 560, by = 320 + row * 230; x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.roundRect(bx, by, 450, 200, 28); x.fill(); x.fillStyle = '#C9C2DA'; x.font = '500 32px "IBM Plex Sans Arabic"'; x.fillText(lab, bx + 410, by + 62); x.fillStyle = '#fff'; x.font = '700 66px "IBM Plex Sans Arabic"'; x.fillText(val, bx + 410, by + 150); };
     box(0, 'النتائج', c.res); box(1, 'الكلفة', c.cost); box(2, 'الصرف الكلي', money(c.total)); box(3, 'الميزانية', money(c.budget)); box(4, 'المدة', c.from + ' ← ' + c.to); box(5, 'الحالة', ST[stateOf(c)][1].replace(/^\S+\s/, ''));
-    x.fillStyle = '#C9C2DA'; x.font = '500 30px "IBM Plex Sans Arabic"'; x.fillText('الاستهداف: ' + c.reg + ' · ' + c.int + ' · ' + c.age + ' · ' + c.gen, W - 70, 1060);
-    x.fillText('الموظفة: ' + c.staff, W - 70, 1110);
+    x.fillStyle = '#C9C2DA'; x.font = '500 30px "IBM Plex Sans Arabic"'; if (c.reg) x.fillText('الاستهداف: ' + c.reg + ' · ' + c.int + ' · ' + c.age + ' · ' + c.gen, W - 70, 1060);
+    if (c.staff) x.fillText('الموظفة: ' + c.staff, W - 70, 1110);
     x.fillStyle = '#B05E2D'; x.font = '700 34px "IBM Plex Sans Arabic"'; x.fillText('شركة قاف للترويج والتسويق', W - 70, 1260);
     x.fillStyle = '#C9C2DA'; x.font = '500 28px "IBM Plex Sans Arabic"'; x.textAlign = 'left'; x.fillText(new Date().toLocaleDateString('ar-IQ'), 70, 1260);
   };
@@ -417,9 +430,46 @@ $('aAdd').onclick = () => { const n = $('aName').value.trim(), id = $('aId').val
 
 // ===== التبويبات =====
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); });
-USERS.forEach(([n, r]) => $('me').append(new Option(n + (r === 'admin' ? ' (مدير)' : ''), n)));
-$('me').onchange = () => { ME = USERS.find(u => u[0] === $('me').value); fStaff = isBoss() ? 'الكل' : ME[0]; $('sumP').hidden = true; render(); toast('دخلت كـ ' + ME[0]); };
-render(); renderAcc();
+// ===== الخادم: الدخول والمزامنة =====
+let SYNC = '';
+async function api(action, extra){
+  try {
+    const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({pin: PIN, action}, extra || {}))});
+    const j = await r.json(); if (!j.ok) { toast('⚠️ ' + (j.error || 'صار خطأ')); return null; } return j;
+  } catch (e) { toast('⚠️ ما وصل للخادم · تأكد من الإنترنت'); return null; }
+}
+let INS = {}, RAW = [];
+async function sync(force){
+  const b = $('sync'); b.disabled = true; b.textContent = '⏳ جاري المزامنة…'; if (!C.length) render();
+  const r = await api('campaigns', {force: !!force});
+  if (!r) { b.disabled = false; b.textContent = '🔄 مزامنة'; return; }
+  RAW = r.data.camps; const raw = RAW; C = raw.map(x => mapCamp(Object.assign({}, x, INS[x.id] ? {ins: INS[x.id], total: Number(INS[x.id].spend) || 0} : {})));
+  SYNC = new Date(r.data.at).toLocaleTimeString('ar-IQ', {hour: 'numeric', minute: '2-digit'});
+  render();
+  // الأرقام (الصرف والنتائج) تجي بعدين لأنها أثقل: دفعات من 50 حملة سوية، وتبين أول ما توصل كل دفعة
+  b.textContent = '⏳ جاري جلب الأرقام…';
+  const ids = raw.map(x => x.id).filter(id => force || !INS[id]), parts = [];
+  for (let i = 0; i < ids.length; i += 50) parts.push(ids.slice(i, i + 50));
+  const remap = () => { C = RAW.map(x => mapCamp(Object.assign({}, x, INS[x.id] ? {ins: INS[x.id], total: Number(INS[x.id].spend) || 0} : {}))); render(); };
+  if (!force) remap();
+  await Promise.all(parts.map(async (p) => { const q = await api('insights', {ids: p, force: !!force}); if (q) { Object.assign(INS, q.ins || {}); remap(); } }));
+  b.disabled = false; b.textContent = '🔄 مزامنة';
+  if (force) toast('✅ انجابت ' + C.length + ' حملة من Meta');
+}
+async function login(pin){
+  PIN = pin; $('pinErr').textContent = '…'; const r = await api('login');
+  if (!r) { $('pinErr').textContent = 'الرمز غلط أو ما عندك صلاحية'; try { localStorage.removeItem('qp_pin'); } catch (e) {} $('login').hidden = false; return; }
+  try { localStorage.setItem('qp_pin', pin); } catch (e) {}
+  ME = {name: r.name, boss: r.boss}; STAFF = r.staff || []; fStaff = isBoss() ? 'الكل' : ME.name;
+  $('sStaff').textContent = ''; STAFF.forEach(s => $('sStaff').append(new Option(s, s)));
+  $('who').textContent = '👤 ' + ME.name + (ME.boss ? ' (مدير)' : '');
+  $('login').hidden = true; render(); renderAcc(); sync(false);
+}
+$('pinGo').onclick = () => { const v = $('pin').value.trim(); if (v) login(v); };
+$('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pinGo').click(); });
+$('sync').onclick = () => sync(true);
+let saved = ''; try { saved = localStorage.getItem('qp_pin') || ''; } catch (e) {}
+if (saved) { $('login').hidden = true; login(saved); } else $('pin').focus();
 </script>
 </body>
 </html>
