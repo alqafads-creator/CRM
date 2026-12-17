@@ -57,6 +57,20 @@ function batch_(rel) {
   const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && j.error.message) || 'batch'));
   return j.map(x => x && x.code === 200 ? JSON.parse(x.body || '{}') : null);
 }
+// عدة طلبات مجمّعة سوية (بالتوازي). إذا كوكل رفض، نرجع نرسلها وحدة ورا وحدة
+function batchMany_(rel) {
+  const chunks = []; for (let i = 0; i < rel.length; i += 50) chunks.push(rel.slice(i, i + 50));
+  const opt = (ch) => ({ url: 'https://graph.facebook.com', method: 'post', payload: { batch: JSON.stringify(ch.map(u => ({ method: 'GET', relative_url: VER + u }))), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+  let res;
+  try { res = UrlFetchApp.fetchAll(chunks.map(opt)); } catch (e) { return [].concat.apply([], chunks.map(ch => batch_(ch))); }
+  const out = [];
+  res.forEach((r, i) => {
+    let j; try { j = JSON.parse(r.getContentText() || '[]'); } catch (e) { j = null; }
+    if (!Array.isArray(j)) { batch_(chunks[i]).forEach(x => out.push(x)); return; }
+    j.forEach(x => out.push(x && x.code === 200 ? JSON.parse(x.body || '{}') : null));
+  });
+  return out;
+}
 function graph_(path, params) {
   const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
   const r = fetchRetry_(GRAPH + path + (q ? '?' + q : ''), { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
@@ -83,26 +97,25 @@ function campaigns_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
   const accs = accounts_(false), out = [], st = encodeURIComponent(JSON.stringify(LIVE));
   const cf = 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time';
-  for (let i = 0; i < accs.length; i += 50) {
-    const part = accs.slice(i, i + 50);
-    batch_(part.map(a => a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=' + cf)).forEach((b, k) => {
-      const a = part[k];
+  {
+    batchMany_(accs.map(a => a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=' + cf)).forEach((b, k) => {
+      const a = accs[k];
       ((b && b.data) || []).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
         daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time }));
     });
   }
   const res = { at: new Date().toISOString(), accounts: accs.length, camps: out };
-  try { c.put('pr_camps', JSON.stringify(res), 60); } catch (e) {}
+  try { c.put('pr_camps', JSON.stringify(res), 120); } catch (e) {}
   return res;
 }
+// نخلي بس أنواع النتائج اللي تنعرض (حتى يبقى الحجم صغير)
+const KEEP = ['onsite_conversion.messaging_conversation_started_7d', 'lead', 'link_click', 'post_engagement', 'video_view', 'like'];
+function keep_(a) { return (a || []).filter(x => KEEP.indexOf(x.action_type) >= 0); }
 // الأرقام من بداية كل حملة: {رقم الحملة: {spend, reach, actions, cost_per_action_type}}
 function insights_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_ins'); if (hit) return JSON.parse(hit);
   const ids = campaigns_(false).camps.map(x => x.id), map = {};
-  for (let i = 0; i < ids.length; i += 50) {
-    const part = ids.slice(i, i + 50);
-    batch_(part.map(id => id + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type')).forEach((b, k) => { const d = b && b.data && b.data[0]; if (d) map[part[k]] = { spend: d.spend, reach: d.reach, actions: d.actions, cost_per_action_type: d.cost_per_action_type }; });
-  }
+  batchMany_(ids.map(id => id + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type')).forEach((b, k) => { const d = b && b.data && b.data[0]; if (d) map[ids[k]] = { spend: d.spend, reach: d.reach, actions: keep_(d.actions), cost_per_action_type: keep_(d.cost_per_action_type) }; });
   try { c.put('pr_ins', JSON.stringify(map), 300); } catch (e) {}
   return map;
 }
@@ -123,12 +136,4 @@ function doPost(e) {
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
 function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(true); Logger.log('وقت جلب الأرقام: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).length + ' حملة بيها أرقام'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
-function diag() {
-  const ids = campaigns_(false).camps.map(x => x.id);
-  const T = (lab, fn) => { const t = Date.now(); try { Logger.log(lab + ': ' + ((Date.now() - t, fn()) ) + ' · ' + ((Date.now() - t) / 1000) + 's'); } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
-  const cnt = (arr) => arr.filter(b => b && b.data && b.data.length).length + '/' + arr.length;
-  T('10 حملات maximum', () => cnt(batch_(ids.slice(0, 10).map(id => id + '/insights?date_preset=maximum&fields=spend'))));
-  T('10 حملات last_30d', () => cnt(batch_(ids.slice(10, 20).map(id => id + '/insights?date_preset=last_30d&fields=spend'))));
-  T('50 حملة maximum كل الحقول', () => cnt(batch_(ids.slice(20, 70).map(id => id + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type'))));
-}
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
