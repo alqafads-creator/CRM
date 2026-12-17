@@ -27,15 +27,22 @@ function who_(pin) {
 }
 
 // ---- Meta ----
+// كوكل أحياناً يرفض الطلب إذا تكرر بسرعة («حركة زيارات كبيرة») — نعيد المحاولة بعد استراحة قصيرة
+function fetchRetry_(url, opt) {
+  for (let t = 0; ; t++) {
+    try { return UrlFetchApp.fetch(url, opt); }
+    catch (e) { if (t >= 3) throw e; Utilities.sleep(1500 * (t + 1)); }
+  }
+}
 function graph_(path, params) {
   const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
-  const r = UrlFetchApp.fetch(GRAPH + path + (q ? '?' + q : ''), { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+  const r = fetchRetry_(GRAPH + path + (q ? '?' + q : ''), { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
   const j = JSON.parse(r.getContentText() || '{}'); if (j.error) throw new Error('Meta: ' + (j.error.error_user_msg || j.error.message));
   return j;
 }
 function graphAll_(path, params) { // كل الصفحات
   let j = graph_(path, params), out = (j.data || []).slice(), n = 0;
-  while (j.paging && j.paging.next && n++ < 20) { const r = UrlFetchApp.fetch(j.paging.next, { muteHttpExceptions: true }); j = JSON.parse(r.getContentText() || '{}'); if (j.error) break; out = out.concat(j.data || []); }
+  while (j.paging && j.paging.next && n++ < 20) { const r = fetchRetry_(j.paging.next, { muteHttpExceptions: true }); j = JSON.parse(r.getContentText() || '{}'); if (j.error) break; out = out.concat(j.data || []); }
   return out;
 }
 function accounts_() {
@@ -50,11 +57,12 @@ function campaigns_() {
   const accs = accounts_(), out = [];
   const fields = 'name,effective_status,status,objective,daily_budget,lifetime_budget,start_time,stop_time,updated_time,' +
     'insights.date_preset(maximum){spend,reach,actions,cost_per_action_type},insights.date_preset(today).as(today){spend}';
-  for (let i = 0; i < accs.length; i += 50) {
-    const part = accs.slice(i, i + 50);
+  for (let i = 0; i < accs.length; i += 15) {
+    if (i) Utilities.sleep(400);
+    const part = accs.slice(i, i + 15);
     const batch = part.map(a => ({ method: 'GET', relative_url: a.id + '/campaigns?limit=50&fields=' + encodeURIComponent(fields) +
       '&filtering=' + encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'PAUSED', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED'] }])) }));
-    const r = UrlFetchApp.fetch(GRAPH, { method: 'post', payload: { batch: JSON.stringify(batch), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+    const r = fetchRetry_(GRAPH, { method: 'post', payload: { batch: JSON.stringify(batch), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
     const res = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(res)) throw new Error('Meta: ' + ((res.error && res.error.message) || 'batch'));
     res.forEach((x, k) => {
       if (!x || x.code !== 200) return; const a = part[k], body = JSON.parse(x.body || '{}');
@@ -82,5 +90,5 @@ function doPost(e) {
 }
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
-function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; const d = campaigns_(); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
+function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_().length); const d = campaigns_(); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
