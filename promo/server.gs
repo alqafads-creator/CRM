@@ -124,21 +124,21 @@ function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'ال�
 // فحص السرعة (للتطوير)
 function diag() {
   const T = (lab, fn) => { const t = Date.now(); try { const r = fn(); Logger.log(lab + ': ' + ((Date.now() - t) / 1000) + 's · ' + r); return r; } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
-  const accs = T('قائمة الحسابات', () => accounts_(true).length) && accounts_(false);
-  const hdr = { Authorization: 'Bearer ' + token_() }, st = encodeURIComponent(JSON.stringify(LIVE));
-  const camps = [];
-  T('حملات كل الحسابات بالتوازي (بلا أرقام)', () => {
+  const accs = accounts_(false), camps = [];
+  T('حملات الحسابات (ids، 50 حساب بالطلب، ورا بعض)', () => {
     for (let i = 0; i < accs.length; i += 50) {
-      const part = accs.slice(i, i + 50);
-      UrlFetchApp.fetchAll(part.map(a => ({ url: GRAPH + a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=id', headers: hdr, muteHttpExceptions: true })))
-        .forEach(r => (JSON.parse(r.getContentText() || '{}').data || []).forEach(x => camps.push(x.id)));
+      const j = graph_('', { ids: accs.slice(i, i + 50).map(a => a.id).join(','), fields: 'campaigns.effective_status(' + JSON.stringify(LIVE) + ').limit(50){id}' });
+      Object.keys(j).forEach(k => ((j[k].campaigns && j[k].campaigns.data) || []).forEach(x => camps.push(x.id)));
     }
     return camps.length + ' حملة';
   });
-  T('أرقام الحملات بالأرقام (ids، 50 بالطلب، بالتوازي)', () => {
-    const reqs = []; for (let i = 0; i < camps.length; i += 50) reqs.push({ url: GRAPH + '?ids=' + camps.slice(i, i + 50).join(',') + '&fields=' + encodeURIComponent('insights.date_preset(maximum){spend,reach,actions,cost_per_action_type}'), headers: hdr, muteHttpExceptions: true });
-    let n = 0; UrlFetchApp.fetchAll(reqs).forEach(r => { const j = JSON.parse(r.getContentText() || '{}'); if (j.error) Logger.log(j.error.message); Object.keys(j).forEach(k => { if (j[k] && j[k].insights) n++; }); });
-    return n + ' حملة بيها أرقام · ' + reqs.length + ' طلب';
+  T('أرقام الحملات (ids، 50 حملة بالطلب، ورا بعض)', () => {
+    let n = 0;
+    for (let i = 0; i < camps.length; i += 50) {
+      const j = graph_('', { ids: camps.slice(i, i + 50).join(','), fields: 'insights.date_preset(maximum){spend,reach,actions,cost_per_action_type}' });
+      Object.keys(j).forEach(k => { if (j[k] && j[k].insights) n++; });
+    }
+    return n + ' حملة بيها أرقام';
   });
 }
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
