@@ -67,11 +67,11 @@ a.btn{text-decoration:none;display:inline-block;text-align:center}.ico{font-styl
 .chev{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#F2F4F7;color:#475467;transition:transform .2s;font-size:18px;flex:none}
 .gc.open .chev{transform:rotate(-90deg);background:var(--brown);color:#fff}
 .gb{display:none;border-top:1px solid #EEF0F4}.gc.open .gb{display:block}
-.chd,.cr{display:grid;grid-template-columns:minmax(280px,2.6fr) 1.15fr .85fr .85fr 1.1fr .9fr auto;gap:14px;align-items:center;padding:12px 18px}
+.chd,.cr{display:grid;grid-template-columns:minmax(260px,2.4fr) 1.05fr 1.1fr .85fr .85fr 1.1fr .9fr auto;gap:14px;align-items:center;padding:12px 18px}
 .chd{font-size:11.5px;color:#667085;font-weight:600;background:#FAFBFC;padding:9px 18px}
 .cr{border-top:1px solid #F2F4F7;transition:background .15s}.cr:first-of-type{border-top:0}.cr:hover{background:#FCFCFD}.cr.al{background:#FFFBFA}
 .cm{display:flex;align-items:center;gap:12px;min-width:0}.cm .thumb{width:46px;height:46px;border-radius:11px}
-.nm small .sp{padding:2px 8px;font-size:11px;margin-inline-end:4px}.nm{min-width:0}.nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm small{color:#667085;font-size:12px}
+.mst{display:none!important}.nm small .sp{padding:2px 8px;font-size:11px;margin-inline-end:4px}.nm{min-width:0}.nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm small{color:#667085;font-size:12px}
 .cv{font-size:13.5px}.cv b{font-variant-numeric:tabular-nums}.cv .mute{font-size:11.5px}
 .lb{display:none;font-size:11px;color:#98A2B3;font-weight:600;margin-bottom:2px}
 .sp{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
@@ -85,7 +85,7 @@ a.btn{text-decoration:none;display:inline-block;text-align:center}.ico{font-styl
 .empty{background:#fff;border:1px dashed #D0D5DD;border-radius:18px;padding:28px;text-align:center;color:#667085}
 @media(max-width:900px){
   .gh{flex-wrap:wrap;gap:10px;padding:12px 14px}.gh .pills{order:5;width:100%}.gsp{min-width:0}
-  .chd{display:none}
+  .chd{display:none}.cst{display:none!important}.mst{display:inline-flex!important}
   .gc{border-radius:16px}.av{width:38px;height:38px;font-size:16px;border-radius:11px}.gt b{font-size:14.5px}.gsp b{font-size:15px}.chev{width:28px;height:28px}
   .cr{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:12px 12px 14px}
   .cr .cm{grid-column:1/4;grid-row:1;gap:8px}.cr .acts{grid-column:4;grid-row:1;gap:4px;align-self:start}
@@ -286,6 +286,7 @@ function mapCamp(x){
   const st = new Date(x.start || Date.now()), en = x.stop ? new Date(x.stop) : null;
   const days = en ? Math.max(1, Math.round((en - st) / 864e5)) : 0, day = Math.max(1, Math.min(days || 1e9, Math.ceil((Date.now() - st) / 864e5)));
   const state = x.st === 'PAUSED' ? 'paused' : x.st === 'ACTIVE' ? 'on' : x.st === 'DISAPPROVED' ? 'rej' : x.st === 'WITH_ISSUES' ? 'stop' : 'review';
+  const blocked = x.accStatus === 3 ? 'متوقفة · عليه ديون' : x.accStatus === 2 ? 'متوقفة · الحساب معطّل' : '';
   let alert = null;
   if (x.accStatus === 3) alert = ['a-p', '💳 الحساب عليه مبلغ غير مسدد'];
   else if (x.accStatus === 2) alert = ['a-r', '⛔ الحساب الإعلاني معطّل'];
@@ -293,7 +294,7 @@ function mapCamp(x){
   else if (state === 'stop') alert = ['a-r', '⚠️ بيها مشكلة · افتح مدير الإعلانات'];
   return {id: x.id, acc: x.acc, staff: x.staff || '', co: x.accName || x.acc, cl: x.name, name: x.name, kind: '', obj: OBJ[x.obj] || x.obj || '—',
     reg: '', int: '', age: '', gen: '', from: dm(x.start), to: en ? dm(x.stop) : 'مستمرة', day, days, budget: x.life || (x.daily ? x.daily * (days || 1) : 0), daily: x.daily,
-    total: x.total || 0, img: x.img || '', stRaw: x.st, life: x.life, stopRaw: x.stop, bal: x.bal || 0, cur: x.cur || 'USD', loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state, on: state === 'on', alert};
+    total: x.total || 0, img: x.img || '', stRaw: x.st, life: x.life, stopRaw: x.stop, bal: x.bal || 0, cur: x.cur || 'USD', loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state: blocked && state === 'on' ? 'stop' : state, on: state === 'on' && !blocked, blocked, alert};
 }
 let A = [
   {co:'مطعم الورد', page:'facebook.com/alward.rest', id:'act_1874402211', st:'شغال', pay:'💳 فيزا ****4417', run:1, last:'14/12'},
@@ -326,14 +327,15 @@ function render(){
     .sort((a, b) => (b.alert ? 1 : 0) - (a.alert ? 1 : 0));
   const box = $('groups'); box.textContent = '';
   // مجموعات حسب العميل: النشطة أولاً
-  const rank = (c) => c.stRaw === 'ACTIVE' ? 0 : c.alert ? 1 : c.stRaw === 'PAUSED' ? 3 : 2;
+  const live = (c) => c.stRaw === 'ACTIVE' && !c.blocked;
+  const rank = (c) => live(c) ? 0 : c.alert ? 1 : c.stRaw === 'PAUSED' ? 3 : 2;
   const G = {}; L.forEach(c => { (G[c.acc] = G[c.acc] || {acc: c.acc, co: c.co, list: []}).list.push(c); });
   const groups = Object.values(G); groups.forEach(g => g.list.sort((x, y) => rank(x) - rank(y)));
   groups.sort((x, y) => rank(x.list[0]) - rank(y.list[0]) || y.list.length - x.list.length || x.co.localeCompare(y.co, 'ar'));
   const thumb = (c) => c.img ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="thumb">🖼️</div>';
-  const HD = '<div class="chd"><div>الحملة</div><div>المدة</div><div>الميزانية</div><div>الصرف الكلي</div><div>النتائج · الكلفة</div><div>الموظفة</div><div></div></div>';
+  const HD = '<div class="chd"><div>الحملة</div><div>الحالة</div><div>المدة</div><div>الميزانية</div><div>الصرف الكلي</div><div>النتائج · الكلفة</div><div>الموظفة</div><div></div></div>';
   groups.forEach(g => {
-    const open = !!q || OPEN.has(g.acc), act = g.list.filter(c => c.stRaw === 'ACTIVE').length, als = g.list.filter(c => c.alert).length, sp = g.list.reduce((t, c) => t + c.total, 0);
+    const open = !!q || OPEN.has(g.acc), act = g.list.filter(live).length, als = g.list.filter(c => c.alert).length, sp = g.list.reduce((t, c) => t + c.total, 0);
     const sec = document.createElement('section'); sec.className = 'gc' + (open ? ' open' : '') + (als ? ' al' : '');
     sec.innerHTML = `<header class="gh" data-g="${esc(g.acc)}"><div class="av">${esc((g.co || '؟').trim().charAt(0))}</div>
       <div class="gt"><b>${esc(g.co)}</b><span>${esc(g.acc)}</span></div>
@@ -341,11 +343,12 @@ function render(){
       <div class="gsp"><small>الصرف الكلي</small><b>${g.list.every(c => c.loaded) ? money(sp) : '…'}</b></div><span class="chev">‹</span></header>`;
     const body = document.createElement('div'); body.className = 'gb'; if (open) body.innerHTML = HD;
     if (open) g.list.forEach(c => {
-      const [cls, lab] = MST[c.stRaw] || ST[stateOf(c)];
+      const [cls, lab] = c.blocked ? ['rr', c.blocked] : (MST[c.stRaw] || ST[stateOf(c)]);
       const canTog = c.stRaw === 'ACTIVE' || c.stRaw === 'PAUSED';
       const prog = c.state === 'on' && c.days ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div><div class="mute">يوم ${c.day} من ${c.days}</div>` : '';
       const r = document.createElement('div'); r.className = 'cr' + (c.alert ? ' al' : '');
-      r.innerHTML = `<div class="cm"><button class="tg${c.stRaw === 'ACTIVE' ? ' on' : ''}" data-tog="${c.id}" title="${c.stRaw === 'ACTIVE' ? 'إيقاف الحملة' : 'تشغيل الحملة'}" ${canTog ? '' : 'disabled'}></button>${thumb(c)}<div class="nm"><b title="${esc(c.name)}">${esc(c.name)}</b><small><span class="sp ${cls}">${esc(lab)}</span> ${esc(c.obj)}</small>${c.alert ? `<div><span class="al2">${esc(c.alert[1])}</span></div>` : ''}</div></div>
+      r.innerHTML = `<div class="cm"><button class="tg${c.stRaw === 'ACTIVE' ? ' on' : ''}" data-tog="${c.id}" title="${c.stRaw === 'ACTIVE' ? 'إيقاف الحملة' : 'تشغيل الحملة'}" ${canTog ? '' : 'disabled'}></button>${thumb(c)}<div class="nm"><b title="${esc(c.name)}">${esc(c.name)}</b><small><span class="sp ${cls} mst">${esc(lab)}</span> ${esc(c.obj)}</small>${c.alert ? `<div><span class="al2">${esc(c.alert[1])}</span></div>` : ''}</div></div>
+        <div class="cv cst"><span class="sp ${cls}">${esc(lab)}</span></div>
         <div class="cv"><div class="lb">المدة</div>${c.from} ← ${c.to}${prog}</div>
         <div class="cv"><div class="lb">الميزانية</div><b>${c.budget ? money(c.budget) : '—'}</b>${c.daily ? '<div class="mute">' + money(c.daily) + ' يومياً</div>' : ''}</div>
         <div class="cv"><div class="lb">الصرف الكلي</div><b>${c.loaded ? money(c.total) : '…'}</b></div>
