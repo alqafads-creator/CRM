@@ -57,15 +57,17 @@ function campaigns_() {
   const accs = accounts_(), out = [];
   const fields = 'name,effective_status,status,objective,daily_budget,lifetime_budget,start_time,stop_time,updated_time,' +
     'insights.date_preset(maximum){spend,reach,actions,cost_per_action_type},insights.date_preset(today).as(today){spend}';
-  for (let i = 0; i < accs.length; i += 15) {
-    if (i) Utilities.sleep(400);
-    const part = accs.slice(i, i + 15);
-    const batch = part.map(a => ({ method: 'GET', relative_url: a.id + '/campaigns?limit=50&fields=' + encodeURIComponent(fields) +
-      '&filtering=' + encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'PAUSED', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED'] }])) }));
-    const r = fetchRetry_(GRAPH, { method: 'post', payload: { batch: JSON.stringify(batch), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
-    const res = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(res)) throw new Error('Meta: ' + ((res.error && res.error.message) || 'batch'));
-    res.forEach((x, k) => {
-      if (!x || x.code !== 200) return; const a = part[k], body = JSON.parse(x.body || '{}');
+  // طلب GET لكل حساب، 10 حسابات سوية (fetchAll) — طلبات POST المجمّعة كوكل يرفضها أحياناً
+  const filt = encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'PAUSED', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED'] }]));
+  const hdr = { Authorization: 'Bearer ' + token_() };
+  for (let i = 0; i < accs.length; i += 10) {
+    if (i) Utilities.sleep(300);
+    const part = accs.slice(i, i + 10);
+    const reqs = part.map(a => ({ url: GRAPH + a.id + '/campaigns?limit=50&fields=' + encodeURIComponent(fields) + '&filtering=' + filt, headers: hdr, muteHttpExceptions: true }));
+    let res;
+    for (let t = 0; ; t++) { try { res = UrlFetchApp.fetchAll(reqs); break; } catch (e) { if (t >= 3) throw e; Utilities.sleep(2000 * (t + 1)); } }
+    res.forEach((r, k) => {
+      if (r.getResponseCode() !== 200) return; const a = part[k], body = JSON.parse(r.getContentText() || '{}');
       (body.data || []).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
         daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time,
         total: cp.insights && cp.insights.data && cp.insights.data[0] ? Number(cp.insights.data[0].spend) : 0, today: cp.today && cp.today.data && cp.today.data[0] ? Number(cp.today.data[0].spend) : 0,
