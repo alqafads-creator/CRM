@@ -21,9 +21,26 @@ function who_(pin) {
   const r = JSON.parse(rows).find(x => String(x[1]).trim() === pin && String(x[3]).trim() !== 'لا');
   if (!r) return null;
   const role = String(r[2]).trim(), dept = String(r[4] || '').trim(), name = String(r[0]).trim();
-  if (role === 'admin') return { name: name, boss: true };
-  if (dept === 'الترويج') return { name: name, boss: false };
+  if (role === 'admin') return { name: name, boss: true, staff: staffList_(rows) };
+  if (dept === 'الترويج') return { name: name, boss: false, staff: staffList_(rows) };
   return null; // البرنامج لقسم الترويج والإدارة بس
+}
+
+function staffList_(rows) { // موظفات قسم الترويج (للتعيين والفلتر)
+  return JSON.parse(rows).filter(x => String(x[4] || '').trim() === 'الترويج' && String(x[3]).trim() !== 'لا').map(x => String(x[0]).trim()).filter((v, i, a) => v && a.indexOf(v) === i);
+}
+// تعيين الحملات للموظفات: محفوظ بخصائص السكربت {رقم الحملة: اسم الموظفة}
+function assigns_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_assign') || '{}'); } catch (e) { return {}; } }
+function assign_(id, staff, me) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const m = assigns_(); id = String(id);
+    if (!me.boss && m[id] && m[id] !== me.name) throw new Error('هاي الحملة معيّنة لموظفة ثانية');
+    if (!me.boss) staff = me.name;
+    if (staff) m[id] = staff; else delete m[id];
+    PropertiesService.getScriptProperties().setProperty('pr_assign', JSON.stringify(m));
+    return m[id] || '';
+  } finally { lock.releaseLock(); }
 }
 
 // ---- Meta ----
@@ -42,27 +59,29 @@ function graph_(path, params) {
 }
 function graphAll_(path, params) { // كل الصفحات
   let j = graph_(path, params), out = (j.data || []).slice(), n = 0;
-  while (j.paging && j.paging.next && n++ < 20) { const r = fetchRetry_(j.paging.next, { muteHttpExceptions: true }); j = JSON.parse(r.getContentText() || '{}'); if (j.error) break; out = out.concat(j.data || []); }
+  while (j.paging && j.paging.next && n++ < 20) { const r = fetchRetry_(j.paging.next, { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true }); j = JSON.parse(r.getContentText() || '{}'); if (j.error) break; out = out.concat(j.data || []); }
   return out;
 }
-function accounts_() {
+function accounts_(force) {
+  const cc = CacheService.getScriptCache(), h = !force && cc.get('pr_accs'); if (h) return JSON.parse(h);
   const f = { fields: 'id,name,account_status,disable_reason,currency,amount_spent,balance', limit: 200 };
   const seen = {}, all = [];
   ['owned_ad_accounts', 'client_ad_accounts'].forEach(e => { try { graphAll_(BM_ID + '/' + e, f).forEach(a => { if (!seen[a.id]) { seen[a.id] = 1; all.push(a); } }); } catch (x) {} });
+  try { cc.put('pr_accs', JSON.stringify(all), 600); } catch (e) {}
   return all;
 }
-// الحملات: الشغالة والواكفة والمرفوضة + اللي خلصت خلال آخر يومين — بطلبات مجمّعة (50 حساب بالطلب)
-function campaigns_() {
-  const c = CacheService.getScriptCache(), hit = c.get('pr_camps'); if (hit) return JSON.parse(hit);
-  const accs = accounts_(), out = [];
+// الحملات: الشغالة + المرفوضة + اللي بيها مشكلة + قيد المراجعة (الواكفة والمنتهية ما تنجاب)
+function campaigns_(force) {
+  const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
+  const accs = accounts_(force), out = [];
   const fields = 'name,effective_status,status,objective,daily_budget,lifetime_budget,start_time,stop_time,updated_time,' +
     'insights.date_preset(maximum){spend,reach,actions,cost_per_action_type},insights.date_preset(today).as(today){spend}';
   // طلب GET لكل حساب، 10 حسابات سوية (fetchAll) — طلبات POST المجمّعة كوكل يرفضها أحياناً
-  const filt = encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'PAUSED', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED'] }]));
+  const filt = encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW'] }]));
   const hdr = { Authorization: 'Bearer ' + token_() };
-  for (let i = 0; i < accs.length; i += 10) {
-    if (i) Utilities.sleep(300);
-    const part = accs.slice(i, i + 10);
+  for (let i = 0; i < accs.length; i += 20) {
+    if (i) Utilities.sleep(200);
+    const part = accs.slice(i, i + 20);
     const reqs = part.map(a => ({ url: GRAPH + a.id + '/campaigns?limit=50&fields=' + encodeURIComponent(fields) + '&filtering=' + filt, headers: hdr, muteHttpExceptions: true }));
     let res;
     for (let t = 0; ; t++) { try { res = UrlFetchApp.fetchAll(reqs); break; } catch (e) { if (t >= 3) throw e; Utilities.sleep(2000 * (t + 1)); } }
@@ -70,7 +89,7 @@ function campaigns_() {
       if (r.getResponseCode() !== 200) return; const a = part[k], body = JSON.parse(r.getContentText() || '{}');
       (body.data || []).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
         daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time,
-        total: cp.insights && cp.insights.data && cp.insights.data[0] ? Number(cp.insights.data[0].spend) : 0, today: cp.today && cp.today.data && cp.today.data[0] ? Number(cp.today.data[0].spend) : 0,
+        total: cp.insights && cp.insights.data && cp.insights.data[0] ? Number(cp.insights.data[0].spend) : 0,
         ins: cp.insights && cp.insights.data ? cp.insights.data[0] : null }));
     });
   }
@@ -83,14 +102,15 @@ function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}'), me = who_(req.pin);
     if (!me) return out_({ ok: false, error: 'الرمز غلط أو ما عندك صلاحية على الترويج' });
-    if (req.action === 'login') return out_({ ok: true, name: me.name, boss: me.boss, linked: !!token_() });
+    if (req.action === 'login') return out_({ ok: true, name: me.name, boss: me.boss, staff: me.staff, linked: !!token_() });
     if (!token_()) return out_({ ok: false, error: 'البرنامج بعده ما مربوط بـ Meta' });
-    if (req.action === 'campaigns') return out_({ ok: true, data: campaigns_() });
+    if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }
+    if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
     return out_({ ok: false, error: 'عملية غير معروفة' });
   } catch (x) { return out_({ ok: false, error: String(x && x.message || x) }); }
 }
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
-function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_().length); const d = campaigns_(); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
+function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); const t0 = Date.now(), d = campaigns_(true); Logger.log('وقت الجلب: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
