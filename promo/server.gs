@@ -123,10 +123,22 @@ function doPost(e) {
 function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(true); Logger.log('وقت جلب الأرقام: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).length + ' حملة بيها أرقام'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
 // فحص السرعة (للتطوير)
 function diag() {
-  const st = '["ACTIVE","WITH_ISSUES","DISAPPROVED","IN_PROCESS","PENDING_REVIEW"]';
-  const T = (lab, fn) => { const t = Date.now(); try { const r = fn(); Logger.log(lab + ': ' + ((Date.now() - t) / 1000) + 's · ' + r); } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
-  T('صفحة حسابات بلا حملات', () => graph_(BM_ID + '/owned_ad_accounts', { fields: 'id,name', limit: 25 }).data.length);
-  T('25 حساب + الحملات بلا أرقام', () => { const j = graph_(BM_ID + '/owned_ad_accounts', { fields: 'id,campaigns.effective_status(' + st + ').limit(50){name,effective_status}', limit: 25 }); return j.data.reduce((n, a) => n + ((a.campaigns && a.campaigns.data) || []).length, 0) + ' حملة'; });
-  T('25 حساب + الحملات + الأرقام', () => { const j = graph_(BM_ID + '/owned_ad_accounts', { fields: 'id,campaigns.effective_status(' + st + ').limit(50){name,insights.date_preset(maximum){spend}}', limit: 25 }); return j.data.length; });
+  const T = (lab, fn) => { const t = Date.now(); try { const r = fn(); Logger.log(lab + ': ' + ((Date.now() - t) / 1000) + 's · ' + r); return r; } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
+  const accs = T('قائمة الحسابات', () => accounts_(true).length) && accounts_(false);
+  const hdr = { Authorization: 'Bearer ' + token_() }, st = encodeURIComponent(JSON.stringify(LIVE));
+  const camps = [];
+  T('حملات كل الحسابات بالتوازي (بلا أرقام)', () => {
+    for (let i = 0; i < accs.length; i += 50) {
+      const part = accs.slice(i, i + 50);
+      UrlFetchApp.fetchAll(part.map(a => ({ url: GRAPH + a.id + '/campaigns?limit=50&effective_status=' + st + '&fields=id', headers: hdr, muteHttpExceptions: true })))
+        .forEach(r => (JSON.parse(r.getContentText() || '{}').data || []).forEach(x => camps.push(x.id)));
+    }
+    return camps.length + ' حملة';
+  });
+  T('أرقام الحملات بالأرقام (ids، 50 بالطلب، بالتوازي)', () => {
+    const reqs = []; for (let i = 0; i < camps.length; i += 50) reqs.push({ url: GRAPH + '?ids=' + camps.slice(i, i + 50).join(',') + '&fields=' + encodeURIComponent('insights.date_preset(maximum){spend,reach,actions,cost_per_action_type}'), headers: hdr, muteHttpExceptions: true });
+    let n = 0; UrlFetchApp.fetchAll(reqs).forEach(r => { const j = JSON.parse(r.getContentText() || '{}'); if (j.error) Logger.log(j.error.message); Object.keys(j).forEach(k => { if (j[k] && j[k].insights) n++; }); });
+    return n + ' حملة بيها أرقام · ' + reqs.length + ' طلب';
+  });
 }
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
