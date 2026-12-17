@@ -72,6 +72,44 @@ function batchMany_(rel) {
   });
   return out;
 }
+// كتابة على Meta (تعديل/حذف) بطلب مجمّع واحد. ops: [{method:'POST'|'DELETE', url:'رقم?…', body:{…}}]
+function write_(ops) {
+  const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(ops.map(o => { const q = o.body ? Object.keys(o.body).map(k => k + '=' + encodeURIComponent(o.body[k])).join('&') : ''; return o.method === 'DELETE' ? { method: 'DELETE', relative_url: VER + o.url + (q ? '?' + q : '') } : { method: 'POST', relative_url: VER + o.url, body: q }; })), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || 'ما انحفظ'));
+  return j.map(x => { const b = x && x.body ? JSON.parse(x.body) : {}; if (!x || x.code !== 200) throw new Error('Meta: ' + ((b.error && (b.error.error_user_msg || b.error.message)) || 'ما انحفظ')); return b; });
+}
+function forget_() { const c = CacheService.getScriptCache(); c.remove('pr_camps'); c.remove('pr_accs'); }
+// تعديل حملة: الميزانية، تاريخ النهاية، تشغيل/إيقاف
+function edit_(p) {
+  const id = String(p.id || ''); if (!/^\d+$/.test(id)) throw new Error('رقم الحملة غلط');
+  const cp = batch_([id + '?fields=daily_budget,lifetime_budget,stop_time,adsets.limit(25){id,end_time,effective_status,daily_budget,lifetime_budget}'])[0];
+  if (!cp) throw new Error('ما لكيت الحملة بـ Meta');
+  const now = Date.now(), sets = ((cp.adsets && cp.adsets.data) || []).filter(z => live_(z, now) || z.effective_status === 'PAUSED'), ops = [];
+  if (p.budget != null && p.budget !== '') {
+    const cents = Math.round(Number(p.budget) * 100); if (!(cents > 0)) throw new Error('الميزانية غلط');
+    if (cp.daily_budget) ops.push({ url: id, body: { daily_budget: cents } });
+    else if (cp.lifetime_budget) ops.push({ url: id, body: { lifetime_budget: cents } });
+    else if (sets.length === 1) ops.push({ url: sets[0].id, body: sets[0].daily_budget ? { daily_budget: cents } : { lifetime_budget: cents } });
+    else throw new Error('الحملة بيها أكثر من مجموعة إعلانية بميزانيات منفصلة — عدّل الميزانية من مدير الإعلانات');
+  }
+  if (p.end) {
+    const t = new Date(p.end + 'T23:59:00+03:00'); if (isNaN(t) || t.getTime() < now) throw new Error('تاريخ النهاية لازم يكون بعد هسة');
+    const iso = Utilities.formatDate(t, 'Asia/Baghdad', "yyyy-MM-dd'T'HH:mm:ssZ");
+    sets.forEach(z => ops.push({ url: z.id, body: { end_time: iso } }));
+    if (cp.stop_time) ops.push({ url: id, body: { stop_time: iso } });
+  }
+  if (p.status === 'ACTIVE' || p.status === 'PAUSED') ops.push({ url: id, body: { status: p.status } });
+  if (!ops.length) throw new Error('ماكو شي تغيّر');
+  write_(ops); forget_(); return true;
+}
+// حذف عميل: يطلّع حسابه الإعلاني من حساب أعمال شركة قاف، ويرجّع صفحاته حتى تطلع منها بنفسك
+function removeAcc_(acc) {
+  acc = String(acc || ''); if (!/^act_\d+$/.test(acc)) throw new Error('رقم الحساب غلط');
+  if (!accounts_(false).some(a => a.id === acc)) throw new Error('الحساب مو موجود بحساب أعمال شركة قاف');
+  let pages = []; try { pages = (batch_([acc + '/promote_pages?fields=id,name,link&limit=10'])[0] || {}).data || []; } catch (e) {}
+  write_([{ method: 'DELETE', url: BM_ID + '/client_ad_accounts', body: { adaccount_id: acc } }]);
+  forget_(); return { pages: pages.map(x => ({ id: x.id, name: x.name, link: x.link || ('https://www.facebook.com/' + x.id) })) };
+}
 function graph_(path, params) {
   const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
   const r = fetchRetry_(GRAPH + path + (q ? '?' + q : ''), { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
@@ -108,7 +146,7 @@ function campaigns_(force) {
         const sets = (cp.adsets && cp.adsets.data) || [];
         if (!sets.length) return cp.effective_status !== 'ACTIVE';
         return sets.some(z => live_(z, now));
-      }).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
+      }).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, bal: a.balance ? Number(a.balance) / 100 : 0, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
         daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : sumB_(cp, 'daily_budget', now), life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : sumB_(cp, 'lifetime_budget', now), start: cp.start_time, stop: cp.stop_time || ends_(cp) }));
     });
   }
@@ -152,6 +190,8 @@ function doPost(e) {
     if (!token_()) return out_({ ok: false, error: 'البرنامج بعده ما مربوط بـ Meta' });
     if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }
     if (req.action === 'insights') return out_({ ok: true, ins: insights_(req.ids, !!req.force) });
+    if (req.action === 'edit') return out_({ ok: true, done: edit_(req) });
+    if (req.action === 'removeAcc') return out_({ ok: true, res: removeAcc_(req.acc) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
     return out_({ ok: false, error: 'عملية غير معروفة' });

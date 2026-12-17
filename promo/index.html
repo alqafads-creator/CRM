@@ -82,6 +82,12 @@ tr.al td{background:#FFF8F7}tr.al td:first-child{box-shadow:inset -4px 0 0 #E539
 .tg.on{background:var(--green)}.tg.on:after{right:23px}.tg:disabled{opacity:.45;cursor:not-allowed}
 .ed,.ic{font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;border:1px solid var(--line);background:#fff;white-space:nowrap}
 .ic{font-size:15px;padding:4px 8px}
+.mn{font-size:18px;font-weight:900;padding:2px 10px;line-height:1.2}
+.menu{position:fixed;z-index:55;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;min-width:210px}
+.menu button,.menu a{all:unset;cursor:pointer;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--ink)}
+.menu button:hover,.menu a:hover{background:var(--field)}.menu .dng{color:var(--red)}
+.sumT{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px 14px;line-height:2;font-size:14.5px}
+.sumT b{color:var(--brown)}
 /* بطاقات التلفون */
 .cards{display:none;flex-direction:column;gap:10px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -117,7 +123,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   <span class="who" id="who"></span><button class="sync" id="sync" title="جيب الحملات من Meta هسة">🔄 مزامنة</button>
   <nav class="tabs"><button class="on" data-t="camps">الحملات</button><button data-t="accs">حسابات العملاء</button></nav>
 </header>
-<div class="demo">الحملات حقيقية من Meta · رفع الحملات والتشغيل والتعديل وحسابات العملاء بعدها تجريبية</div>
+<div class="demo">الحملات حقيقية من Meta · رفع الحملات الجديدة وتبويب حسابات العملاء بعدها تجريبية</div>
 <div class="login" id="login"><div class="panel"><img src="../logo.png" alt="قاف"><h2 style="margin:0">📣 ترويج قاف</h2><p class="hint" style="margin:0">للمدير فقط · ادخل برمز الإدارة</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="pinGo">دخول</button><div class="mute" id="pinErr"></div></div></div>
 
 <main class="wrap" id="v-camps">
@@ -143,6 +149,11 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
     </section>
   </div>
 
+  <section class="panel" id="sumS" hidden>
+    <h2>📋 ملخص الأمر</h2>
+    <div class="sumT" id="sumTxt"></div>
+    <div class="row"><button class="btn go" id="launch2">🚀 ارفع الحملة</button><button class="btn ghost" id="editCmd">✏️ عدّل الأمر</button></div>
+  </section>
   <section class="panel" id="sumP" hidden>
     <h2>📋 ملخص الحملة قبل الرفع</h2>
     <div class="sum">
@@ -231,7 +242,7 @@ function mapCamp(x){
   else if (state === 'stop') alert = ['a-r', '⚠️ بيها مشكلة · افتح مدير الإعلانات'];
   return {id: x.id, acc: x.acc, staff: x.staff || '', co: x.accName || x.acc, cl: x.name, name: x.name, kind: '', obj: OBJ[x.obj] || x.obj || '—',
     reg: '', int: '', age: '', gen: '', from: dm(x.start), to: en ? dm(x.stop) : 'مستمرة', day, days, budget: x.life || (x.daily ? x.daily * (days || 1) : 0), daily: x.daily,
-    total: x.total || 0, loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state, on: state === 'on', alert};
+    total: x.total || 0, life: x.life, stopRaw: x.stop, bal: x.bal || 0, cur: x.cur || 'USD', loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state, on: state === 'on', alert};
 }
 let A = [
   {co:'مطعم الورد', page:'facebook.com/alward.rest', id:'act_1874402211', st:'شغال', pay:'💳 فيزا ****4417', run:1, last:'14/12'},
@@ -269,7 +280,7 @@ function render(){
     const prog = c.state === 'on' && c.days ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div>` : '';
     const ctl = `<div class="sc">${c.staff ? `<button class="staff" data-as="${c.id}" style="border:0" title="تغيير الموظفة">${esc(c.staff)}</button>` : `<button class="ed" data-as="${c.id}" style="border-style:dashed">👤 تعيين موظفة</button>`}</div>`;
     const act = c.acc;
-    const icons = `<div class="sc"><button class="ic" data-shot="${c.id}" title="تصوير الحملة">📸</button>${act ? `<a class="ic" href="${amUrl(act)}" target="_blank" rel="noopener" title="فتح مدير إعلانات هذا العميل" style="text-decoration:none">🗂️</a>` : ''}</div>`;
+    const icons = `<div class="sc"><button class="ed" data-ed="${c.id}">✏️ تعديل</button><button class="ic mn" data-mn="${c.id}" title="خيارات">⋮</button></div>`;
     const status = `<span class="st ${cls}">${c.state === 'on' && c.on ? (c.days ? '🟢 يوم ' + c.day + ' من ' + c.days : '🟢 شغالة') : lab}</span>`;
     const tr = document.createElement('tr'); if (c.alert) tr.className = 'al';
     tr.innerHTML = `<td>${ctl}</td><td><div class="cl"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small dir="ltr" style="text-align:right">${esc(c.acc)}</small>${al}</div></div></td>
@@ -289,8 +300,9 @@ function render(){
 }
 ['q'].forEach(id => $(id).addEventListener('input', render));
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-tog],[data-ed],[data-shot],[data-ren],[data-as]'); if (!t) return;
-  const c = C.find(x => String(x.id) === String(t.dataset.tog || t.dataset.ed || t.dataset.shot || t.dataset.ren || t.dataset.as)); if (!c) return;
+  const t = e.target.closest('[data-tog],[data-ed],[data-shot],[data-ren],[data-as],[data-mn]'); if (!t) return;
+  const c = C.find(x => String(x.id) === String(t.dataset.tog || t.dataset.ed || t.dataset.shot || t.dataset.ren || t.dataset.as || t.dataset.mn)); if (!c) return;
+  if (t.dataset.mn) { openMenu(t, c); return; }
   if (t.dataset.as) { assignDlg(c); return; }
   if (t.dataset.tog) { c.on = !c.on; if (!c.on) c.today = c.today; toast(c.on ? '▶️ انشغلت حملة ' + c.co : '⏸ توقفت حملة ' + c.co); render(); }
   else if (t.dataset.ed) editDlg(c);
@@ -318,8 +330,16 @@ function prep(){
   chipBox($('sReg'), regL.split(/[،,]/).map(s => s.trim()).filter(Boolean)); chipBox($('sInt'), intL ? intL.split(/[،,+و]\s*/).map(s => s.trim()).filter(Boolean) : []);
   $('sDays').value = dm ? dm[1] : 5; $('sAmt').value = am ? (am[1] || am[2] || am[3]) : 50; $('sType').value = 't';
   $('sStaffW').hidden = !isBoss(); $('sByW').hidden = isBoss(); $('sBy').textContent = ME.name;
-  $('sumP').hidden = false; tot(); $('sumP').scrollIntoView({behavior: 'smooth', block: 'start'});
+  tot();
+  const d = dm ? Number(dm[1]) : 0, a = am ? Number(am[1] || am[2] || am[3]) : 0, st = new Date(), en = new Date(Date.now() + Math.max(0, d - 1) * 864e5), f = (x) => x.getDate() + '/' + (x.getMonth() + 1);
+  const miss = (v) => v ? esc(v) : '<span style="color:var(--red)">ما كتبته</span>';
+  $('sumTxt').innerHTML = '👤 <b>العميل:</b> ' + miss(who) + '<br>🔗 <b>المنشور:</b> ' + (link ? '<span dir="ltr">' + esc(link) + '</span>' + (link.includes('instagram') ? ' (انستغرام)' : ' (فيسبوك)') : miss('')) +
+    '<br>📅 <b>المدة:</b> ' + (d ? d + ' أيام · من ' + f(st) + ' لحد ' + f(en) : miss('')) + '<br>💵 <b>المبلغ:</b> ' + (a ? money(a) + ' كلي' + (d ? ' · ' + money(a / d) + ' باليوم' : '') : miss('')) +
+    '<br>📍 <b>المنطقة:</b> ' + esc(regL) + '<br>🎯 <b>الاستهداف:</b> ' + (intL ? esc(intL) : 'عام') + '<br>✍️ <b>باسم:</b> ' + esc(ME.name);
+  $('sumS').hidden = false; $('sumS').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
+$('editCmd').onclick = () => { $('sumS').hidden = true; $('cmd').focus(); scrollTo({top: 0, behavior: 'smooth'}); };
+$('launch2').onclick = () => toast('🚀 رفع الحملات لـ Meta ينضاف بالخطوة الجاية — هسة ما انرفع شي');
 function tot(){
   const d = Number($('sDays').value) || 1, a = Number($('sAmt').value) || 0, daily = $('sType').value === 'd';
   const per = daily ? a : a / d, all = daily ? a * d : a;
@@ -355,21 +375,82 @@ function assignDlg(c){
 function closeDlg(){ $('ov').hidden = true; }
 $('ov').addEventListener('click', (e) => { if (e.target === $('ov')) closeDlg(); });
 function editDlg(c){
-  $('dlg').innerHTML = `<h3>✏️ تعديل حملة ${esc(c.co)}</h3><p class="mute" style="margin:0">${esc(c.staff)} · ${c.from} ← ${c.to}</p>
-    <div class="g2"><label class="f">الميزانية الكلية $<input id="eB" type="number" value="${c.budget}"></label><label class="f">عدد الأيام<input id="eD" type="number" value="${c.days}"></label></div>
-    ${isBoss() ? `<label class="f">الموظفة<select id="eS">${STAFF.map(s => `<option${s === c.staff ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}
-    <div class="mute" style="line-height:1.8">📣 ${esc(nameParts(c.co, c.reg, c.int, c.age, c.from).camp)}</div>
-    <div class="row"><button class="btn" id="eOk">حفظ التعديل</button><button class="btn ghost" id="eNo">إلغاء</button><button class="btn danger" id="eDel" style="margin-inline-start:auto">إيقاف نهائي</button></div>`;
-  $('ov').hidden = false;
-  $('eNo').onclick = closeDlg;
-  $('eOk').onclick = () => { c.budget = Number($('eB').value) || c.budget; const nd = Number($('eD').value) || c.days; if (nd !== c.days) { const [dd, mm] = c.from.split('/').map(Number); const e = new Date(2026, mm - 1, dd + nd - 1); c.to = e.getDate() + '/' + (e.getMonth() + 1); c.days = nd; } if ($('eS')) c.staff = $('eS').value; closeDlg(); render(); toast('✅ انحفظ التعديل (تجريبي)'); };
-  $('eDel').onclick = () => { if (!confirm('توقف حملة ' + c.co + ' نهائياً؟')) return; c.state = 'end'; c.on = false; c.alert = null; closeDlg(); render(); toast('⏹ انوقفت الحملة'); };
+  const kind = c.daily ? 'يومية' : 'كلية', cur = c.daily || c.life || '';
+  const endV = c.stopRaw ? new Date(c.stopRaw).toISOString().slice(0, 10) : '';
+  $('dlg').innerHTML = `<h3>✏️ تعديل حملة ${esc(c.co)}</h3><p class="mute" style="margin:0">${esc(c.name)}</p>
+    <div class="g2"><label class="f">الميزانية ال${kind} $<input id="eB" type="number" min="1" step="0.5" value="${cur}"></label><label class="f">تاريخ النهاية<input id="eE" type="date" value="${endV}"></label></div>
+    <label class="f">الحالة<select id="eS"><option value="">بدون تغيير (${c.on ? 'شغالة' : 'مو شغالة'})</option><option value="ACTIVE">▶️ تشغيل</option><option value="PAUSED">⏸ إيقاف</option></select></label>
+    <p class="hint" style="margin:0">التعديل ينحفظ بـ Meta مباشرة. الحملة الموقوفة تختفي من القائمة بعد المزامنة.</p>
+    <div class="row"><button class="btn" id="eOk">حفظ بـ Meta</button><button class="btn ghost" id="eNo">إلغاء</button></div><div class="mute" id="eMsg"></div>`;
+  $('ov').hidden = false; $('eNo').onclick = closeDlg;
+  $('eOk').onclick = async () => {
+    const body = {id: c.id};
+    if ($('eB').value && Number($('eB').value) !== Number(cur)) body.budget = Number($('eB').value);
+    if ($('eE').value && $('eE').value !== endV) body.end = $('eE').value;
+    if ($('eS').value) body.status = $('eS').value;
+    if (Object.keys(body).length === 1) { $('eMsg').textContent = 'ما غيّرت شي'; return; }
+    $('eOk').disabled = true; $('eMsg').textContent = '⏳ جاري الحفظ بـ Meta…';
+    const r = await api('edit', body); $('eOk').disabled = false;
+    if (!r) { $('eMsg').textContent = ''; return; }
+    closeDlg(); toast('✅ انحفظ التعديل بـ Meta'); sync(true);
+  };
+}
+
+// ===== قائمة ⋮ لكل حملة =====
+function openMenu(btn, c){
+  closeMenu(); const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu';
+  m.innerHTML = `<a href="${amUrl(c.acc)}" target="_blank" rel="noopener">🗂️ فتح حساب العميل</a><button data-m="pay">💳 تسديد ديون الترويج</button><button data-m="shot">📸 أخذ لقطة الشاشة</button><button data-m="rm" class="dng">🗑 حذف العميل</button>`;
+  document.body.append(m);
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px'; m.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  m.onclick = (e) => { const b = e.target.closest('[data-m],a'); if (!b) return; closeMenu(); const k = b.dataset.m; if (k === 'pay') payDlg(c); else if (k === 'shot') shotDlg(c); else if (k === 'rm') rmClient(c); };
+}
+function closeMenu(){ const m = $('menu'); if (m) m.remove(); }
+document.addEventListener('click', (e) => { if (!e.target.closest('#menu,[data-mn]')) closeMenu(); });
+addEventListener('scroll', closeMenu, true);
+
+// ===== تسديد ديون الترويج (الدفع يصير منك بصفحة Meta) =====
+const payUrl = (act) => 'https://business.facebook.com/billing_hub/accounts/details/?asset_id=' + String(act).replace(/^act_/, '') + '&business_id=' + BM_ID + '&placement=standalone';
+function payDlg(c){
+  const owe = c.bal > 0;
+  $('dlg').innerHTML = `<h3>💳 تسديد ديون الترويج · ${esc(c.co)}</h3>
+    <div class="sumT">${owe ? '🔴 <b>المبلغ المستحق لـ Meta:</b> ' + money(c.bal) + ' ' + esc(c.cur) : '✅ ماكو مبلغ مستحق على هذا الحساب حسب آخر مزامنة'}${c.accStatus === 3 ? '<br>⚠️ الحساب واكف بسبب مبلغ غير مسدد' : ''}</div>
+    <p class="hint" style="margin:0">Meta ما تسمح لأي برنامج يدفع. اضغط الزر وتنفتح صفحة الدفع لهذا الحساب، وادفع منها بنفسك.</p>
+    <div class="row"><a class="btn" href="${payUrl(c.acc)}" target="_blank" rel="noopener">فتح صفحة الدفع بـ Meta</a><button class="btn ghost" id="pX">سد</button></div>`;
+  $('ov').hidden = false; $('pX').onclick = closeDlg;
+}
+
+// ===== حذف العميل (حقيقي) =====
+function rmClient(c){
+  const run = C.filter(x => x.acc === c.acc);
+  $('dlg').innerHTML = `<h3>🗑 حذف العميل ${esc(c.co)}</h3>
+    <p style="margin:0;line-height:1.7">الحساب الإعلاني <span dir="ltr">${esc(c.acc)}</span> يطلع من حساب أعمال شركة قاف. العميل يبقى عنده حسابه وصفحته عادي.</p>
+    ${run.length ? `<div class="alert a-r" style="font-size:13px">⚠️ عنده ${run.length} حملة ظاهرة هسة. بعد الحذف قاف ما تكدر تديرها.</div>` : ''}
+    <div class="panel" style="padding:10px 12px;gap:6px" id="rmSteps">
+      <div data-s="1"><i class="ico">⬜</i> إخراج الحساب الإعلاني من حساب أعمال شركة قاف</div>
+      <div data-s="2"><i class="ico">⬜</i> خروج حسابنا من صفحة العميل <span class="mute">(تسويها بنفسك بضغطة)</span></div>
+    </div>
+    <div class="row" id="rmBtns"><button class="btn danger" id="rmGo">🗑 نعم، احذف العميل</button><button class="btn ghost" id="rmNo">إلغاء</button></div>`;
+  $('ov').hidden = false; $('rmNo').onclick = closeDlg;
+  const mark = (n, t) => { document.querySelector('#rmSteps [data-s="' + n + '"] .ico').textContent = t; };
+  $('rmGo').onclick = async () => {
+    $('rmBtns').innerHTML = '<span class="mute">جاري الحذف…</span>'; mark(1, '⏳');
+    const r = await api('removeAcc', {acc: c.acc});
+    if (!r) { mark(1, '❌'); $('rmBtns').innerHTML = '<button class="btn ghost" id="rmNo2">سد</button>'; $('rmNo2').onclick = closeDlg; return; }
+    mark(1, '✅'); mark(2, '👉');
+    RAW = RAW.filter(x => x.acc !== c.acc); C = C.filter(x => x.acc !== c.acc); render();
+    DEL.unshift({co: c.co, id: c.acc, at: new Date().toLocaleString('ar-IQ', {day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit'}), by: ME.name}); renderAcc();
+    const pages = (r.res && r.res.pages) || [];
+    $('rmBtns').innerHTML = (pages.length ? pages.map(p => `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">فتح صفحة ${esc(p.name)}</a>`).join('') : '<span class="mute">ما لكيت صفحة مربوطة بالحساب · اطلع منها يدوياً إذا موجودة</span>') + '<button class="btn ghost" id="rmDone">طلعت من الصفحة ✔</button>';
+    $('dlg').insertAdjacentHTML('beforeend', '<p class="hint" style="margin:0">بالصفحة: الإعدادات ← «وصول الصفحة» ← حسابنا ← «إزالة». بعدها ارجع واضغط «طلعت من الصفحة».</p>');
+    $('rmDone').onclick = () => { mark(2, '✅'); setTimeout(() => { closeDlg(); toast('🗑 انحذف العميل ' + c.co); }, 400); };
+  };
 }
 
 // ===== 📸 صورة الحملة =====
 const LOGO = new Image(); LOGO.src = '../logo.png';
 function shotDlg(c){
-  $('dlg').innerHTML = `<h3>📸 صورة حملة ${esc(c.co)}</h3><canvas id="cv" width="1080" height="1350"></canvas><div class="row"><button class="btn" id="sv">💾 حفظ الصورة</button><button class="btn ghost" id="sx">سد</button></div><p class="hint" style="margin:0">احفظها وارسلها بنفسك بكروب التليكرام والواتساب.</p>`;
+  $('dlg').innerHTML = `<h3>📸 صورة حملة ${esc(c.co)}</h3><canvas id="cv" width="1080" height="1350"></canvas><div class="row"><button class="btn" id="sv">💾 حفظ</button><button class="btn go" id="sh" style="font-size:15px;padding:10px 20px">📤 إرسال</button><button class="btn ghost" id="sx">سد</button></div><p class="hint" style="margin:0">«إرسال» يفتح قائمة المشاركة (واتساب، تليكرام…). إذا جهازك ما يدعمها، احفظ الصورة وارسلها.</p>`;
   $('ov').hidden = false; $('sx').onclick = closeDlg;
   const draw = () => {
     const x = $('cv').getContext('2d'), W = 1080, H = 1350; x.direction = 'rtl';
@@ -387,6 +468,11 @@ function shotDlg(c){
   };
   document.fonts.ready.then(draw); if (!LOGO.complete) LOGO.onload = draw;
   $('sv').onclick = () => { const a = document.createElement('a'); a.download = 'حملة ' + c.co + '.png'; a.href = $('cv').toDataURL('image/png'); a.click(); };
+  $('sh').onclick = () => $('cv').toBlob(async (b) => {
+    const f = new File([b], 'حملة ' + c.co + '.png', {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [f]})) { try { await navigator.share({files: [f], title: 'حملة ' + c.co}); } catch (e) {} }
+    else { $('sv').click(); toast('جهازك ما يدعم الإرسال المباشر · انحفظت الصورة، ارسلها بنفسك'); }
+  }, 'image/png');
 }
 
 // ===== حسابات العملاء =====
