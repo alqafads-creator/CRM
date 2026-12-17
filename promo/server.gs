@@ -71,26 +71,38 @@ function accounts_(force) {
   return all;
 }
 // الحملات: الشغالة + المرفوضة + اللي بيها مشكلة + قيد المراجعة (الواكفة والمنتهية ما تنجاب)
-// طلب واحد لكل 25 حساب (الحسابات ويا حملاتها سوية) — طلبات قليلة = أسرع وكوكل ما يرفضها
+// خطوتين حتى تطلع القائمة بسرعة: 1) الحملات بلا أرقام (طلب لكل 25 حساب)  2) الأرقام (الصرف والنتائج) بطلبات متوازية
+const LIVE = ['ACTIVE', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REVIEW'];
 function campaigns_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
-  const cf = 'name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time,insights.date_preset(maximum){spend,reach,actions,cost_per_action_type}';
-  const f = { fields: 'id,name,account_status,disable_reason,currency,campaigns.effective_status(["ACTIVE","WITH_ISSUES","DISAPPROVED","IN_PROCESS","PENDING_REVIEW"]).limit(50){' + cf + '}', limit: 25 };
+  const cf = 'name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time';
+  const f = { fields: 'id,name,account_status,disable_reason,currency,campaigns.effective_status(' + JSON.stringify(LIVE) + ').limit(50){' + cf + '}', limit: 50 };
   const seen = {}, accs = [], out = [];
   ['owned_ad_accounts', 'client_ad_accounts'].forEach(e => {
     graphAll_(BM_ID + '/' + e, f).forEach(a => {
       if (seen[a.id]) return; seen[a.id] = 1; accs.push(a);
-      ((a.campaigns && a.campaigns.data) || []).forEach(cp => {
-        const ins = cp.insights && cp.insights.data ? cp.insights.data[0] : null;
-        out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
-          daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time,
-          total: ins ? Number(ins.spend) : 0, ins: ins });
-      });
+      ((a.campaigns && a.campaigns.data) || []).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
+        daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : 0, life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : 0, start: cp.start_time, stop: cp.stop_time }));
     });
   });
   const res = { at: new Date().toISOString(), accounts: accs.length, camps: out };
   try { c.put('pr_camps', JSON.stringify(res), 60); } catch (e) {}
   return res;
+}
+// الأرقام من بداية كل حملة: {رقم الحملة: {spend, reach, actions, cost_per_action_type}}
+function insights_(force) {
+  const c = CacheService.getScriptCache(), hit = !force && c.get('pr_ins'); if (hit) return JSON.parse(hit);
+  const ids = {}; campaigns_(false).camps.forEach(x => ids[x.acc] = 1);
+  const accs = Object.keys(ids), hdr = { Authorization: 'Bearer ' + token_() }, map = {};
+  const filt = encodeURIComponent(JSON.stringify([{ field: 'campaign.effective_status', operator: 'IN', value: LIVE }]));
+  for (let i = 0; i < accs.length; i += 25) {
+    const part = accs.slice(i, i + 25);
+    const reqs = part.map(a => ({ url: GRAPH + a + '/insights?level=campaign&date_preset=maximum&limit=100&fields=campaign_id,spend,reach,actions,cost_per_action_type&filtering=' + filt, headers: hdr, muteHttpExceptions: true }));
+    let res; for (let t = 0; ; t++) { try { res = UrlFetchApp.fetchAll(reqs); break; } catch (e) { if (t >= 3) throw e; Utilities.sleep(1500 * (t + 1)); } }
+    res.forEach(r => { if (r.getResponseCode() !== 200) return; (JSON.parse(r.getContentText() || '{}').data || []).forEach(d => map[d.campaign_id] = { spend: d.spend, reach: d.reach, actions: d.actions, cost_per_action_type: d.cost_per_action_type }); });
+  }
+  try { c.put('pr_ins', JSON.stringify(map), 300); } catch (e) {}
+  return map;
 }
 
 function doPost(e) {
@@ -100,6 +112,7 @@ function doPost(e) {
     if (req.action === 'login') return out_({ ok: true, name: me.name, boss: me.boss, staff: me.staff, linked: !!token_() });
     if (!token_()) return out_({ ok: false, error: 'البرنامج بعده ما مربوط بـ Meta' });
     if (req.action === 'campaigns') { const d = campaigns_(!!req.force), m = assigns_(); d.camps.forEach(x => x.staff = m[x.id] || ''); return out_({ ok: true, data: d }); }
+    if (req.action === 'insights') return out_({ ok: true, ins: insights_(!!req.force) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
     return out_({ ok: false, error: 'عملية غير معروفة' });
@@ -107,7 +120,7 @@ function doPost(e) {
 }
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
-function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); const t0 = Date.now(), d = campaigns_(true); Logger.log('وقت الجلب: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
+function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(true); Logger.log('وقت جلب الأرقام: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).length + ' حملة بيها أرقام'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
 // فحص السرعة (للتطوير)
 function diag() {
   const st = '["ACTIVE","WITH_ISSUES","DISAPPROVED","IN_PROCESS","PENDING_REVIEW"]';
