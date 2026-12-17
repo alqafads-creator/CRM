@@ -59,7 +59,7 @@ function graph_(path, params) {
 }
 function graphAll_(path, params) { // كل الصفحات
   let j = graph_(path, params), out = (j.data || []).slice(), n = 0;
-  while (j.paging && j.paging.next && n++ < 20) { const r = fetchRetry_(j.paging.next, { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true }); j = JSON.parse(r.getContentText() || '{}'); if (j.error) break; out = out.concat(j.data || []); }
+  while (j.paging && j.paging.next && n++ < 40) { const r = fetchRetry_(j.paging.next, { headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true }); j = JSON.parse(r.getContentText() || '{}'); if (j.error) { Logger.log('Meta paging: ' + j.error.message); break; } out = out.concat(j.data || []); }
   return out;
 }
 function accounts_(force) {
@@ -108,4 +108,12 @@ function doPost(e) {
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
 function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); const t0 = Date.now(), d = campaigns_(true); Logger.log('وقت الجلب: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
+// فحص السرعة (للتطوير)
+function diag() {
+  const st = '["ACTIVE","WITH_ISSUES","DISAPPROVED","IN_PROCESS","PENDING_REVIEW"]';
+  const T = (lab, fn) => { const t = Date.now(); try { const r = fn(); Logger.log(lab + ': ' + ((Date.now() - t) / 1000) + 's · ' + r); } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
+  T('صفحة حسابات بلا حملات', () => graph_(BM_ID + '/owned_ad_accounts', { fields: 'id,name', limit: 25 }).data.length);
+  T('25 حساب + الحملات بلا أرقام', () => { const j = graph_(BM_ID + '/owned_ad_accounts', { fields: 'id,campaigns.effective_status(' + st + ').limit(50){name,effective_status}', limit: 25 }); return j.data.reduce((n, a) => n + ((a.campaigns && a.campaigns.data) || []).length, 0) + ' حملة'; });
+  T('25 حساب + الحملات + الأرقام', () => { const j = graph_(BM_ID + '/owned_ad_accounts', { fields: 'id,campaigns.effective_status(' + st + ').limit(50){name,insights.date_preset(maximum){spend}}', limit: 25 }); return j.data.length; });
+}
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
