@@ -123,4 +123,12 @@ function doPost(e) {
 
 // زر ▶ للتجربة: يتأكد إن المفتاح شغال ويطبع عدد الحسابات والحملات
 function test() { Logger.log(token_() ? 'المفتاح موجود ✓' : 'المفتاح مو موجود ✗'); if (!token_()) return; Logger.log('الحسابات الإعلانية الظاهرة للبرنامج: ' + accounts_(true).length); let t0 = Date.now(); const d = campaigns_(true); Logger.log('وقت جلب الحملات: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'); t0 = Date.now(); const ins = insights_(true); Logger.log('وقت جلب الأرقام: ' + Math.round((Date.now() - t0) / 1000) + ' ثانية · ' + Object.keys(ins).length + ' حملة بيها أرقام'); Logger.log('الحسابات: ' + d.accounts + ' · الحملات: ' + d.camps.length); }
+function diag() {
+  const ids = campaigns_(false).camps.map(x => x.id);
+  const T = (lab, fn) => { const t = Date.now(); try { Logger.log(lab + ': ' + ((Date.now() - t, fn()) ) + ' · ' + ((Date.now() - t) / 1000) + 's'); } catch (e) { Logger.log(lab + ' ✗ ' + ((Date.now() - t) / 1000) + 's · ' + e.message); } };
+  const cnt = (arr) => arr.filter(b => b && b.data && b.data.length).length + '/' + arr.length;
+  T('10 حملات maximum', () => cnt(batch_(ids.slice(0, 10).map(id => id + '/insights?date_preset=maximum&fields=spend'))));
+  T('10 حملات last_30d', () => cnt(batch_(ids.slice(10, 20).map(id => id + '/insights?date_preset=last_30d&fields=spend'))));
+  T('50 حملة maximum كل الحقول', () => cnt(batch_(ids.slice(20, 70).map(id => id + '/insights?date_preset=maximum&fields=spend,reach,actions,cost_per_action_type'))));
+}
 function scopes_() { SpreadsheetApp.openById('x'); UrlFetchApp.fetch('x'); }
