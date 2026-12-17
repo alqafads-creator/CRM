@@ -67,11 +67,11 @@ a.btn{text-decoration:none;display:inline-block;text-align:center}.ico{font-styl
 .chev{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#F2F4F7;color:#475467;transition:transform .2s;font-size:18px;flex:none}
 .gc.open .chev{transform:rotate(-90deg);background:var(--brown);color:#fff}
 .gb{display:none;border-top:1px solid #EEF0F4}.gc.open .gb{display:block}
-.chd,.cr{display:grid;grid-template-columns:minmax(260px,2.4fr) 1.15fr .8fr .8fr 1.05fr .95fr .9fr auto;gap:14px;align-items:center;padding:12px 18px}
+.chd,.cr{display:grid;grid-template-columns:minmax(280px,2.6fr) 1.15fr .85fr .85fr 1.1fr .9fr auto;gap:14px;align-items:center;padding:12px 18px}
 .chd{font-size:11.5px;color:#667085;font-weight:600;background:#FAFBFC;padding:9px 18px}
 .cr{border-top:1px solid #F2F4F7;transition:background .15s}.cr:first-of-type{border-top:0}.cr:hover{background:#FCFCFD}.cr.al{background:#FFFBFA}
 .cm{display:flex;align-items:center;gap:12px;min-width:0}.cm .thumb{width:46px;height:46px;border-radius:11px}
-.nm{min-width:0}.nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm small{color:#667085;font-size:12px}
+.nm small .sp{padding:2px 8px;font-size:11px;margin-inline-end:4px}.nm{min-width:0}.nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm small{color:#667085;font-size:12px}
 .cv{font-size:13.5px}.cv b{font-variant-numeric:tabular-nums}.cv .mute{font-size:11.5px}
 .lb{display:none;font-size:11px;color:#98A2B3;font-weight:600;margin-bottom:2px}
 .sp{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
@@ -244,10 +244,9 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   </section>
   <section class="panel" id="sugP">
     <h2>💡 اقتراحات للحذف</h2>
-    <p class="hint" style="margin:0">عملاء انتهى اشتراكهم بالمتابعة من أكثر من ٣٠ يوم وما جددوا.</p>
-    <div id="sug"></div>
+    <p class="hint" style="margin:0">العملاء اللي اشتراكهم ينتهي اليوم حسب شيت المتابعة. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
+    <div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>الحساب الإعلاني</th><th></th></tr></thead><tbody id="sug"><tr><td colspan="3" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
   </section>
-  <div class="tw"><table class="acc"><thead><tr><th>العميل والصفحة</th><th>رقم الحساب</th><th>الحالة</th><th>طريقة الدفع</th><th>حملات شغالة</th><th>آخر حملة</th><th></th></tr></thead><tbody id="atb"></tbody></table></div>
   <section class="panel" id="dlogP" hidden><h2>📜 سجل الحذف</h2><div id="dlog"></div></section>
 </main>
 
@@ -322,7 +321,7 @@ function render(){
   const groups = Object.values(G); groups.forEach(g => g.list.sort((x, y) => rank(x) - rank(y)));
   groups.sort((x, y) => rank(x.list[0]) - rank(y.list[0]) || y.list.length - x.list.length || x.co.localeCompare(y.co, 'ar'));
   const thumb = (c) => c.img ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="thumb">🖼️</div>';
-  const HD = '<div class="chd"><div>الحملة</div><div>المدة</div><div>الميزانية</div><div>الصرف الكلي</div><div>النتائج · الكلفة</div><div>الحالة</div><div>الموظفة</div><div></div></div>';
+  const HD = '<div class="chd"><div>الحملة</div><div>المدة</div><div>الميزانية</div><div>الصرف الكلي</div><div>النتائج · الكلفة</div><div>الموظفة</div><div></div></div>';
   groups.forEach(g => {
     const open = !!q || OPEN.has(g.acc), act = g.list.filter(c => c.stRaw === 'ACTIVE').length, als = g.list.filter(c => c.alert).length, sp = g.list.reduce((t, c) => t + c.total, 0);
     const sec = document.createElement('section'); sec.className = 'gc' + (open ? ' open' : '') + (als ? ' al' : '');
@@ -336,12 +335,11 @@ function render(){
       const canTog = c.stRaw === 'ACTIVE' || c.stRaw === 'PAUSED';
       const prog = c.state === 'on' && c.days ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div><div class="mute">يوم ${c.day} من ${c.days}</div>` : '';
       const r = document.createElement('div'); r.className = 'cr' + (c.alert ? ' al' : '');
-      r.innerHTML = `<div class="cm"><button class="tg${c.stRaw === 'ACTIVE' ? ' on' : ''}" data-tog="${c.id}" title="${c.stRaw === 'ACTIVE' ? 'إيقاف الحملة' : 'تشغيل الحملة'}" ${canTog ? '' : 'disabled'}></button>${thumb(c)}<div class="nm"><b title="${esc(c.name)}">${esc(c.name)}</b><small>${esc(c.obj)}</small>${c.alert ? `<div><span class="al2">${esc(c.alert[1])}</span></div>` : ''}</div></div>
+      r.innerHTML = `<div class="cm"><button class="tg${c.stRaw === 'ACTIVE' ? ' on' : ''}" data-tog="${c.id}" title="${c.stRaw === 'ACTIVE' ? 'إيقاف الحملة' : 'تشغيل الحملة'}" ${canTog ? '' : 'disabled'}></button>${thumb(c)}<div class="nm"><b title="${esc(c.name)}">${esc(c.name)}</b><small><span class="sp ${cls}">${esc(lab)}</span> ${esc(c.obj)}</small>${c.alert ? `<div><span class="al2">${esc(c.alert[1])}</span></div>` : ''}</div></div>
         <div class="cv"><div class="lb">المدة</div>${c.from} ← ${c.to}${prog}</div>
         <div class="cv"><div class="lb">الميزانية</div><b>${c.budget ? money(c.budget) : '—'}</b>${c.daily ? '<div class="mute">' + money(c.daily) + ' يومياً</div>' : ''}</div>
         <div class="cv"><div class="lb">الصرف الكلي</div><b>${c.loaded ? money(c.total) : '…'}</b></div>
         <div class="cv"><div class="lb">النتائج · الكلفة</div><b>${esc(c.res)}</b><div class="mute">${esc(c.cost)}</div></div>
-        <div class="cv"><div class="lb">الحالة</div><span class="sp ${cls}">${esc(lab)}</span></div>
         <div class="cv"><div class="lb">الموظفة</div>${c.staff ? `<button class="chip2" data-as="${c.id}">${esc(c.staff)}</button>` : `<button class="chip2 add" data-as="${c.id}">+ تعيين</button>`}</div>
         <div class="acts"><button class="ib" data-ed="${c.id}" title="تعديل">✏️</button><button class="ib" data-mn="${c.id}" title="خيارات" style="font-weight:900">⋮</button></div>`;
       body.append(r);
@@ -507,7 +505,7 @@ function rmClient(c){
     if (!r) { mark(1, '❌'); $('rmBtns').innerHTML = '<button class="btn ghost" id="rmNo2">سد</button>'; $('rmNo2').onclick = closeDlg; return; }
     mark(1, '✅'); mark(2, '👉');
     RAW = RAW.filter(x => x.acc !== c.acc); C = C.filter(x => x.acc !== c.acc); render();
-    DEL.unshift({co: c.co, id: c.acc, at: new Date().toLocaleString('ar-IQ', {day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit'}), by: ME.name}); renderAcc();
+    if (ENDS) ENDS = ENDS.filter(x => x.acc !== c.acc); DEL.unshift({co: c.co, id: c.acc, at: new Date().toLocaleString('ar-IQ', {day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit'}), by: ME.name}); renderAcc();
     const pages = (r.res && r.res.pages) || [];
     $('rmBtns').innerHTML = (pages.length ? pages.map(p => `<a class="btn" href="${esc(p.link)}" target="_blank" rel="noopener">فتح صفحة ${esc(p.name)}</a>`).join('') : '<span class="mute">ما لكيت صفحة مربوطة بالحساب · اطلع منها يدوياً إذا موجودة</span>') + '<button class="btn ghost" id="rmDone">طلعت من الصفحة ✔</button>';
     $('dlg').insertAdjacentHTML('beforeend', '<p class="hint" style="margin:0">بالصفحة: الإعدادات ← «وصول الصفحة» ← حسابنا ← «إزالة». بعدها ارجع واضغط «طلعت من الصفحة».</p>');
@@ -546,12 +544,15 @@ function shotDlg(c){
 }
 
 // ===== حسابات العملاء =====
+let ENDS = null;
 function renderAcc(){
-  const tb = $('atb'); tb.textContent = '';
-  A.forEach((a, i) => { const tr = document.createElement('tr'); tr.innerHTML = `<td><b>${esc(a.co)}</b><div class="mute" dir="ltr" style="text-align:right">${esc(a.page || '—')}</div></td><td dir="ltr" style="text-align:right" class="mute">${esc(a.id)}</td><td>${esc(a.st)}</td><td>${esc(a.pay)}</td><td>${a.run}</td><td>${esc(a.last)}</td><td><div class="sc"><a class="ed" href="${amUrl(a.id)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ مدير الإعلانات</a><button class="btn danger" style="padding:6px 12px;font-size:13px" data-rm="${i}">🗑 حذف عميل</button></div></td>`; tb.append(tr); });
-  const s = $('sug'); s.textContent = '';
-  SUG.filter(x => A.some(a => a.co === x.co)).forEach(x => { const d = document.createElement('div'); d.className = 'row'; d.style.cssText = 'justify-content:space-between;border-top:1px solid var(--line);padding-top:8px'; d.innerHTML = `<span><b>${esc(x.co)}</b> <span class="mute">· انتهى اشتراكه ${esc(x.end)}</span></span>`; const b = document.createElement('button'); b.className = 'ed'; b.textContent = '🗑 حذف عميل'; b.onclick = () => rmAcc(A.findIndex(a => a.co === x.co)); d.append(b); s.append(d); });
-  $('sugP').hidden = !s.children.length;
+  const s = $('sug');
+  if (ENDS) { s.textContent = '';
+    if (!ENDS.length) s.innerHTML = '<tr><td colspan="3" class="mute" style="text-align:center;padding:14px">ماكو عميل ينتهي اشتراكه اليوم</td></tr>';
+    ENDS.forEach(x => { const tr = document.createElement('tr');
+      tr.innerHTML = `<td><b>${esc(x.co)}</b>${x.cl && x.cl !== x.co ? '<div class="mute">' + esc(x.cl) + '</div>' : ''}</td><td>${x.acc ? esc(x.accName) + '<div class="mute" dir="ltr" style="text-align:right">' + esc(x.acc) + '</div>' : '<span class="mute">ما لكيت حساب بنفس الاسم</span>'}</td><td><div class="sc">${x.acc ? `<a class="ed" href="${amUrl(x.acc)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ فتح الحساب</a>` : ''}<button class="btn danger" style="padding:6px 12px;font-size:13px" ${x.acc ? '' : 'disabled'}>🗑 حذف عميل</button></div></td>`;
+      if (x.acc) tr.querySelector('.danger').onclick = () => rmClient({acc: x.acc, co: x.accName || x.co, name: ''});
+      s.append(tr); }); }
   const dl = $('dlog'); dl.textContent = ''; $('dlogP').hidden = !DEL.length;
   DEL.forEach(d => { const r = document.createElement('div'); r.className = 'mute'; r.style.cssText = 'border-top:1px solid var(--line);padding-top:6px'; r.textContent = '🗑 ' + d.co + ' (' + d.id + ') · انحذف ' + d.at + ' · بواسطة ' + d.by; dl.append(r); });
 }
@@ -593,6 +594,7 @@ function renderPages(L){
     tb.append(tr); });
 }
 let pgLoaded = false;
+async function loadEnds(){ const r = await api('ends'); ENDS = r ? (r.ends || []) : []; renderAcc(); }
 async function loadPages(){ $('pgMsg').textContent = '⏳'; const r = await api('pages'); $('pgMsg').textContent = ''; if (r) { pgLoaded = true; renderPages(r.pages || []); } }
 $('pgRf').onclick = loadPages;
 $('pgGo').onclick = async () => {
@@ -603,7 +605,7 @@ $('pgGo').onclick = async () => {
 };
 
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){

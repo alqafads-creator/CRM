@@ -109,6 +109,37 @@ function pagesList_() { // كل الطلبات ويا حالتها: وافق (ا
   const have = {}; ['client_pages', 'owned_pages'].forEach(e => { try { graphAll_(BM_ID + '/' + e, { fields: 'id', limit: 200 }).forEach(x => have[x.id] = 1); } catch (x) {} });
   return L.map(x => Object.assign({}, x, { ok: !!have[x.id] }));
 }
+// ---- اقتراحات الحذف: العملاء اللي اشتراكهم ينتهي اليوم (من شيت المتابعة، قراءة بس) ----
+const FOLLOW_FALLBACK = '183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c', END_TXT = 'انتهاء اشتراك';
+function followIdNow_() {
+  const now = Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM'), sh = SpreadsheetApp.openById(USERS_FILE).getSheetByName('الإعدادات'); const o = {};
+  if (sh && sh.getLastRow() > 0) sh.getRange(1, 1, sh.getLastRow(), 2).getDisplayValues().forEach(r => { if (r[0]) o[r[0].trim()] = r[1].trim(); });
+  const keys = Object.keys(o).filter(k => /^follow:\d{4}-\d{2}$/.test(k) && k.slice(7) <= now).sort();
+  return keys.length ? o[keys[keys.length - 1]] : FOLLOW_FALLBACK;
+}
+const norm_ = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
+function endsToday_(force) {
+  const c = CacheService.getScriptCache(), hit = !force && c.get('pr_ends'); if (hit) return JSON.parse(hit);
+  const sh = SpreadsheetApp.openById(followIdNow_()).getSheetByName('متابعة'); if (!sh) return [];
+  const top = sh.getRange(1, 1, Math.min(8, Math.max(1, sh.getLastRow())), Math.min(10, sh.getMaxColumns())).getDisplayValues();
+  let h = top.findIndex(r => String(r[0]).trim() === 'اسم الشركة'); if (h < 0) h = 3;
+  let di = (top[h] || []).findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); if (di < 0) di = 8;
+  const first = h + 2, last = sh.getLastRow(), cols = di + 1 + 31; if (last < first) return [];
+  const d = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd')), m = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'M'));
+  const v = sh.getRange(first, 1, last - first + 1, Math.min(cols, sh.getMaxColumns())).getDisplayValues();
+  const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name) })), out = [];
+  v.forEach(r => {
+    if (!String(r[0]).trim() && !String(r[2]).trim()) return;
+    const cell = String(r[di - 1 + d] || ''), ex = String(r[cols - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
+    const ends = (cell.includes(END_TXT) && !cell.includes('تجديد اشتراك')) || (ex && Number(ex[1]) === m && Number(ex[2]) === d);
+    if (!ends) return;
+    const co = String(r[0]).trim(), cl = String(r[2]).trim(), nc = norm_(co), nl = norm_(cl);
+    const ok = (x) => x.length >= 3, hit2 = accs.find(a => ok(a.n) && ((ok(nc) && (a.n.includes(nc) || nc.includes(a.n))) || (ok(nl) && (a.n.includes(nl) || nl.includes(a.n)))));
+    out.push({ co: co || cl, cl: cl, acc: hit2 ? hit2.id : '', accName: hit2 ? hit2.name : '' });
+  });
+  try { c.put('pr_ends', JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
 function forget_() { const c = CacheService.getScriptCache(); c.remove('pr_camps'); c.remove('pr_accs'); }
 // تعديل حملة: الميزانية، تاريخ النهاية، تشغيل/إيقاف
 function edit_(p) {
@@ -227,6 +258,7 @@ function doPost(e) {
     if (req.action === 'edit') return out_({ ok: true, done: edit_(req) });
     if (req.action === 'removeAcc') return out_({ ok: true, res: removeAcc_(req.acc) });
     if (req.action === 'img') return out_({ ok: true, data: imgData_(req.url) });
+    if (req.action === 'ends') return out_({ ok: true, ends: endsToday_(!!req.force) });
     if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
