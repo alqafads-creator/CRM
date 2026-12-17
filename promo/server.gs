@@ -78,6 +78,37 @@ function write_(ops) {
   const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || 'ما انحفظ'));
   return j.map(x => { const b = x && x.body ? JSON.parse(x.body) : {}; if (!x || x.code !== 200) throw new Error('Meta: ' + ((b.error && (b.error.error_user_msg || b.error.message)) || 'ما انحفظ')); return b; });
 }
+// صورة المنشور للقطة الشاشة (تنجاب من هنا لأن المتصفح ما يسمح يرسم صور فيسبوك مباشرة)
+function imgData_(url) {
+  url = String(url || ''); if (!/^https:\/\/[a-z0-9.-]+\.(fbcdn\.net|facebook\.com)\//i.test(url)) throw new Error('رابط صورة غلط');
+  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) throw new Error('الصورة ما انجابت');
+  const b = r.getBlob(); return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
+}
+// ---- صفحات العملاء: نطلب صلاحية على الصفحة، والعميل يوافق من Meta ----
+function pageId_(link) {
+  link = String(link || '').trim(); if (/^\d{6,}$/.test(link)) return link;
+  let m = link.match(/[?&]id=(\d{6,})/); if (m) return m[1];
+  m = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i); if (!m || /^(share|profile\.php|groups|people)$/i.test(m[1])) throw new Error('حط رابط الصفحة نفسها (مثل facebook.com/اسم-الصفحة) أو رقمها');
+  m = link.match(/-(\d{6,})\/?$/); if (m) return m[1];
+  const u = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i)[1];
+  const j = batch_([encodeURIComponent(u) + '?fields=id'])[0]; if (!j || !j.id) throw new Error('ما كدرت أعرف رقم الصفحة من الرابط — حط رقم الصفحة (Page ID) بداله');
+  return j.id;
+}
+function pageReqs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_pages') || '[]'); } catch (e) { return []; } }
+function pageRequest_(p, me) {
+  const id = pageId_(p.link), L = pageReqs_();
+  let name = ''; try { name = (batch_([id + '?fields=name'])[0] || {}).name || ''; } catch (e) {}
+  write_([{ url: BM_ID + '/client_pages', body: { page_id: id, permitted_tasks: JSON.stringify(['MANAGE', 'CREATE_CONTENT', 'MODERATE', 'ADVERTISE', 'ANALYZE']) } }]);
+  const rest = L.filter(x => x.id !== id);
+  rest.unshift({ id: id, name: name || p.name || '', link: String(p.link || ''), at: new Date().toISOString(), by: me.name });
+  PropertiesService.getScriptProperties().setProperty('pr_pages', JSON.stringify(rest.slice(0, 300)));
+  return pagesList_();
+}
+function pagesList_() { // كل الطلبات ويا حالتها: وافق (الصفحة صارت بحساب الأعمال) أو ينتظر
+  const L = pageReqs_(); if (!L.length) return [];
+  const have = {}; ['client_pages', 'owned_pages'].forEach(e => { try { graphAll_(BM_ID + '/' + e, { fields: 'id', limit: 200 }).forEach(x => have[x.id] = 1); } catch (x) {} });
+  return L.map(x => Object.assign({}, x, { ok: !!have[x.id] }));
+}
 function forget_() { const c = CacheService.getScriptCache(); c.remove('pr_camps'); c.remove('pr_accs'); }
 // تعديل حملة: الميزانية، تاريخ النهاية، تشغيل/إيقاف
 function edit_(p) {
@@ -135,7 +166,7 @@ const LIVE = ['ACTIVE', 'WITH_ISSUES', 'DISAPPROVED', 'IN_PROCESS', 'PENDING_REV
 function campaigns_(force) {
   const c = CacheService.getScriptCache(), hit = !force && c.get('pr_camps'); if (hit) return JSON.parse(hit);
   const accs = accounts_(false), out = [], st = encodeURIComponent(JSON.stringify(LIVE));
-  const cf = 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time,adsets.limit(25){end_time,effective_status,daily_budget,lifetime_budget}', now = Date.now();
+  const cf = 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time,adsets.limit(25){end_time,effective_status,daily_budget,lifetime_budget},ads.limit(1){creative{thumbnail_url,image_url}}', now = Date.now();
   {
     batchMany_(accs.map(a => a.id + '/campaigns?limit=100&effective_status=' + st + '&fields=' + cf)).forEach((b, k) => {
       const a = accs[k];
@@ -147,7 +178,7 @@ function campaigns_(force) {
         if (!sets.length) return cp.effective_status !== 'ACTIVE';
         return sets.some(z => live_(z, now));
       }).forEach(cp => out.push({ acc: a.id, accName: a.name, accStatus: a.account_status, disable: a.disable_reason, cur: a.currency, bal: a.balance ? Number(a.balance) / 100 : 0, id: cp.id, name: cp.name, st: cp.effective_status, obj: cp.objective,
-        daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : sumB_(cp, 'daily_budget', now), life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : sumB_(cp, 'lifetime_budget', now), start: cp.start_time, stop: cp.stop_time || ends_(cp) }));
+        daily: cp.daily_budget ? Number(cp.daily_budget) / 100 : sumB_(cp, 'daily_budget', now), life: cp.lifetime_budget ? Number(cp.lifetime_budget) / 100 : sumB_(cp, 'lifetime_budget', now), start: cp.start_time, stop: cp.stop_time || ends_(cp), img: img_(cp) }));
     });
   }
   const res = { at: new Date().toISOString(), accounts: accs.length, camps: out };
@@ -158,6 +189,7 @@ function live_(z, now) { return (!z.end_time || Date.parse(z.end_time) > now) &&
 function sumB_(cp, k, now) { // ميزانية المجموعات الشغالة إذا الميزانية مو على مستوى الحملة
   return ((cp.adsets && cp.adsets.data) || []).filter(z => live_(z, now)).reduce((t, z) => t + (z[k] ? Number(z[k]) / 100 : 0), 0);
 }
+function img_(cp) { const a = cp.ads && cp.ads.data && cp.ads.data[0], cr = a && a.creative; return cr ? (cr.thumbnail_url || cr.image_url || '') : ''; }
 function ends_(cp) { // نهاية الحملة = آخر نهاية لمجموعاتها
   const e = ((cp.adsets && cp.adsets.data) || []).map(a => a.end_time).filter(Boolean).sort(); return e.length ? e[e.length - 1] : undefined;
 }
@@ -192,6 +224,9 @@ function doPost(e) {
     if (req.action === 'insights') return out_({ ok: true, ins: insights_(req.ids, !!req.force) });
     if (req.action === 'edit') return out_({ ok: true, done: edit_(req) });
     if (req.action === 'removeAcc') return out_({ ok: true, res: removeAcc_(req.acc) });
+    if (req.action === 'img') return out_({ ok: true, data: imgData_(req.url) });
+    if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
+    if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
     return out_({ ok: false, error: 'عملية غير معروفة' });

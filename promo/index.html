@@ -52,7 +52,9 @@ a.btn{text-decoration:none;display:inline-block;text-align:center}.ico{font-styl
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
 .seg button{flex:1;border:0;background:#fff;padding:8px 0;font-size:13px;font-weight:600}.seg button.on{background:var(--navy);color:#fff}
 .post{display:flex;gap:10px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px}
-.thumb{width:48px;height:48px;border-radius:9px;background:linear-gradient(135deg,#E9D5C5,#C99B7A);display:grid;place-items:center;font-size:19px;flex:none}
+.thumb{width:48px;height:48px;border-radius:9px;background:linear-gradient(135deg,#E9D5C5,#C99B7A);display:grid;place-items:center;font-size:19px;flex:none;object-fit:cover;overflow:hidden}
+tr.grp td{background:#F1EEF6;cursor:pointer;font-weight:700;border-top:2px solid var(--line)}tr.grp:hover td{background:#E8E3F0}tr.grp .arw{display:inline-block;width:18px;color:var(--brown)}
+.card.grp{background:#F1EEF6;cursor:pointer;flex-direction:row;align-items:center;justify-content:space-between;font-weight:700}.card.sub{margin-inline-start:14px}
 .tot{grid-column:1/-1;background:#E6F7EE;border:1px solid #BFE6CF;border-radius:12px;padding:10px;font-size:14px;font-weight:700;color:#17663F;text-align:center}
 /* الشريط */
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
@@ -193,6 +195,15 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
 <main class="wrap" id="v-accs" hidden>
   <div class="hd"><h1>🗂️ حسابات العملاء</h1><p>الحسابات الإعلانية اللي داخل مدير الأعمال مال قاف</p></div>
   <section class="panel">
+    <h2>📄 إضافة صفحة عميل</h2>
+    <p class="hint" style="margin:0">حط رابط صفحة العميل واضغط «إرسال طلب». العميل يوصله إشعار من Meta يوافق عليه، وأول ما يوافق تصير الحالة ✅ هنا.</p>
+    <div class="sum">
+      <label class="f w4">رابط صفحة العميل أو رقمها<input id="pgLink" placeholder="https://facebook.com/اسم-الصفحة" dir="ltr"></label>
+    </div>
+    <div class="row"><button class="btn" id="pgGo">📨 إرسال طلب</button><button class="btn ghost" id="pgRf">🔄 تحديث الحالات</button><span class="mute" id="pgMsg"></span></div>
+    <div class="tw"><table class="acc"><thead><tr><th>الصفحة</th><th>رقم الصفحة</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="pgTb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr></tbody></table></div>
+  </section>
+  <section class="panel">
     <h2>➕ إضافة حساب عميل</h2>
     <div class="sum">
       <label class="f w2">اسم العميل<input id="aName" placeholder="مثلاً: مطعم الورد"></label>
@@ -242,7 +253,7 @@ function mapCamp(x){
   else if (state === 'stop') alert = ['a-r', '⚠️ بيها مشكلة · افتح مدير الإعلانات'];
   return {id: x.id, acc: x.acc, staff: x.staff || '', co: x.accName || x.acc, cl: x.name, name: x.name, kind: '', obj: OBJ[x.obj] || x.obj || '—',
     reg: '', int: '', age: '', gen: '', from: dm(x.start), to: en ? dm(x.stop) : 'مستمرة', day, days, budget: x.life || (x.daily ? x.daily * (days || 1) : 0), daily: x.daily,
-    total: x.total || 0, life: x.life, stopRaw: x.stop, bal: x.bal || 0, cur: x.cur || 'USD', loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state, on: state === 'on', alert};
+    total: x.total || 0, img: x.img || '', stRaw: x.st, life: x.life, stopRaw: x.stop, bal: x.bal || 0, cur: x.cur || 'USD', loaded: !!x.ins, res: x.ins ? res : '…', cost: x.ins ? cost : '…', state, on: state === 'on', alert};
 }
 let A = [
   {co:'مطعم الورد', page:'facebook.com/alward.rest', id:'act_1874402211', st:'شغال', pay:'💳 فيزا ****4417', run:1, last:'14/12'},
@@ -258,10 +269,11 @@ const BM_ID = '151179427309042'; // مدير أعمال «شركة قاف»
 const amUrl = (act) => 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + String(act).replace(/^act_/, '') + (BM_ID ? '&business_id=' + BM_ID : '');
 const actOf = (co) => (A.find(a => a.co === co) || {}).id;
 const SUG = [{co:'ازياء بنت المنصور', end:'22/10'}, {co:'خان دجاج المضايف', end:'2/11'}];
+const MST = {ACTIVE: ['g', '🟢 نشطة'], WITH_ISSUES: ['rr', '⚠️ بيها مشكلة'], DISAPPROVED: ['rr', '🔴 مرفوضة'], IN_PROCESS: ['y', '🕓 قيد المراجعة'], PENDING_REVIEW: ['y', '🕓 قيد المراجعة']};
 const ST = {on:['g','🟢 شغالة'], stop:['y','⚠️ وقفت'], end:['y','⏸ خلصت'], rej:['rr','🔴 مرفوضة'], paused:['y','⏸ موقوفة يدوياً'], review:['y','🕓 قيد المراجعة']};
 
 // ===== الفلاتر =====
-let fStaff = 'الكل', fStat = 'all';
+let fStaff = 'الكل', fStat = 'all'; const OPEN = new Set();
 function chipsRow(el, list, cur, set){ el.textContent = ''; list.forEach(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.className = v === cur ? 'on' : ''; b.onclick = () => { set(v); render(); }; el.append(b); }); }
 
 function stateOf(c){ return c.state === 'on' && !c.on ? 'paused' : c.state; }
@@ -273,33 +285,46 @@ function render(){
   const L = C.filter(c => (fStaff === 'الكل' || c.staff === fStaff) && (fStat === 'all' || (fStat === 'al' ? !!c.alert : fStat === 'on' ? (c.state === 'on' && c.on) : c.state === fStat)) && (!q || (c.co + c.cl).includes(q)))
     .sort((a, b) => (b.alert ? 1 : 0) - (a.alert ? 1 : 0));
   const tb = $('tb'), cards = $('cards'); tb.textContent = ''; cards.textContent = '';
-  L.forEach(c => {
-    const [cls, lab] = ST[stateOf(c)];
-    const canTog = c.state === 'on' || c.state === 'stop' && false;
+  // مجموعات حسب العميل: النشطة أولاً
+  const rank = (c) => c.stRaw === 'ACTIVE' ? 0 : c.alert ? 1 : 2;
+  const G = {}; L.forEach(c => { (G[c.acc] = G[c.acc] || {acc: c.acc, co: c.co, list: []}).list.push(c); });
+  const groups = Object.values(G); groups.forEach(g => g.list.sort((x, y) => rank(x) - rank(y)));
+  groups.sort((x, y) => rank(x.list[0]) - rank(y.list[0]) || y.list.length - x.list.length || x.co.localeCompare(y.co, 'ar'));
+  const thumb = (c) => c.img ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<div class="thumb">🖼️</div>';
+  groups.forEach(g => {
+    const open = q || OPEN.has(g.acc), act = g.list.filter(c => c.stRaw === 'ACTIVE').length, als = g.list.filter(c => c.alert).length, sp = g.list.reduce((t, c) => t + c.total, 0);
+    const info = `<span class="arw">${open ? '▾' : '◂'}</span>${esc(g.co)} <span class="mute" dir="ltr">${esc(g.acc)}</span> · ${g.list.length} حملة${act ? ' · 🟢 ' + act + ' نشطة' : ''}${als ? ' · ⚠️ ' + als : ''}`;
+    const gr = document.createElement('tr'); gr.className = 'grp'; gr.dataset.g = g.acc;
+    gr.innerHTML = `<td colspan="6">${info}</td><td class="num">${g.list.every(c => c.loaded) ? money(sp) : '…'}</td><td colspan="4"></td>`; tb.append(gr);
+    const gc = document.createElement('div'); gc.className = 'card grp'; gc.dataset.g = g.acc; gc.innerHTML = `<div>${info}</div><b>${g.list.every(c => c.loaded) ? money(sp) : '…'}</b>`; cards.append(gc);
+    if (!open) return;
+    g.list.forEach(c => {
+    const [cls, lab] = MST[c.stRaw] || ST[stateOf(c)];
     const al = c.alert ? `<span class="alert ${c.alert[0]}">${esc(c.alert[1])}</span>` : '';
-    const prog = c.state === 'on' && c.days ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div>` : '';
+    const prog = c.state === 'on' && c.days ? `<div class="pb"><i style="width:${Math.round(c.day / c.days * 100)}%"></i></div><div class="mute">يوم ${c.day} من ${c.days}</div>` : '';
     const ctl = `<div class="sc">${c.staff ? `<button class="staff" data-as="${c.id}" style="border:0" title="تغيير الموظفة">${esc(c.staff)}</button>` : `<button class="ed" data-as="${c.id}" style="border-style:dashed">👤 تعيين موظفة</button>`}</div>`;
-    const act = c.acc;
     const icons = `<div class="sc"><button class="ed" data-ed="${c.id}">✏️ تعديل</button><button class="ic mn" data-mn="${c.id}" title="خيارات">⋮</button></div>`;
-    const status = `<span class="st ${cls}">${c.state === 'on' && c.on ? (c.days ? '🟢 يوم ' + c.day + ' من ' + c.days : '🟢 شغالة') : lab}</span>`;
+    const status = `<span class="st ${cls}">${lab}</span>`;
     const tr = document.createElement('tr'); if (c.alert) tr.className = 'al';
-    tr.innerHTML = `<td>${ctl}</td><td><div class="cl"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small dir="ltr" style="text-align:right">${esc(c.acc)}</small>${al}</div></div></td>
+    tr.innerHTML = `<td>${ctl}</td><td><div class="cl">${thumb(c)}<div><b>${esc(c.co)}</b><small dir="ltr" style="text-align:right">${esc(c.acc)}</small>${al}</div></div></td>
       <td>${esc(c.obj)}</td><td class="mute" style="max-width:260px">${esc(c.name)}</td><td>${c.from} ← ${c.to}${prog}</td>
       <td class="num">${c.budget ? money(c.budget) : '—'}${c.daily ? '<div class="mute">' + money(c.daily) + ' يومياً</div>' : ''}</td><td class="num">${c.loaded ? money(c.total) : '…'}</td><td>${esc(c.res)}</td><td>${esc(c.cost)}</td><td>${status}</td><td>${icons}</td>`;
     tb.append(tr);
-    const cd = document.createElement('div'); cd.className = 'card' + (c.alert ? ' al' : '');
-    cd.innerHTML = `${ctl}<div class="cl" style="min-width:0"><div class="thumb">🖼️</div><div><b>${esc(c.co)}</b><small dir="ltr" style="text-align:right">${esc(c.acc)}</small>${al}</div></div>
-      <div class="mute">${esc(c.obj)} · ${esc(c.name)} · ${c.from} ← ${c.to}</div>${prog}
+    const cd = document.createElement('div'); cd.className = 'card sub' + (c.alert ? ' al' : '');
+    cd.innerHTML = `${ctl}<div class="cl" style="min-width:0">${thumb(c)}<div><b>${esc(c.name)}</b><small>${esc(c.obj)}</small>${al}</div></div>
+      <div class="mute">${c.from} ← ${c.to}</div>${prog}
       <div class="nums"><div><small>الميزانية</small><b>${c.budget ? money(c.budget) : '—'}</b></div><div><small>الصرف الكلي</small><b>${c.loaded ? money(c.total) : '…'}</b></div><div><small>النتائج</small><b>${esc(c.res)}</b></div><div><small>الكلفة</small><b>${esc(c.cost)}</b></div><div><small>الحالة</small><b>${status}</b></div></div>${icons}`;
     cards.append(cd);
+    });
   });
-  if (!L.length) { tb.innerHTML = '<tr><td colspan="10" class="mute" style="text-align:center;padding:20px">ماكو حملات بهالفلتر</td></tr>'; cards.innerHTML = '<div class="card mute">ماكو حملات بهالفلتر</div>'; }
+  if (!L.length) { tb.innerHTML = '<tr><td colspan="11" class="mute" style="text-align:center;padding:20px">ماكو حملات بهالفلتر</td></tr>'; cards.innerHTML = '<div class="card mute">ماكو حملات بهالفلتر</div>'; }
   const on = C.filter(c => c.state === 'on' && c.on);
   $('kOn').textContent = on.length; $('kSp').textContent = money(L.reduce((s, c) => s + c.total, 0)); $('kAl').textContent = C.filter(c => c.alert).length; $('kEnd').textContent = C.filter(c => c.state === 'review').length;
   $('upd').textContent = 'الحملات الشغالة والمرفوضة واللي بيها مشكلة · ' + (SYNC ? 'آخر مزامنة ' + SYNC : 'جاري الجلب من Meta…');
 }
 ['q'].forEach(id => $(id).addEventListener('input', render));
 document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-g]'); if (g && !e.target.closest('button,a')) { OPEN.has(g.dataset.g) ? OPEN.delete(g.dataset.g) : OPEN.add(g.dataset.g); render(); return; }
   const t = e.target.closest('[data-tog],[data-ed],[data-shot],[data-ren],[data-as],[data-mn]'); if (!t) return;
   const c = C.find(x => String(x.id) === String(t.dataset.tog || t.dataset.ed || t.dataset.shot || t.dataset.ren || t.dataset.as || t.dataset.mn)); if (!c) return;
   if (t.dataset.mn) { openMenu(t, c); return; }
@@ -448,7 +473,7 @@ function rmClient(c){
 }
 
 // ===== 📸 صورة الحملة =====
-const LOGO = new Image(); LOGO.src = '../logo.png';
+const LOGO = new Image(); LOGO.src = '../logo.png'; const PIMG = {};
 function shotDlg(c){
   $('dlg').innerHTML = `<h3>📸 صورة حملة ${esc(c.co)}</h3><canvas id="cv" width="1080" height="1350"></canvas><div class="row"><button class="btn" id="sv">💾 حفظ</button><button class="btn go" id="sh" style="font-size:15px;padding:10px 20px">📤 إرسال</button><button class="btn ghost" id="sx">سد</button></div><p class="hint" style="margin:0">«إرسال» يفتح قائمة المشاركة (واتساب، تليكرام…). إذا جهازك ما يدعمها، احفظ الصورة وارسلها.</p>`;
   $('ov').hidden = false; $('sx').onclick = closeDlg;
@@ -456,6 +481,7 @@ function shotDlg(c){
     const x = $('cv').getContext('2d'), W = 1080, H = 1350; x.direction = 'rtl';
     x.fillStyle = '#2B2137'; x.fillRect(0, 0, W, H);
     x.fillStyle = '#B05E2D'; x.fillRect(0, 0, W, 14);
+    const pi = PIMG[c.id]; if (pi && pi.complete && pi.naturalWidth) { x.save(); x.beginPath(); x.roundRect(70, 50, 190, 190, 28); x.clip(); const s0 = Math.min(pi.naturalWidth, pi.naturalHeight); x.drawImage(pi, (pi.naturalWidth - s0) / 2, (pi.naturalHeight - s0) / 2, s0, s0, 70, 50, 190, 190); x.restore(); }
     if (LOGO.complete && LOGO.naturalWidth) { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(W - 230, 60, 170, 170, 34); x.fill(); x.drawImage(LOGO, W - 215, 75, 140, 140); }
     x.textAlign = 'right'; x.fillStyle = '#fff'; x.font = '700 64px "IBM Plex Sans Arabic"'; x.fillText(c.co, W - 260, 140);
     x.fillStyle = '#C9C2DA'; x.font = '500 34px "IBM Plex Sans Arabic"'; x.fillText(c.kind ? c.cl + ' · ' + c.kind : c.obj, W - 260, 200);
@@ -467,6 +493,7 @@ function shotDlg(c){
     x.fillStyle = '#C9C2DA'; x.font = '500 28px "IBM Plex Sans Arabic"'; x.textAlign = 'left'; x.fillText(new Date().toLocaleDateString('ar-IQ'), 70, 1260);
   };
   document.fonts.ready.then(draw); if (!LOGO.complete) LOGO.onload = draw;
+  if (c.img && !PIMG[c.id]) api('img', {url: c.img}).then(r => { if (!r) return; const im = new Image(); im.onload = () => { PIMG[c.id] = im; if ($('cv')) draw(); }; im.src = r.data; });
   $('sv').onclick = () => { const a = document.createElement('a'); a.download = 'حملة ' + c.co + '.png'; a.href = $('cv').toDataURL('image/png'); a.click(); };
   $('sh').onclick = () => $('cv').toBlob(async (b) => {
     const f = new File([b], 'حملة ' + c.co + '.png', {type: 'image/png'});
@@ -514,8 +541,26 @@ function rmAcc(i){
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (b) rmAcc(Number(b.dataset.rm)); });
 $('aAdd').onclick = () => { const n = $('aName').value.trim(), id = $('aId').value.trim(); if (!n || !/^(act_)?\d{6,}$/.test(id)) { toast('اكتب اسم العميل ورقم الحساب الإعلاني صح'); return; } A.unshift({co: n, id: id.startsWith('act_') ? id : 'act_' + id, st: '🕓 ينتظر موافقة العميل', pay: '—', run: 0, last: '—'}); $('aName').value = $('aId').value = ''; renderAcc(); toast('📨 انرسل طلب الصلاحية (تجريبي)'); };
 
+// ===== صفحات العملاء =====
+function renderPages(L){
+  const tb = $('pgTb'); tb.textContent = '';
+  if (!L.length) { tb.innerHTML = '<tr><td colspan="5" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr>'; return; }
+  L.forEach(p => { const tr = document.createElement('tr'); const at = new Date(p.at);
+    tr.innerHTML = `<td><b>${esc(p.name || '—')}</b></td><td dir="ltr" style="text-align:right" class="mute">${esc(p.id)}</td><td>${p.ok ? '<span class="st g">✅ وافق</span>' : '<span class="st y">🕓 ينتظر موافقة العميل</span>'}</td><td class="mute">${at.getDate()}/${at.getMonth() + 1} · ${esc(p.by || '')}</td><td><a class="ed" href="https://www.facebook.com/${esc(p.id)}" target="_blank" rel="noopener" style="text-decoration:none">فتح الصفحة</a></td>`;
+    tb.append(tr); });
+}
+let pgLoaded = false;
+async function loadPages(){ $('pgMsg').textContent = '⏳'; const r = await api('pages'); $('pgMsg').textContent = ''; if (r) { pgLoaded = true; renderPages(r.pages || []); } }
+$('pgRf').onclick = loadPages;
+$('pgGo').onclick = async () => {
+  const v = $('pgLink').value.trim(); if (!v) { toast('حط رابط صفحة العميل'); return; }
+  $('pgGo').disabled = true; $('pgMsg').textContent = '⏳ جاري الإرسال…';
+  const r = await api('pageReq', {link: v}); $('pgGo').disabled = false; $('pgMsg').textContent = '';
+  if (!r) return; $('pgLink').value = ''; renderPages(r.pages || []); toast('📨 انرسل الطلب · ينتظر موافقة العميل');
+};
+
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){
