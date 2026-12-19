@@ -257,12 +257,6 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
     <div class="tw"><table class="acc"><thead><tr><th>الصفحة</th><th>رقم الصفحة</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="pgTb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr></tbody></table></div>
   </section>
   <section class="panel">
-    <h2>🔗 ربط حساب ابتهال</h2>
-    <p class="hint" style="margin:0">ابتهال أدمن على صفحات العملاء. من تربط حسابها مرة وحدة، البرنامج يكدر يرفع حملات على كل صفحاتها. تسجل دخول هي بنفسها، وما أحد يشوف باسووردها.</p>
-    <div class="sumT" id="ebSt">⏳</div>
-    <div class="row"><button class="btn" id="ebGo">🔗 ربط حساب ابتهال</button></div>
-  </section>
-  <section class="panel">
     <h2>📸 إضافة انستا عميل</h2>
     <p class="hint" style="margin:0">Meta ما تسمح للبرنامج يرسل طلب للانستا. انسخ الرسالة وارسلها للعميل، وهو يشارك حسابه وياكم بدقيقة. بعدها يطلع بالجدول، وتربطه بحسابه الإعلاني بضغطة.</p>
     <div class="sumT" id="igMsg" style="white-space:pre-line;font-size:13.5px"></div>
@@ -748,28 +742,6 @@ function renderPages(L){
     tb.append(tr); });
 }
 let pgLoaded = false;
-// ===== ربط حساب ابتهال =====
-const EB_REDIRECT = location.origin + location.pathname;
-let EB = null;
-function renderEb(){
-  if (!EB) return; const d = (x) => x ? new Date(x).toLocaleDateString('ar-IQ') : '';
-  $('ebSt').innerHTML = EB.linked ? '✅ مربوط بحساب <b>' + esc(EB.name || '') + '</b> · من ' + d(EB.at) + (EB.exp ? ' · يحتاج تجديد قبل ' + d(EB.exp) : '') : '⚪ مو مربوط بعد' + (EB.appSecret ? '' : '<br><span style="color:var(--red)">ناقص إعداد بالخادم (APP_SECRET) قبل الربط</span>');
-  $('ebGo').textContent = EB.linked ? '🔄 تجديد الربط' : '🔗 ربط حساب ابتهال';
-}
-async function loadEb(){ const r = await api('ebStatus'); if (r) { EB = r.eb; renderEb(); } }
-$('ebGo').onclick = () => {
-  if (!EB) return; if (!EB.appSecret) { toast('ناقص APP_SECRET بالخادم'); return; }
-  try { sessionStorage.setItem('qp_eb', '1'); } catch (e) {}
-  location.href = 'https://www.facebook.com/v25.0/dialog/oauth?client_id=' + EB.appId + '&redirect_uri=' + encodeURIComponent(EB_REDIRECT) + '&state=qafeb&response_type=code&scope=' + encodeURIComponent(EB.scopes);
-};
-async function ebCallback(){
-  const u = new URL(location.href), code = u.searchParams.get('code'), st = u.searchParams.get('state'), err = u.searchParams.get('error_description');
-  if (st !== 'qafeb' && !err) return;
-  history.replaceState(null, '', EB_REDIRECT);
-  if (err) { toast('⚠️ ما انربط: ' + err); return; }
-  toast('⏳ جاري ربط حساب ابتهال…'); const r = await api('ebLink', {code, redirect: EB_REDIRECT});
-  if (r) { EB = r.eb; renderEb(); toast('✅ انربط حساب ' + (EB.name || 'ابتهال')); }
-}
 // ===== انستا العملاء =====
 const IG_MSG = `هلا بيك 🌹
 حتى نكدر نروّج حساب الانستغرام مالتك من شركة قاف، سوي هالخطوات مرة وحدة:
@@ -809,7 +781,7 @@ $('pgGo').onclick = async () => {
 };
 
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); if (b.dataset.t === 'accs' && !EB) loadEb(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){
@@ -843,7 +815,7 @@ async function login(pin){
   ME = {name: r.name, boss: r.boss}; STAFF = r.staff || []; fStaff = isBoss() ? 'الكل' : ME.name;
   $('sStaff').textContent = ''; STAFF.forEach(s => $('sStaff').append(new Option(s, s)));
   $('who').textContent = '👤 ' + ME.name + (ME.boss ? ' (مدير)' : '');
-  $('login').hidden = true; render(); renderAcc(); sync(false); ebCallback();
+  $('login').hidden = true; render(); renderAcc(); sync(false);
 }
 $('pinGo').onclick = () => { const v = $('pin').value.trim(); if (v) login(v); };
 $('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pinGo').click(); });
