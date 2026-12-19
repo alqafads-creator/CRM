@@ -53,8 +53,8 @@ function fetchRetry_(url, opt) {
   }
 }
 // طلب مجمّع: لحد 50 رابط بطلب واحد. ينرسل لـ graph.facebook.com بلا رقم إصدار، لأن كوكل يحدّ الطلبات على الرابط اللي بي الإصدار
-function batch_(rel) {
-  const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(rel.map(u => ({ method: 'GET', relative_url: VER + u }))), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+function batch_(rel, tok) {
+  const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(rel.map(u => ({ method: 'GET', relative_url: VER + u }))), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + (tok || token_()) }, muteHttpExceptions: true });
   const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && j.error.message) || 'batch'));
   return j.map(x => x && x.code === 200 ? JSON.parse(x.body || '{}') : null);
 }
@@ -73,8 +73,8 @@ function batchMany_(rel) {
   return out;
 }
 // كتابة على Meta (تعديل/حذف) بطلب مجمّع واحد. ops: [{method:'POST'|'DELETE', url:'رقم?…', body:{…}}]
-function write_(ops) {
-  const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(ops.map(o => { const q = o.body ? Object.keys(o.body).map(k => k + '=' + encodeURIComponent(o.body[k])).join('&') : ''; return o.method === 'DELETE' ? { method: 'DELETE', relative_url: VER + o.url + (q ? '?' + q : '') } : { method: 'POST', relative_url: VER + o.url, body: q }; })), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + token_() }, muteHttpExceptions: true });
+function write_(ops, tok) {
+  const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(ops.map(o => { const q = o.body ? Object.keys(o.body).map(k => k + '=' + encodeURIComponent(o.body[k])).join('&') : ''; return o.method === 'DELETE' ? { method: 'DELETE', relative_url: VER + o.url + (q ? '?' + q : '') } : { method: 'POST', relative_url: VER + o.url, body: q }; })), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + (tok || token_()) }, muteHttpExceptions: true });
   const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || 'ما انحفظ'));
   return j.map(x => { const b = x && x.body ? JSON.parse(x.body) : {}; if (!x || x.code !== 200) throw new Error('Meta: ' + ((b.error && (b.error.error_user_msg || b.error.message)) || 'ما انحفظ')); return b; });
 }
@@ -153,25 +153,61 @@ function igLink_(ig, acc) {
   write_([{ url: ig + '/authorized_adaccounts', body: { business: BM_ID, account_id: acc.replace(/^act_/, '') } }]);
   return igList_();
 }
+// ---- ربط حساب ابتهال (أدمن على صفحات العملاء): تسجيل دخول مرة وحدة، والمفتاح ينحفظ هنا بس ----
+const APP_ID = '1842543203552256';
+const EB_SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_ads,pages_manage_metadata,ads_management,business_management,instagram_basic';
+function ebTok_() { return PropertiesService.getScriptProperties().getProperty('EB_TOKEN') || ''; }
+function ebStatus_() { const P = PropertiesService.getScriptProperties(); return { linked: !!ebTok_(), name: P.getProperty('EB_NAME') || '', at: P.getProperty('EB_AT') || '', exp: P.getProperty('EB_EXP') || '', appSecret: !!P.getProperty('APP_SECRET'), appId: APP_ID, scopes: EB_SCOPES }; }
+function ebLink_(code, redirect) {
+  const P = PropertiesService.getScriptProperties(), sec = P.getProperty('APP_SECRET');
+  if (!sec) throw new Error('ناقص APP_SECRET بإعدادات الخادم');
+  const q = (o) => Object.keys(o).map(k => k + '=' + encodeURIComponent(o[k])).join('&');
+  let r = UrlFetchApp.fetch('https://graph.facebook.com/' + VER + 'oauth/access_token?' + q({ client_id: APP_ID, client_secret: sec, redirect_uri: redirect, code: code }), { muteHttpExceptions: true });
+  let j = JSON.parse(r.getContentText() || '{}'); if (!j.access_token) throw new Error('Meta: ' + ((j.error && j.error.message) || 'ما انربط'));
+  r = UrlFetchApp.fetch('https://graph.facebook.com/' + VER + 'oauth/access_token?' + q({ grant_type: 'fb_exchange_token', client_id: APP_ID, client_secret: sec, fb_exchange_token: j.access_token }), { muteHttpExceptions: true });
+  const k = JSON.parse(r.getContentText() || '{}'), tok = k.access_token || j.access_token;
+  const me = JSON.parse(UrlFetchApp.fetch('https://graph.facebook.com/' + VER + 'me?fields=name&access_token=' + encodeURIComponent(tok), { muteHttpExceptions: true }).getContentText() || '{}');
+  P.setProperties({ EB_TOKEN: tok, EB_NAME: me.name || '', EB_AT: new Date().toISOString(), EB_EXP: k.expires_in ? new Date(Date.now() + k.expires_in * 1000).toISOString() : '' });
+  CacheService.getScriptCache().remove('pr_ebpages');
+  return ebStatus_();
+}
+function ebPages_() { // صفحات ابتهال ويا انستاتها
+  const t = ebTok_(); if (!t) return [];
+  const c = CacheService.getScriptCache(), h = c.get('pr_ebpages'); if (h) return JSON.parse(h);
+  let out = [], url = 'me/accounts?fields=id,name,instagram_business_account{id,username}&limit=100';
+  for (let i = 0; i < 10 && url; i++) {
+    const j = batch_([url], t)[0] || {}; (j.data || []).forEach(x => out.push({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' }));
+    url = j.paging && j.paging.cursors && j.paging.next ? 'me/accounts?fields=id,name,instagram_business_account{id,username}&limit=100&after=' + j.paging.cursors.after : '';
+  }
+  try { c.put('pr_ebpages', JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
+
 // ---- رفع حملة جديدة: الحملة تنرفع موقوفة (المجموعة والإعلان شغالين جوّاها)، فزر التشغيل وحده يشغلها ----
 // تجهيز: يلگى الحساب الإعلاني، صفحاته وانستاه، والمنشور من الرابط (أو آخر المنشورات حتى تختار)
+function findByName_(list, name) { const n = norm_(name); if (n.length < 2) return null; return list.find(x => norm_(x.name) === n) || list.find(x => { const m = norm_(x.name); return m.length >= 3 && (m.includes(n) || n.includes(m)); }) || null; }
 function prepLaunch_(p) {
-  const acc = okAcc_(p.acc), link = String(p.link || '').trim();
+  let acc = String(p.acc || '');
+  if (!acc && p.accName) { const a = findByName_(accounts_(false), p.accName); if (!a) throw new Error('ما لكيت حساب إعلاني باسم «' + p.accName + '»'); acc = a.id; }
+  acc = okAcc_(acc); const link = String(p.link || '').trim();
   const r = batch_([acc + '/promote_pages?fields=id,name,instagram_business_account{id,username}&limit=10', acc + '/instagram_accounts?fields=id,username&limit=10']);
-  const pages = ((r[0] || {}).data || []).map(x => ({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' }));
+  let pages = ((r[0] || {}).data || []).map(x => ({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' }));
+  let via = '', tok = '';
+  if (p.pageName) { const hit = findByName_(pages, p.pageName); if (hit) pages = [hit]; else if (ebTok_()) { const e = findByName_(ebPages_(), p.pageName); if (!e) throw new Error('ما لكيت صفحة باسم «' + p.pageName + '» بصفحات ابتهال'); pages = [e]; via = 'eb'; tok = ebTok_(); } else throw new Error('الصفحة «' + p.pageName + '» مو بصلاحية البرنامج · اربط حساب ابتهال'); }
+  else if (!pages.length && ebTok_()) { const e = findByName_(ebPages_(), p.accName || ''); if (e) { pages = [e]; via = 'eb'; tok = ebTok_(); } }
   const igs = {}; pages.forEach(x => { if (x.ig) igs[x.ig] = x.igUser; }); ((r[1] || {}).data || []).forEach(x => { igs[x.id] = x.username || igs[x.id] || ''; });
-  const isIg = /instagram\.com/i.test(link), out = { pages: pages, igs: Object.keys(igs).map(k => ({ id: k, user: igs[k] })), post: null, posts: [] };
+  const isIg = /instagram\.com/i.test(link), out = { acc: acc, accName: (accounts_(false).find(a => a.id === acc) || {}).name || '', via: via, pages: pages, igs: Object.keys(igs).map(k => ({ id: k, user: igs[k] })), post: null, posts: [] };
   if (isIg) {
     const code = (link.match(/instagram\.com\/(?:[^\/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)/) || [])[1] || '';
     const ids = Object.keys(igs); if (!ids.length) return out;
-    batch_(ids.map(id => id + '/media?fields=id,permalink,media_type,media_url,thumbnail_url,caption,timestamp&limit=25')).forEach((b, k) => {
-      ((b && b.data) || []).forEach(m => { const it = { type: 'ig', id: m.id, ig: ids[k], page: (pages.find(x => x.ig === ids[k]) || pages[0] || {}).id || '', pic: m.thumbnail_url || m.media_url || '', text: (m.caption || '').slice(0, 90), link: m.permalink, at: m.timestamp };
+    batch_(ids.map(id => id + '/media?fields=id,permalink,media_type,media_url,thumbnail_url,caption,timestamp&limit=25'), tok).forEach((b, k) => {
+      ((b && b.data) || []).forEach(m => { const it = { via: via, type: 'ig', id: m.id, ig: ids[k], page: (pages.find(x => x.ig === ids[k]) || pages[0] || {}).id || '', pic: m.thumbnail_url || m.media_url || '', text: (m.caption || '').slice(0, 90), link: m.permalink, at: m.timestamp };
         out.posts.push(it); if (code && m.permalink && m.permalink.includes('/' + code)) out.post = it; });
     });
   } else {
     const pg = pages.map(x => x.id); if (!pg.length) return out;
-    batch_(pg.map(id => id + '/posts?fields=id,permalink_url,full_picture,message,created_time&limit=25')).forEach((b, k) => {
-      ((b && b.data) || []).forEach(m => { const it = { type: 'fb', id: m.id, page: pg[k], pic: m.full_picture || '', text: (m.message || '').slice(0, 90), link: m.permalink_url, at: m.created_time };
+    batch_(pg.map(id => id + '/posts?fields=id,permalink_url,full_picture,message,created_time&limit=25'), tok).forEach((b, k) => {
+      ((b && b.data) || []).forEach(m => { const it = { via: via, type: 'fb', id: m.id, page: pg[k], pic: m.full_picture || '', text: (m.message || '').slice(0, 90), link: m.permalink_url, at: m.created_time };
         out.posts.push(it);
         const tail = (m.id.split('_')[1] || ''), pl = String(m.permalink_url || '');
         if (link && ((tail && link.includes(tail)) || (pl && (link.split('?')[0].replace(/\/$/, '') === pl.split('?')[0].replace(/\/$/, ''))))) out.post = it; });
@@ -201,7 +237,7 @@ function interests_(text) {
   return { list: out, miss: miss };
 }
 function launch_(p, me) {
-  const acc = okAcc_(p.acc), post = p.post || {}, days = Math.max(1, Math.min(60, Number(p.days) || 0)), amount = Number(p.amount) || 0;
+  const acc = okAcc_(p.acc), post = p.post || {}, tok = post.via === 'eb' ? ebTok_() : ''; days = Math.max(1, Math.min(60, Number(p.days) || 0)), amount = Number(p.amount) || 0;
   if (!/^\d+(_\d+)?$/.test(String(post.id || ''))) throw new Error('اختار المنشور');
   if (!(amount >= 1)) throw new Error('المبلغ غلط');
   const page = String(post.page || ''); if (!/^\d+$/.test(page)) throw new Error('ما لكيت صفحة العميل');
@@ -217,18 +253,18 @@ function launch_(p, me) {
   if (p.gender === 'm') tg.genders = [1]; else if (p.gender === 'f') tg.genders = [2];
   if (it.list.length) tg.flexible_spec = [{ interests: it.list }];
   if (post.type === 'ig') { tg.publisher_platforms = ['instagram']; }
-  const camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'PAUSED', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }])[0];
+  const camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'PAUSED', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }], tok)[0];
   const setB = { name: name + ' · مجموعة', campaign_id: camp.id, status: 'ACTIVE', lifetime_budget: Math.round(amount * 100), start_time: iso(start), end_time: iso(end),
     billing_event: 'IMPRESSIONS', optimization_goal: OBJ[1], bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting: JSON.stringify(tg), promoted_object: JSON.stringify({ page_id: page }) };
   if (OBJ[2]) setB.destination_type = OBJ[2];
   let set;
-  try { set = write_([{ url: acc + '/adsets', body: setB }])[0]; }
-  catch (e) { try { write_([{ method: 'DELETE', url: camp.id }]); } catch (x) {} throw e; }
+  try { set = write_([{ url: acc + '/adsets', body: setB }], tok)[0]; }
+  catch (e) { try { write_([{ method: 'DELETE', url: camp.id }], tok); } catch (x) {} throw e; }
   const cr = post.type === 'ig' ? { name: name + ' · تصميم', object_id: page, instagram_user_id: String(post.ig || ''), source_instagram_media_id: String(post.id) } : { name: name + ' · تصميم', object_story_id: String(post.id) };
   try {
-    const crt = write_([{ url: acc + '/adcreatives', body: cr }])[0];
-    write_([{ url: acc + '/ads', body: { name: name + ' · إعلان', adset_id: set.id, creative: JSON.stringify({ creative_id: crt.id }), status: 'ACTIVE' } }]);
-  } catch (e) { try { write_([{ method: 'DELETE', url: camp.id }]); } catch (x) {} throw e; }
+    const crt = write_([{ url: acc + '/adcreatives', body: cr }], tok)[0];
+    write_([{ url: acc + '/ads', body: { name: name + ' · إعلان', adset_id: set.id, creative: JSON.stringify({ creative_id: crt.id }), status: 'ACTIVE' } }], tok);
+  } catch (e) { try { write_([{ method: 'DELETE', url: camp.id }], tok); } catch (x) {} throw e; }
   if (p.staff || !me.boss) { try { assign_(camp.id, me.boss ? p.staff : me.name, me); } catch (e) {} }
   forget_();
   return { id: camp.id, name: name, miss: miss, url: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + acc.replace(/^act_/, '') + '&business_id=' + BM_ID + '&selected_campaign_ids=' + camp.id };
@@ -382,6 +418,8 @@ function doPost(e) {
     if (req.action === 'ends') return out_({ ok: true, ends: endsToday_(!!req.force) });
     if (req.action === 'igList') return out_({ ok: true, ig: igList_(), accounts: accounts_(false).map(a => ({ id: a.id, name: a.name })) });
     if (req.action === 'igLink') return out_({ ok: true, ig: igLink_(req.ig, req.acc) });
+    if (req.action === 'ebStatus') return out_({ ok: true, eb: ebStatus_() });
+    if (req.action === 'ebLink') return out_({ ok: true, eb: ebLink_(req.code, req.redirect) });
     if (req.action === 'prepLaunch') return out_({ ok: true, res: prepLaunch_(req) });
     if (req.action === 'launch') return out_({ ok: true, res: launch_(req, me) });
     if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });

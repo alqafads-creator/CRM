@@ -178,12 +178,13 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   <div class="grid">
     <section class="panel">
       <h2>✍️ أمر حملة جديدة</h2>
-      <textarea id="cmd">علي حسون هاشم
+      <textarea id="cmd">حساب: علي حسون هاشم
+صفحة: علي حسون
 ترويج المنشور https://facebook.com/share/p/1Abc
 5 ايام ب 100$
 العراق
 استهداف ملابس</textarea>
-      <div class="row"><button class="btn" id="prep">تجهيز الحملة</button><span class="hint">كل شي بسطر: العميل · رابط المنشور · الأيام والمبلغ · المنطقة · الاستهداف. اللي ما تكتبه تختاره بالملخص.</span></div>
+      <div class="row"><button class="btn" id="prep">تجهيز الحملة</button><span class="hint">كل شي بسطر: «حساب: اسم الحساب الإعلاني» · «صفحة: اسم الصفحة» · رابط المنشور · الأيام والمبلغ · المنطقة · الاستهداف.</span></div>
     </section>
     <section class="panel">
       <h2>📊 الحملات هسة</h2>
@@ -254,6 +255,12 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
     </div>
     <div class="row"><button class="btn" id="pgGo">📨 إرسال طلب</button><button class="btn ghost" id="pgRf">🔄 تحديث الحالات</button><span class="mute" id="pgMsg"></span></div>
     <div class="tw"><table class="acc"><thead><tr><th>الصفحة</th><th>رقم الصفحة</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="pgTb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr></tbody></table></div>
+  </section>
+  <section class="panel">
+    <h2>🔗 ربط حساب ابتهال</h2>
+    <p class="hint" style="margin:0">ابتهال أدمن على صفحات العملاء. من تربط حسابها مرة وحدة، البرنامج يكدر يرفع حملات على كل صفحاتها. تسجل دخول هي بنفسها، وما أحد يشوف باسووردها.</p>
+    <div class="sumT" id="ebSt">⏳</div>
+    <div class="row"><button class="btn" id="ebGo">🔗 ربط حساب ابتهال</button></div>
   </section>
   <section class="panel">
     <h2>📸 إضافة انستا عميل</h2>
@@ -403,9 +410,11 @@ function chipBox(el, vals){ el.querySelectorAll('.chip').forEach(x => x.remove()
 ['sReg', 'sInt'].forEach(id => { const inp = $(id).querySelector('input'); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && inp.value.trim()) { e.preventDefault(); chipBox($(id), [...$(id).querySelectorAll('.chip')].map(x => x.firstChild.textContent).concat(inp.value.trim())); inp.value = ''; tot(); } }); });
 document.querySelectorAll('#sGen button').forEach(b => b.onclick = () => { document.querySelectorAll('#sGen button').forEach(x => x.classList.remove('on')); b.classList.add('on'); });
 const toEn = (s) => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const kv = (L, k) => { const x = L.find(s => new RegExp('^' + k + '\\s*[:：]').test(s)); return x ? x.replace(new RegExp('^' + k + '\\s*[:：]\\s*'), '').trim() : ''; };
 function prep(){
-  const L = toEn($('cmd').value).split(/\n+/).map(s => s.trim()).filter(Boolean);
-  const who = L[0] || '';
+  const L0 = toEn($('cmd').value).split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const accName = kv(L0, 'حساب'), pageName = kv(L0, 'صفحة'), L = L0.filter(s => !/^(حساب|صفحة)\s*[:：]/.test(s));
+  const who = accName || L[0] || '';
   const link = ($('cmd').value.match(/https?:\/\/\S+/) || [''])[0];
   const dm = toEn($('cmd').value).match(/(\d+)\s*(?:ايام|أيام|يوم)/), am = toEn($('cmd').value).match(/(\d+)\s*\$|\$\s*(\d+)|(\d+)\s*دولار/);
   const regL = L.find(s => /العراق|بغداد|البصرة|اربيل|أربيل|النجف|كربلاء|الموصل|محافظ/.test(s)) || 'العراق';
@@ -421,26 +430,29 @@ function prep(){
   const miss = (v) => v ? esc(v) : '<span style="color:var(--red)">ما كتبته</span>';
   $('sumTxt').innerHTML = '👤 <b>العميل:</b> ' + miss(who) + '<br>🔗 <b>المنشور:</b> ' + (link ? '<span dir="ltr">' + esc(link) + '</span>' + (link.includes('instagram') ? ' (انستغرام)' : ' (فيسبوك)') : miss('')) +
     '<br>📅 <b>المدة:</b> ' + (d ? d + ' أيام · من ' + f(st) + ' لحد ' + f(en) : miss('')) + '<br>💵 <b>المبلغ:</b> ' + (a ? money(a) + ' كلي' + (d ? ' · ' + money(a / d) + ' باليوم' : '') : miss('')) +
-    '<br>📍 <b>المنطقة:</b> ' + esc(regL) + '<br>🎯 <b>الاستهداف:</b> ' + (intL ? esc(intL) : 'عام') + '<br>✍️ <b>باسم:</b> ' + esc(ME.name);
+    (pageName ? '<br>📄 <b>الصفحة:</b> ' + esc(pageName) : '') + '<br>📍 <b>المنطقة:</b> ' + esc(regL) + '<br>🎯 <b>الاستهداف:</b> ' + (intL ? esc(intL) : 'عام') + '<br>✍️ <b>باسم:</b> ' + esc(ME.name);
   $('sumS').hidden = false; $('sumS').scrollIntoView({behavior: 'smooth', block: 'start'});
-  prepReal(who, link);
+  prepReal(who, link, accName, pageName);
 }
 $('editCmd').onclick = () => { $('sumS').hidden = true; $('cmd').focus(); scrollTo({top: 0, behavior: 'smooth'}); };
 // ===== الرفع الحقيقي =====
 let ACCS = null, LP = null, LPOST = null;
 const nrm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
-async function prepReal(who, link){
+let PNAME = '';
+async function prepReal(who, link, accName, pageName){
+  PNAME = pageName || '';
   if (!ACCS) { const r = await api('accounts'); ACCS = r ? (r.data || r.accounts || []) : []; }
   const sel = $('lAcc'); sel.textContent = ''; sel.append(new Option('اختار الحساب الإعلاني…', ''));
   const n = nrm(who); let best = '';
   ACCS.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).forEach(a => { sel.append(new Option(a.name + ' · ' + a.id, a.id)); const an = nrm(a.name); if (!best && n.length >= 3 && an.length >= 3 && (an.includes(n) || n.includes(an))) best = a.id; });
   sel.value = best; LPOST = null; $('launch2').disabled = true;
+  if (accName) { loadPost('', link, accName); return; }
   if (best) loadPost(best, link); else $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت حساب بنفس اسم العميل · اختاره من القائمة</span>';
 }
-async function loadPost(acc, link){
-  LPOST = null; $('launch2').disabled = true; $('lPost').innerHTML = '⏳ جاري البحث عن المنشور…';
-  const r = await api('prepLaunch', {acc, link}); if (!r) { $('lPost').textContent = ''; return; }
-  LP = r.res; if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">هذا الحساب الإعلاني ما عنده صفحة مربوطة · ما نكدر نرفع عليه</span>'; return; }
+async function loadPost(acc, link, accName){
+  LPOST = null; $('launch2').disabled = true; $('lPost').innerHTML = '⏳ جاري البحث عن الحساب والصفحة والمنشور…';
+  const r = await api('prepLaunch', {acc, link, accName: acc ? '' : (accName || ''), pageName: PNAME}); if (!r) { $('lPost').innerHTML = '<span style="color:var(--red)">وكف هنا · شوف الرسالة فوك</span>'; return; }
+  LP = r.res; if (LP.acc && $('lAcc').value !== LP.acc) $('lAcc').value = LP.acc; if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">هذا الحساب الإعلاني ما عنده صفحة مربوطة · ما نكدر نرفع عليه</span>'; return; }
   if (LP.post) { pickPost(LP.post, true); return; }
   if (!LP.posts.length) { $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت منشورات بصفحة العميل</span>'; return; }
   $('lPost').innerHTML = '<b>ما لكيت المنشور من الرابط · اختار من آخر المنشورات:</b><div class="pgrid" id="lGrid"></div>';
@@ -452,10 +464,11 @@ function pickPost(p, auto){
   LPOST = p; $('launch2').disabled = false;
   $('lPost').innerHTML = `<div class="post">${p.pic ? `<img class="thumb" src="${esc(p.pic)}" referrerpolicy="no-referrer" alt="">` : '<div class="thumb">🖼️</div>'}<div style="min-width:0"><b>${auto ? '✅ لكيت المنشور' : '✅ اخترت المنشور'} ${p.type === 'ig' ? '(انستغرام)' : '(فيسبوك)'}</b><div class="mute">${esc(p.text || '')}</div></div><button class="ed" type="button" id="lChg" style="margin-inline-start:auto">تغيير</button></div>`;
   $('lChg').onclick = () => { LP.post = null; const a = $('lAcc').value; loadPost(a, ''); };
+  if (p.via === 'eb') $('lPost').insertAdjacentHTML('beforeend', '<div class="mute" style="margin-top:6px">🔗 الصفحة من حساب ابتهال</div>');
 }
 $('lAcc').addEventListener('change', () => { const a = $('lAcc').value; if (a) loadPost(a, ($('cmd').value.match(/https?:\/\/\S+/) || [''])[0]); });
 $('launch2').onclick = async () => {
-  const v = toEn($('cmd').value), L = v.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const v = toEn($('cmd').value), L = v.split(/\n+/).map(x => x.trim()).filter(x => x && !/^(حساب|صفحة)\s*[:：]/.test(x)), accN = kv(v.split(/\n+/).map(x => x.trim()), 'حساب');
   const dm = v.match(/(\d+)\s*(?:ايام|أيام|يوم)/), am = v.match(/(\d+)\s*\$|\$\s*(\d+)|(\d+)\s*دولار/);
   const days = dm ? Number(dm[1]) : 0, amount = am ? Number(am[1] || am[2] || am[3]) : 0;
   if (!$('lAcc').value) { toast('اختار الحساب الإعلاني'); return; } if (!LPOST) { toast('اختار المنشور'); return; }
@@ -463,7 +476,7 @@ $('launch2').onclick = async () => {
   const regL = L.find(s => /العراق|بغداد|البصرة|اربيل|أربيل|النجف|كربلاء|الموصل|محافظ|ذي قار|ديالى|بابل|الانبار|الأنبار|واسط|ميسان|السليمانية|دهوك|كركوك|صلاح الدين|القادسية|الديوانية|المثنى|الناصرية|الحلة|الكوت|العمارة|السماوة/.test(s)) || 'العراق';
   const intL = (L.find(s => /^استهداف/.test(s)) || '').replace(/^استهداف\s*/, '');
   $('launch2').disabled = true; $('lMsg').textContent = '⏳ جاري الرفع لـ Meta…';
-  const r = await api('launch', {acc: $('lAcc').value, post: LPOST, days, amount, region: regL, interests: intL, obj: $('lObj').value, gender: $('lGen').value, ageMin: $('lA1').value, ageMax: $('lA2').value, client: L[0] || '', staff: ''});
+  const r = await api('launch', {acc: $('lAcc').value, post: LPOST, days, amount, region: regL, interests: intL, obj: $('lObj').value, gender: $('lGen').value, ageMin: $('lA1').value, ageMax: $('lA2').value, client: accN || L[0] || '', staff: ''});
   $('launch2').disabled = false; $('lMsg').textContent = '';
   if (!r) return;
   const x = r.res;
@@ -717,6 +730,28 @@ function renderPages(L){
     tb.append(tr); });
 }
 let pgLoaded = false;
+// ===== ربط حساب ابتهال =====
+const EB_REDIRECT = location.origin + location.pathname;
+let EB = null;
+function renderEb(){
+  if (!EB) return; const d = (x) => x ? new Date(x).toLocaleDateString('ar-IQ') : '';
+  $('ebSt').innerHTML = EB.linked ? '✅ مربوط بحساب <b>' + esc(EB.name || '') + '</b> · من ' + d(EB.at) + (EB.exp ? ' · يحتاج تجديد قبل ' + d(EB.exp) : '') : '⚪ مو مربوط بعد' + (EB.appSecret ? '' : '<br><span style="color:var(--red)">ناقص إعداد بالخادم (APP_SECRET) قبل الربط</span>');
+  $('ebGo').textContent = EB.linked ? '🔄 تجديد الربط' : '🔗 ربط حساب ابتهال';
+}
+async function loadEb(){ const r = await api('ebStatus'); if (r) { EB = r.eb; renderEb(); } }
+$('ebGo').onclick = () => {
+  if (!EB) return; if (!EB.appSecret) { toast('ناقص APP_SECRET بالخادم'); return; }
+  try { sessionStorage.setItem('qp_eb', '1'); } catch (e) {}
+  location.href = 'https://www.facebook.com/v25.0/dialog/oauth?client_id=' + EB.appId + '&redirect_uri=' + encodeURIComponent(EB_REDIRECT) + '&state=qafeb&response_type=code&scope=' + encodeURIComponent(EB.scopes);
+};
+async function ebCallback(){
+  const u = new URL(location.href), code = u.searchParams.get('code'), st = u.searchParams.get('state'), err = u.searchParams.get('error_description');
+  if (st !== 'qafeb' && !err) return;
+  history.replaceState(null, '', EB_REDIRECT);
+  if (err) { toast('⚠️ ما انربط: ' + err); return; }
+  toast('⏳ جاري ربط حساب ابتهال…'); const r = await api('ebLink', {code, redirect: EB_REDIRECT});
+  if (r) { EB = r.eb; renderEb(); toast('✅ انربط حساب ' + (EB.name || 'ابتهال')); }
+}
 // ===== انستا العملاء =====
 const IG_MSG = `هلا بيك 🌹
 حتى نكدر نروّج حساب الانستغرام مالتك من شركة قاف، سوي هالخطوات مرة وحدة:
@@ -756,7 +791,7 @@ $('pgGo').onclick = async () => {
 };
 
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); if (b.dataset.t === 'accs' && !EB) loadEb(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){
@@ -790,7 +825,7 @@ async function login(pin){
   ME = {name: r.name, boss: r.boss}; STAFF = r.staff || []; fStaff = isBoss() ? 'الكل' : ME.name;
   $('sStaff').textContent = ''; STAFF.forEach(s => $('sStaff').append(new Option(s, s)));
   $('who').textContent = '👤 ' + ME.name + (ME.boss ? ' (مدير)' : '');
-  $('login').hidden = true; render(); renderAcc(); sync(false);
+  $('login').hidden = true; render(); renderAcc(); sync(false); ebCallback();
 }
 $('pinGo').onclick = () => { const v = $('pin').value.trim(); if (v) login(v); };
 $('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pinGo').click(); });
