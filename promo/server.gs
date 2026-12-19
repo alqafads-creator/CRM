@@ -111,12 +111,17 @@ function pagesList_() { // كل الطلبات ويا حالتها: وافق (ا
   return L.map(x => Object.assign({}, x, { ok: !!have[x.id] }));
 }
 // مستخدم البرنامج qaf-promo لازم ياخذ صلاحية على الصفحة حتى يرفع إعلانات عليها
-const SYS_USER = '61597820575446', PAGE_TASKS = JSON.stringify(['MANAGE', 'CREATE_CONTENT', 'MODERATE', 'ADVERTISE', 'ANALYZE']);
+const PAGE_TASKS = JSON.stringify(['MANAGE', 'CREATE_CONTENT', 'MODERATE', 'ADVERTISE', 'ANALYZE']);
+function sysUser_() { // رقم مستخدم البرنامج الخاص بالتطبيق (Meta ما تقبل الرقم العام)
+  const P = PropertiesService.getScriptProperties(); let id = P.getProperty('pr_sysid'); if (id) return id;
+  const r = batch_(['me?fields=id'])[0]; if (!r || !r.id) throw new Error('ما گدرت أعرف رقم مستخدم البرنامج');
+  P.setProperty('pr_sysid', r.id); return r.id;
+}
 function assignNew_(ids) {
   const P = PropertiesService.getScriptProperties(); let done = {}; try { done = JSON.parse(P.getProperty('pr_assigned') || '{}'); } catch (e) {}
   const todo = ids.filter(id => !done[id]); if (!todo.length) return { ok: 0, bad: [] };
   let ok = 0; const bad = [];
-  todo.forEach(id => { try { write_([{ url: id + '/assigned_users', body: { user: SYS_USER, tasks: PAGE_TASKS, business: BM_ID } }]); done[id] = 1; ok++; } catch (e) { bad.push(id + ': ' + e.message); } });
+  todo.forEach(id => { try { write_([{ url: id + '/assigned_users', body: { user: sysUser_(), tasks: PAGE_TASKS, business: BM_ID } }]); done[id] = 1; ok++; } catch (e) { bad.push(id + ': ' + e.message); } });
   P.setProperty('pr_assigned', JSON.stringify(done)); CacheService.getScriptCache().remove('pr_bmpages');
   return { ok: ok, bad: bad };
 }
