@@ -457,8 +457,8 @@ async function loadPost(acc, link, accName, pageId){
   if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">اختار الصفحة من القائمة فوك</span>'; return; }
   if (LP.pages.length > 1 && !$('lPage').value) { $('lPost').innerHTML = '<span style="color:var(--red)">الحساب مربوط بأكثر من صفحة · اختار الصفحة من القائمة فوك</span>'; return; }
   if (LP.post) { pickPost(LP.post, true); return; }
-  if (!LP.posts.length) { $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت منشورات بصفحة العميل</span>'; return; }
-  $('lPost').innerHTML = '<b>ما لكيت المنشور من الرابط · اختار من آخر المنشورات:</b><div class="pgrid" id="lGrid"></div>';
+  if (!LP.posts.length) { $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت منشورات بصفحة العميل' + (LP.igNote ? ' · ' + esc(LP.igNote) : '') + '</span>'; return; }
+  $('lPost').innerHTML = '<b>ما لكيت المنشور من الرابط · اختار من آخر المنشورات:</b>' + (LP.igNote ? '<div class="mute">' + esc(LP.igNote) + '</div>' : '') + '<div class="pgrid" id="lGrid"></div>';
   LP.posts.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pcard';
     b.innerHTML = (p.pic ? `<img src="${esc(p.pic)}" referrerpolicy="no-referrer" alt="">` : '<div class="thumb">🖼️</div>') + `<small>${p.type === 'ig' ? '📸' : '📘'} ${esc(p.text || 'بلا نص')}</small>`;
     b.onclick = () => pickPost(p); $('lGrid').append(b); });

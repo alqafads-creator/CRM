@@ -58,6 +58,11 @@ function batch_(rel, tok) {
   const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && j.error.message) || 'batch'));
   return j.map(x => x && x.code === 200 ? JSON.parse(x.body || '{}') : null);
 }
+function batchErr_(rel, tok) { // مثل batch_ بس يرجّع رسالة الخطأ من Meta بدل null
+  const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(rel.map(u => ({ method: 'GET', relative_url: VER + u }))), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + (tok || token_()) }, muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && j.error.message) || 'batch'));
+  return j.map(x => { let b = {}; try { b = JSON.parse((x && x.body) || '{}'); } catch (e) {} return x && x.code === 200 ? { ok: true, data: b } : { ok: false, err: (b.error && b.error.message) || ('HTTP ' + (x && x.code)) }; });
+}
 // عدة طلبات مجمّعة سوية (بالتوازي). إذا كوكل رفض، نرجع نرسلها وحدة ورا وحدة
 function batchMany_(rel) {
   const chunks = []; for (let i = 0; i < rel.length; i += 50) chunks.push(rel.slice(i, i + 50));
@@ -245,11 +250,16 @@ function prepLaunch_(p) {
   const isIg = /instagram\.com/i.test(link), out = { acc: acc, accName: (accounts_(false).find(a => a.id === acc) || {}).name || '', via: via, pages: pages, allPages: all.map(x => ({ id: x.id, name: x.name })), igs: Object.keys(igs).map(k => ({ id: k, user: igs[k] })), post: null, posts: [] };
   if (isIg) {
     const code = (link.match(/instagram\.com\/(?:[^\/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)/) || [])[1] || '';
-    const ids = Object.keys(igs); if (!ids.length) return out;
-    batch_(ids.map(id => id + '/media?fields=id,permalink,media_type,media_url,thumbnail_url,caption,timestamp&limit=25'), tok).forEach((b, k) => {
+    const ids = Object.keys(igs);
+    if (!ids.length) throw new Error('ما لكيت حساب انستغرام مربوط بهاي الصفحة أو بالحساب الإعلاني · لازم الانستا يكون مربوط بالصفحة أو مضاف كشريك لحساب الأعمال');
+    const errs = [];
+    batchErr_(ids.map(id => id + '/media?fields=id,permalink,media_type,media_url,thumbnail_url,caption,timestamp&limit=25'), tok).forEach((res, k) => {
+      if (!res.ok) { errs.push('@' + (igs[ids[k]] || ids[k]) + ': ' + res.err); return; } const b = res.data;
       ((b && b.data) || []).forEach(m => { const it = { via: via, type: 'ig', id: m.id, ig: ids[k], page: (pages.find(x => x.ig === ids[k]) || pages[0] || {}).id || '', pic: m.thumbnail_url || m.media_url || '', text: (m.caption || '').slice(0, 90), link: m.permalink, at: m.timestamp };
         out.posts.push(it); if (code && m.permalink && m.permalink.includes('/' + code)) out.post = it; });
     });
+    if (!out.posts.length && errs.length) throw new Error('ما گدرت أقرا منشورات الانستا · ' + errs.join(' | '));
+    out.igNote = 'حسابات الانستا: ' + ids.map(id => '@' + (igs[id] || id)).join('، ') + (code && !out.post ? ' · المنشور من الرابط مو موجود بآخر 25 منشور' : '');
   } else {
     const pg = pages.map(x => x.id); if (!pg.length) return out;
     batch_(pg.map(id => id + '/posts?fields=id,permalink_url,full_picture,message,created_time&limit=25'), tok).forEach((b, k) => {
