@@ -544,6 +544,7 @@ function doPost(e) {
     if (req.action === 'prepLaunch') return out_({ ok: true, res: prepLaunch_(req) });
     if (req.action === 'launch') return out_({ ok: true, res: launch_(req, me) });
     if (req.action === 'links') return out_({ ok: true, links: linksAll_() });
+    if (req.action === 'followLinks') return out_({ ok: true, links: linksAll_(), accounts: accounts_(false).map(x => ({ id: x.id, name: x.name })) });
     if (req.action === 'setLink') return out_({ ok: true, links: setLink_(req) });
     if (req.action === 'accReqs') return out_({ ok: true, list: accList_() });
     if (req.action === 'accReq') return out_({ ok: true, list: accRequest_(req, me) });
