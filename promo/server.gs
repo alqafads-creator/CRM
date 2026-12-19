@@ -120,6 +120,11 @@ function assignNew_(ids) {
   P.setProperty('pr_assigned', JSON.stringify(done)); CacheService.getScriptCache().remove('pr_bmpages');
   return { ok: ok, bad: bad };
 }
+function assignPages() { // تشغيل يدوي: صلاحية إعلانات لمستخدم البرنامج على كل صفحات حساب الأعمال الحالية
+  CacheService.getScriptCache().remove('pr_bmpages');
+  const ids = []; ['client_pages', 'owned_pages'].forEach(e => { try { graphAll_(BM_ID + '/' + e, { fields: 'id', limit: 200 }).forEach(x => ids.push(x.id)); } catch (x) { Logger.log(e + ': ' + x.message); } });
+  const r = assignNew_(ids); Logger.log('الصفحات: ' + ids.length + ' · انعطت صلاحية: ' + r.ok + ' · فشل: ' + r.bad.length); r.bad.slice(0, 8).forEach(x => Logger.log('✗ ' + x));
+}
 // ---- حسابات العملاء الإعلانية: طلب صلاحية، والعميل يوافق ----
 function accReqs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_accreqs') || '[]'); } catch (e) { return []; } }
 function accRequest_(p, me) {
