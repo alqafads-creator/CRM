@@ -167,7 +167,7 @@ function endsToday_(force) { // يقرا شيت المتابعة مباشرة ك
     const dark = r >= 0x50 && g <= 0x70 && b <= 0x70 && r - Math.max(g, b) >= 0x40;
     const light = r >= 0xc0 && r - g >= 20 && r - b >= 20 && Math.abs(g - b) <= 40;
     return dark || light; };
-  const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name) })), out = [];
+  const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name), own: !!a.own })), out = [], used = {};
   const L = linksAll_(); // الحساب اللي اختاره المدير يدوياً للعميل يتقدّم على التطابق بالاسم
   // نفس السطر الأحمر بواجهة الشركة: لون أحمر بالشيت، أو «تم تسليم الحساب»، أو «انتهاء اشتراك» وصل يومه وما تجدد بعده
   const sm = Number((String((top[h] || [])[di] || '').match(/^(\d{1,2})\s*-/) || [])[1] || m), upto = sm === m ? d : 31;
@@ -178,16 +178,22 @@ function endsToday_(force) { // يقرا شيت المتابعة مباشرة ك
     return days.some((x, k) => k + 1 <= upto && k + 1 > lr && notes(x).includes(END_TXT)); };
   v.forEach((r, i) => {
     if (!String(r[0]).trim() && !String(r[2]).trim()) return;
-    if (!bg[i].some(red) && !appRed(r)) return; // العميل الأحمر بالمتابعة = انتهى اشتراكه
     const co = String(r[0]).trim(), cl = String(r[2]).trim(), nc = norm_(co), nl = norm_(cl);
     const ok = (x) => x.length >= 3, hit2 = accs.find(a => ok(a.n) && ((ok(nc) && (a.n.includes(nc) || nc.includes(a.n))) || (ok(nl) && (a.n.includes(nl) || nl.includes(a.n)))));
     const man = L['co:' + nc] && L['co:' + nc].meta, a2 = man ? accs.find(a => a.id === man) : hit2;
-    out.push({ co: co || cl, cl: cl, key: 'co:' + nc, acc: a2 ? a2.id : '', accName: a2 ? a2.name : '', manual: !!man });
+    if (a2) used[a2.id] = 1; // هذا الحساب إله عميل بالمتابعة
+    if (!a2) return; // العميل اللي ما إله حساب إعلاني ما يطلع
+    if (!bg[i].some(red) && !appRed(r)) return; // العميل الأحمر بالمتابعة = انتهى اشتراكه
+    out.push({ co: co || cl, cl: cl, key: 'co:' + nc, acc: a2.id, accName: a2.name, manual: !!man });
   });
+  // حسابات إعلانية بحساب الأعمال ما إلها أي شركة بالمتابعة (عدا حسابات قاف نفسها)
+  Object.keys(L).forEach(k => { if (L[k] && L[k].meta) used[L[k].meta] = used[L[k].meta] || (k.indexOf('co:') === 0 ? 1 : 0); });
+  accs.filter(a => !used[a.id] && !a.own).sort((x, y) => String(x.name).localeCompare(String(y.name), 'ar'))
+    .forEach(a => out.push({ co: a.name, cl: '', key: 'acc:' + a.id, acc: a.id, accName: a.name, orphan: true }));
   return out;
 }
 
-function forget_() { const c = CacheService.getScriptCache(); c.remove('pr_camps'); c.remove('pr_accs'); }
+function forget_() { CacheService.getScriptCache().removeAll(['pr_accs', 'pr_accs2']); }
 // حذف عميل: يطلّع حسابه الإعلاني من حساب أعمال شركة قاف، ويرجّع صفحاته حتى تطلع منها بنفسك
 // ---- حذف عميل: خطوات منفصلة حتى الواجهة تبين كل خطوة ----
 function okAcc_(acc) { acc = String(acc || ''); if (!/^act_\d+$/.test(acc)) throw new Error('رقم الحساب غلط'); if (!accounts_(false).some(a => a.id === acc)) throw new Error('الحساب مو موجود بحساب أعمال شركة قاف'); return acc; }
@@ -233,11 +239,11 @@ function graphAll_(path, params) { // كل الصفحات
   return out;
 }
 function accounts_(force) {
-  const cc = CacheService.getScriptCache(), h = !force && cc.get('pr_accs'); if (h) return JSON.parse(h);
+  const cc = CacheService.getScriptCache(), h = !force && cc.get('pr_accs2'); if (h) return JSON.parse(h);
   const f = { fields: 'id,name,account_status,disable_reason,currency,amount_spent,balance', limit: 200 };
   const seen = {}, all = [];
-  ['owned_ad_accounts', 'client_ad_accounts'].forEach(e => { try { graphAll_(BM_ID + '/' + e, f).forEach(a => { if (!seen[a.id]) { seen[a.id] = 1; all.push(a); } }); } catch (x) {} });
-  try { cc.put('pr_accs', JSON.stringify(all), 600); } catch (e) {}
+  ['owned_ad_accounts', 'client_ad_accounts'].forEach(e => { try { graphAll_(BM_ID + '/' + e, f).forEach(a => { if (!seen[a.id]) { seen[a.id] = 1; if (e === 'owned_ad_accounts') a.own = true; all.push(a); } }); } catch (x) {} });
+  try { cc.put('pr_accs2', JSON.stringify(all), 600); } catch (e) {}
   return all;
 }
 // الحملات: الشغالة + المرفوضة + اللي بيها مشكلة + قيد المراجعة (الواكفة والمنتهية ما تنجاب)

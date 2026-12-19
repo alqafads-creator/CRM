@@ -197,7 +197,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   </section>
   <section class="panel" id="sugP">
     <h2>💡 اقتراحات للحذف</h2>
-    <p class="hint" style="margin:0">العملاء الحمر بالمتابعة (انتهى اشتراكهم)، تنقرا مباشرة كل ما تفتح هالصفحة. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
+    <p class="hint" style="margin:0">العملاء الحمر بالمتابعة اللي إلهم حساب إعلاني، والحسابات الإعلانية اللي ما إلها أي شركة بالمتابعة. تنقرا مباشرة كل ما تفتح هالصفحة. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
     <div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>الحساب الإعلاني</th><th></th></tr></thead><tbody id="sug"><tr><td colspan="3" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
   </section>
   <section class="panel" id="dlogP" hidden><h2>📜 سجل الحذف</h2><div id="dlog"></div></section>
@@ -297,11 +297,11 @@ let ENDS = null;
 function renderAcc(){
   const s = $('sug');
   if (ENDS) { s.textContent = '';
-    if (!ENDS.length) s.innerHTML = '<tr><td colspan="3" class="mute" style="text-align:center;padding:14px">ماكو عميل محمّر بشيت المتابعة</td></tr>';
+    if (!ENDS.length) s.innerHTML = '<tr><td colspan="3" class="mute" style="text-align:center;padding:14px">ماكو اقتراحات حذف</td></tr>';
     ENDS.forEach(x => { const tr = document.createElement('tr');
-      tr.innerHTML = `<td><b>${esc(x.co)}</b>${x.cl && x.cl !== x.co ? '<div class="mute">' + esc(x.cl) + '</div>' : ''}</td><td>${x.acc ? esc(x.accName) + '<div class="mute" dir="ltr" style="text-align:right">' + esc(x.acc) + '</div>' : '<span class="mute">ما لكيت حساب بنفس الاسم</span>'}</td><td><div class="sc"><button class="ed pkb" type="button">${x.acc ? '🔁 غيّر الحساب' : '🔗 اختار الحساب'}</button>${x.acc ? `<a class="ed" href="${amUrl(x.acc)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ فتح الحساب</a>` : ''}<button class="btn danger" style="padding:6px 12px;font-size:13px" ${x.acc ? '' : 'disabled'}>🗑 حذف عميل</button></div></td>`;
+      tr.innerHTML = `<td><b>${esc(x.co)}</b>${x.orphan ? '<div class="mute" style="color:#B54708">ما إله شركة بالمتابعة</div>' : x.cl && x.cl !== x.co ? '<div class="mute">' + esc(x.cl) + '</div>' : ''}</td><td>${x.acc ? esc(x.accName) + '<div class="mute" dir="ltr" style="text-align:right">' + esc(x.acc) + '</div>' : '<span class="mute">ما لكيت حساب بنفس الاسم</span>'}</td><td><div class="sc">${x.orphan ? '' : `<button class="ed pkb" type="button">🔁 غيّر الحساب</button>`}${x.acc ? `<a class="ed" href="${amUrl(x.acc)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ فتح الحساب</a>` : ''}<button class="btn danger" style="padding:6px 12px;font-size:13px" ${x.acc ? '' : 'disabled'}>🗑 حذف عميل</button></div></td>`;
       if (x.acc) tr.querySelector('.danger').onclick = () => rmClient({acc: x.acc, co: x.accName || x.co, name: ''});
-      tr.querySelector('.pkb').onclick = () => pickAcc('الحساب الإعلاني لـ ' + x.co, async (a) => { if (await setLink(x.key, {meta: a.id}, '✅ انربط ' + x.co + ' بـ ' + a.name)) { x.acc = a.id; x.accName = a.name; renderAcc(); } });
+      if (tr.querySelector('.pkb')) tr.querySelector('.pkb').onclick = () => pickAcc('الحساب الإعلاني لـ ' + x.co, async (a) => { if (await setLink(x.key, {meta: a.id}, '✅ انربط ' + x.co + ' بـ ' + a.name)) { x.acc = a.id; x.accName = a.name; renderAcc(); } });
       s.append(tr); }); }
   const dl = $('dlog'); dl.textContent = ''; $('dlogP').hidden = !DEL.length;
   DEL.forEach(d => { const r = document.createElement('div'); r.className = 'mute'; r.style.cssText = 'border-top:1px solid var(--line);padding-top:6px'; r.textContent = '🗑 ' + d.co + ' (' + d.id + ') · انحذف ' + d.at + ' · بواسطة ' + d.by; dl.append(r); });
