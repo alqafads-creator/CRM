@@ -197,8 +197,12 @@ function endsToday_(force) {
   let di = (top[h] || []).findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); if (di < 0) di = 8;
   const first = h + 2, last = sh.getLastRow(), cols = di + 1 + 31; if (last < first) return [];
   const d = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd')), m = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'M'));
-  const v = sh.getRange(first, 1, last - first + 1, 3).getDisplayValues(), bg = sh.getRange(first, 1, last - first + 1, 3).getBackgrounds();
-  const red = (h) => { const m = String(h || '').match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return false; const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16); return r >= 0xc0 && r - g >= 40 && r - b >= 40; };
+  const v = sh.getRange(first, 1, last - first + 1, 3).getDisplayValues(), bg = sh.getRange(first, 1, last - first + 1, Math.min(6, sh.getMaxColumns())).getBackgrounds();
+  // أي درجة أحمر: الغامق (مثل #990000 و#cc0000) والفاتح (مثل #f4cccc و#fce8e6)
+  const red = (h) => { const m = String(h || '').match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return false; const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+    const dark = r >= 0x50 && g <= 0x70 && b <= 0x70 && r - Math.max(g, b) >= 0x40;
+    const light = r >= 0xc0 && r - g >= 20 && r - b >= 20 && Math.abs(g - b) <= 40;
+    return dark || light; };
   const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name) })), out = [];
   const L = linksAll_(); // الحساب اللي اختاره المدير يدوياً للعميل يتقدّم على التطابق بالاسم
   v.forEach((r, i) => {
