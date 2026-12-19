@@ -23,8 +23,10 @@ function who_(pin) {
   const r = JSON.parse(rows).find(x => String(x[1]).trim() === pin && String(x[3]).trim() !== 'لا');
   if (!r) { c.put('pr_fails', String(fails + 1), 600); return null; }
   const role = String(r[2]).trim(), dept = String(r[4] || '').trim(), name = String(r[0]).trim();
-  if (role === 'admin') return { name: name, boss: true, staff: staffList_(rows) };
-  c.put('pr_fails', String(fails + 1), 600); return null; // الترويج للمدير بس
+  // قسم الحسابات: المدير، إيلاف، قسم البرمجة، قسم الترويج، وشهد ومريم من الإداريين
+  const ok = role === 'admin' || name === 'ايلاف' || /الترويج|البرمجة/.test(dept) || ['شهد', 'مريم ادارة'].indexOf(name) >= 0;
+  if (ok) return { name: name, boss: role === 'admin', staff: staffList_(rows) };
+  c.put('pr_fails', String(fails + 1), 600); return null;
 }
 
 function staffList_(rows) { // موظفات قسم الترويج (للتعيين والفلتر)
