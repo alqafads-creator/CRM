@@ -403,14 +403,6 @@ body.fsm{overflow:hidden}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
 .sform{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sform .full{grid-column:1/-1}
-.sxTop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:4px}.sxName{display:block;font-size:17px}.sxTop small{display:block;color:var(--mute);font-size:12px}
-.sxNet{text-align:end}.sxNet b{font-size:28px;line-height:1.1}
-.sxBar{display:flex;height:10px;border-radius:999px;overflow:hidden;margin:10px 0;background:var(--field)}
-.sxK3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;margin:4px 0 6px}
-.sxK{background:var(--field);border-radius:10px;padding:8px 4px}.sxK.g{background:#E6F7EE}.sxK.r{background:#FDE7E7}
-.sxK small{display:block;color:var(--mute);font-size:12px}.sxK b{font-size:16px}.sxK b,#slDet .sitem b,.sxNet b{direction:ltr;unicode-bidi:isolate}#slDet .sitem b{margin-inline-start:0;margin-right:auto}
-@media (prefers-color-scheme: dark){.sxK.g{background:rgba(29,158,117,.18)}.sxK.r{background:rgba(226,75,74,.18)}}
-:root[data-theme=dark] .sxK.g{background:rgba(29,158,117,.18)}:root[data-theme=dark] .sxK.r{background:rgba(226,75,74,.18)}:root[data-theme=light] .sxK.g{background:#E6F7EE}:root[data-theme=light] .sxK.r{background:#FDE7E7}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">أشرطة الرواتب</h1><p>من ملفات شرائط الموظفين – المبالغ بالألف د.ع</p></div>
@@ -2083,32 +2075,22 @@ function alertBox(box, t){ const w = document.createElement('div'); w.className 
 function showSlip(s){
   txt($('slDetH'), 'شريط ' + s.n); const box = $('slDet'); box.textContent = '';
   if (s.err) { box.append(Object.assign(document.createElement('div'), {className: 'swarn', textContent: s.err})); return; }
-  const el = (tag, cls, t) => { const e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; };
-  // فوك: الاسم والصافي بخط كبير
-  const top = el('div', 'sxTop'); const nm = el('div'); nm.append(el('b', 'sxName', s.n), el('small', '', s.dept || ''));
-  const nt = el('div', 'sxNet'); nt.append(el('small', '', 'الصافي'), el('b', '', s.hasBase ? sk(s.net) : '—')); top.append(nm, nt); box.append(top);
-  // الشريط الملون: الأساسي رمادي، الزيادات أخضر، الخصومات أحمر
-  const add = Number(s.add) || 0, ded = Number(s.ded) || 0, base = Number(s.base) || 0, tot = base + add + ded;
-  if (s.hasBase && tot > 0) { const bar = el('div', 'sxBar'); [[base, '#7A7A7A'], [add, '#1D9E75'], [ded, '#E24B4A']].forEach(([v, c]) => { if (v > 0) { const x = el('span'); x.style.width = (v / tot * 100) + '%'; x.style.background = c; bar.append(x); } }); box.append(bar); }
-  else if (!s.hasBase) box.append(el('div', 'swarn', 'الراتب الأساسي مو مكتوب بالشريط، فالصافي ما ينحسب.'));
-  // ثلاث مربعات
-  const k3 = el('div', 'sxK3'); [['أساسي', s.hasBase ? sk(base) : '—', ''], ['زيادات', add ? '+' + sk(add) : '0', 'pos'], ['خصومات', ded ? '−' + sk(ded) : '0', 'neg']].forEach(([l, v, c], i) => { const d = el('div', 'sxK' + (i === 1 ? ' g' : i === 2 ? ' r' : '')); d.append(el('small', '', l), el('b', c, v)); k3.append(d); }); box.append(k3);
-  // البنود
-  if (!s.items.length) box.append(el('div', 'empty', 'ماكو زيادات أو خصومات بهالشهر.'));
-  const list = el('div', 'sxList'); box.append(list);
+  const row = (a, b, cl) => { const d = document.createElement('div'); d.className = 'sitem'; const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; if (cl) y.className = cl; d.append(x, y); box.append(d); return d; };
+  row('الراتب الأساسي', s.hasBase ? sk(s.base) : 'مو مكتوب بالشريط');
+  if (!s.items.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو زيادات أو خصومات بهالشهر.'}));
   s.items.forEach(it => {
-    const d = el('div', 'sitem'); const lab = el('span', '', it.type + (it.count && it.count !== '1' && it.count !== '1٫00' ? ' × ' + it.count : ''));
-    const note = [it.date, it.reason].filter(Boolean).join(' · '); if (note) lab.append(el('small', '', ' ' + note));
-    d.append(lab, el('b', it.ded ? 'neg' : 'pos', (it.ded ? '−' : '+') + sk(it.amount)));
-    const del = el('button', 'sdel', 'حذف'); del.type = 'button'; del.setAttribute('aria-label', 'حذف ' + it.type + ' ' + sk(it.amount));
+    const d = row(it.type + (it.count && it.count !== '1' && it.count !== '1٫00' ? ' × ' + it.count : ''), sk(it.amount), it.ded ? 'neg' : 'pos');
+    const note = [it.date, it.reason].filter(Boolean).join(' · '); if (note) { const sm = document.createElement('small'); sm.textContent = ' ' + note; d.firstChild.append(sm); }
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'sdel'; del.textContent = 'حذف'; del.setAttribute('aria-label', 'حذف ' + it.type + ' ' + sk(it.amount));
     del.addEventListener('click', async () => {
       if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'متأكد؟'; del.classList.add('sure'); setTimeout(() => { if (del.isConnected && del.dataset.sure) { delete del.dataset.sure; del.textContent = 'حذف'; del.classList.remove('sure'); } }, 4000); return; }
       del.disabled = true; del.textContent = '…';
       try { const r = (await api('salaryDel', Object.assign(slYM(), {emp: s.n, row: it.row, type: it.type, amount: it.amount}))).result; $('slMsg').className = 'pos'; $('slMsg').textContent = 'انحذف ✓ الصافي الجديد ' + sk(r.net) + ' – ' + r.money; slSel = s.n; loadSalaries(); }
       catch (e) { del.disabled = false; del.textContent = 'حذف'; delete del.dataset.sure; del.classList.remove('sure'); alertBox(box, errText(e)); }
     });
-    d.append(del); list.append(d);
+    d.lastChild.after(del);
   });
+  row('الصافي', s.hasBase ? sk(s.net) : '—').style.fontWeight = '700';
   const a = document.createElement('a'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'lnk'; a.style.marginTop = '10px'; a.textContent = 'فتح ملف الشريط'; box.append(a);
 }
 function slHint(){
