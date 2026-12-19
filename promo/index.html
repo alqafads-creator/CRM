@@ -270,7 +270,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   </section>
   <section class="panel" id="sugP">
     <h2>💡 اقتراحات للحذف</h2>
-    <p class="hint" style="margin:0">العملاء المحمّرين بشيت المتابعة (انتهى اشتراكهم). تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
+    <p class="hint" style="margin:0">العملاء الحمر بالمتابعة (انتهى اشتراكهم)، تنقرا مباشرة كل ما تفتح هالصفحة. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
     <div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>الحساب الإعلاني</th><th></th></tr></thead><tbody id="sug"><tr><td colspan="3" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
   </section>
   <section class="panel" id="dlogP" hidden><h2>📜 سجل الحذف</h2><div id="dlog"></div></section>
@@ -784,7 +784,7 @@ $('pgGo').onclick = async () => {
 };
 
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs') loadEnds(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){

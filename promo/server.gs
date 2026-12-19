@@ -189,15 +189,14 @@ function followIdNow_() {
   return keys.length ? o[keys[keys.length - 1]] : FOLLOW_FALLBACK;
 }
 const norm_ = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
-function endsToday_(force) {
-  const c = CacheService.getScriptCache(), hit = !force && c.get('pr_ends'); if (hit) return JSON.parse(hit);
+function endsToday_(force) { // يقرا شيت المتابعة مباشرة كل مرة (بلا خزن)
   const sh = SpreadsheetApp.openById(followIdNow_()).getSheetByName('متابعة'); if (!sh) return [];
   const top = sh.getRange(1, 1, Math.min(8, Math.max(1, sh.getLastRow())), Math.min(10, sh.getMaxColumns())).getDisplayValues();
   let h = top.findIndex(r => String(r[0]).trim() === 'اسم الشركة'); if (h < 0) h = 3;
   let di = (top[h] || []).findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); if (di < 0) di = 8;
   const first = h + 2, last = sh.getLastRow(), cols = di + 1 + 31; if (last < first) return [];
   const d = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd')), m = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'M'));
-  const v = sh.getRange(first, 1, last - first + 1, 3).getDisplayValues(), bg = sh.getRange(first, 1, last - first + 1, Math.min(6, sh.getMaxColumns())).getBackgrounds();
+  const v = sh.getRange(first, 1, last - first + 1, Math.min(cols, sh.getMaxColumns())).getDisplayValues(), bg = sh.getRange(first, 1, last - first + 1, Math.min(6, sh.getMaxColumns())).getBackgrounds();
   // أي درجة أحمر: الغامق (مثل #990000 و#cc0000) والفاتح (مثل #f4cccc و#fce8e6)
   const red = (h) => { const m = String(h || '').match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return false; const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
     const dark = r >= 0x50 && g <= 0x70 && b <= 0x70 && r - Math.max(g, b) >= 0x40;
@@ -205,15 +204,21 @@ function endsToday_(force) {
     return dark || light; };
   const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name) })), out = [];
   const L = linksAll_(); // الحساب اللي اختاره المدير يدوياً للعميل يتقدّم على التطابق بالاسم
+  // نفس السطر الأحمر بواجهة الشركة: لون أحمر بالشيت، أو «تم تسليم الحساب»، أو «انتهاء اشتراك» وصل يومه وما تجدد بعده
+  const sm = Number((String((top[h] || [])[di] || '').match(/^(\d{1,2})\s*-/) || [])[1] || m), upto = sm === m ? d : 31;
+  const notes = (x) => String(x || '').split(/\s*\\\s*/).map(t => t.trim()).filter(Boolean);
+  const appRed = (r) => { const days = []; for (let k = 0; k < 31; k++) days.push(String(r[di + k] || ''));
+    if (days.some(x => x.includes('تم تسليم الحساب'))) return true;
+    let lr = 0; days.forEach((x, k) => { if (notes(x).some(t => t.startsWith('تجديد اشتراك'))) lr = k + 1; });
+    return days.some((x, k) => k + 1 <= upto && k + 1 > lr && notes(x).includes(END_TXT)); };
   v.forEach((r, i) => {
     if (!String(r[0]).trim() && !String(r[2]).trim()) return;
-    if (!bg[i].some(red)) return; // العميل المحمّر بشيت المتابعة = انتهى اشتراكه
+    if (!bg[i].some(red) && !appRed(r)) return; // العميل الأحمر بالمتابعة = انتهى اشتراكه
     const co = String(r[0]).trim(), cl = String(r[2]).trim(), nc = norm_(co), nl = norm_(cl);
     const ok = (x) => x.length >= 3, hit2 = accs.find(a => ok(a.n) && ((ok(nc) && (a.n.includes(nc) || nc.includes(a.n))) || (ok(nl) && (a.n.includes(nl) || nl.includes(a.n)))));
     const man = L['co:' + nc] && L['co:' + nc].meta, a2 = man ? accs.find(a => a.id === man) : hit2;
     out.push({ co: co || cl, cl: cl, key: 'co:' + nc, acc: a2 ? a2.id : '', accName: a2 ? a2.name : '', manual: !!man });
   });
-  try { c.put('pr_ends', JSON.stringify(out), 600); } catch (e) {}
   return out;
 }
 // ---- انستا العملاء: العميل يشاركه كشريك (Meta ما تسمح بطلب من البرنامج)، والبرنامج يربطه بالحساب الإعلاني ----
