@@ -78,10 +78,15 @@ function batchMany_(rel) {
   return out;
 }
 // كتابة على Meta (تعديل/حذف) بطلب مجمّع واحد. ops: [{method:'POST'|'DELETE', url:'رقم?…', body:{…}}]
+function metaErr_(e) { // رسالة Meta كاملة: العنوان + التفاصيل + الرقم
+  if (!e) return 'ما انحفظ';
+  const parts = [e.error_user_title, e.error_user_msg, e.message].filter((v, i, a) => v && a.indexOf(v) === i);
+  return parts.join(' · ') + ' [' + (e.code || '') + (e.error_subcode ? '/' + e.error_subcode : '') + ']';
+}
 function write_(ops, tok) {
   const r = fetchRetry_('https://graph.facebook.com', { method: 'post', payload: { batch: JSON.stringify(ops.map(o => { const q = o.body ? Object.keys(o.body).map(k => k + '=' + encodeURIComponent(o.body[k])).join('&') : ''; return o.method === 'DELETE' ? { method: 'DELETE', relative_url: VER + o.url + (q ? '?' + q : '') } : { method: 'POST', relative_url: VER + o.url, body: q }; })), include_headers: 'false' }, headers: { Authorization: 'Bearer ' + (tok || token_()) }, muteHttpExceptions: true });
   const j = JSON.parse(r.getContentText() || '[]'); if (!Array.isArray(j)) throw new Error('Meta: ' + ((j.error && (j.error.error_user_msg || j.error.message)) || 'ما انحفظ'));
-  return j.map(x => { const b = x && x.body ? JSON.parse(x.body) : {}; if (!x || x.code !== 200) throw new Error('Meta: ' + ((b.error && (b.error.error_user_msg || b.error.message)) || 'ما انحفظ')); return b; });
+  return j.map(x => { const b = x && x.body ? JSON.parse(x.body) : {}; if (!x || x.code !== 200) throw new Error('Meta: ' + metaErr_(b.error)); return b; });
 }
 // صورة المنشور للقطة الشاشة (تنجاب من هنا لأن المتصفح ما يسمح يرسم صور فيسبوك مباشرة)
 function imgData_(url) {
@@ -339,16 +344,16 @@ function launch_(p, me) {
   if (p.gender === 'm') tg.genders = [1]; else if (p.gender === 'f') tg.genders = [2];
   if (it.list.length) tg.flexible_spec = [{ interests: it.list }];
   if (post.type === 'ig') { tg.publisher_platforms = ['instagram']; }
-  const camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'ACTIVE', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }], tok)[0];
+  let camp; try { camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'ACTIVE', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }], tok)[0]; } catch (e) { throw new Error('خطوة الحملة · ' + e.message); }
   const setB = { name: name + ' · مجموعة', campaign_id: camp.id, status: 'ACTIVE', lifetime_budget: Math.round(amount * 100), start_time: iso(start), end_time: iso(end),
     billing_event: 'IMPRESSIONS', optimization_goal: OBJ[1], bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting: JSON.stringify(tg), promoted_object: JSON.stringify({ page_id: page }) };
   if (OBJ[2]) setB.destination_type = OBJ[2];
   let set;
   try { set = write_([{ url: acc + '/adsets', body: setB }], tok)[0]; }
-  catch (e) { try { write_([{ method: 'DELETE', url: camp.id }], tok); } catch (x) {} throw e; }
+  catch (e) { try { write_([{ method: 'DELETE', url: camp.id }], tok); } catch (x) {} throw new Error('خطوة المجموعة الإعلانية · ' + e.message); }
   const cr = post.type === 'ig' ? { name: name + ' · تصميم', object_id: page, instagram_user_id: String(post.ig || ''), source_instagram_media_id: String(post.id) } : { name: name + ' · تصميم', object_story_id: String(post.id) };
   try {
-    const crt = write_([{ url: acc + '/adcreatives', body: cr }], tok)[0];
+    let crt; try { crt = write_([{ url: acc + '/adcreatives', body: cr }], tok)[0]; } catch (e) { throw new Error('خطوة تصميم الإعلان · ' + e.message); }
     write_([{ url: acc + '/ads', body: { name: name + ' · إعلان', adset_id: set.id, creative: JSON.stringify({ creative_id: crt.id }), status: 'ACTIVE' } }], tok);
   } catch (e) { try { write_([{ method: 'DELETE', url: camp.id }], tok); } catch (x) {} throw e; }
   if (p.staff || !me.boss) { try { assign_(camp.id, me.boss ? p.staff : me.name, me); } catch (e) {} }

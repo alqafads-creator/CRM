@@ -452,7 +452,7 @@ function fillPages(){
 }
 async function loadPost(acc, link, accName, pageId){
   LPOST = null; $('launch2').disabled = true; $('lPost').innerHTML = '⏳ جاري البحث عن الحساب والصفحة والمنشور…';
-  const r = await api('prepLaunch', {acc, link, accName: acc ? '' : (accName || ''), pageName: pageId ? '' : PNAME, pageId: pageId || ''}); if (!r) { $('lPost').innerHTML = '<span style="color:var(--red)">وكف هنا · شوف الرسالة فوك</span>'; return; }
+  const r = await api('prepLaunch', {acc, link, accName: acc ? '' : (accName || ''), pageName: pageId ? '' : PNAME, pageId: pageId || ''}); if (!r) { $('lPost').innerHTML = '<span style="color:var(--red)">⚠️ ' + esc(api.err || 'صار خطأ') + '</span>'; return; }
   LP = r.res; if (LP.acc && $('lAcc').value !== LP.acc) $('lAcc').value = LP.acc; fillPages();
   if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">اختار الصفحة من القائمة فوك</span>'; return; }
   if (LP.pages.length > 1 && !$('lPage').value) { $('lPost').innerHTML = '<span style="color:var(--red)">الحساب مربوط بأكثر من صفحة · اختار الصفحة من القائمة فوك</span>'; return; }
@@ -481,7 +481,7 @@ $('launch2').onclick = async () => {
   $('launch2').disabled = true; $('lMsg').textContent = '⏳ جاري الرفع لـ Meta…';
   const r = await api('launch', {acc: $('lAcc').value, post: LPOST, days, amount, region: regL, interests: intL, obj: $('lObj').value, gender: $('lGen').value, ageMin: $('lA1').value, ageMax: $('lA2').value, client: accN || L[0] || '', staff: ''});
   $('launch2').disabled = false; $('lMsg').textContent = '';
-  if (!r) return;
+  if (!r) { $('lMsg').innerHTML = '<div class="alert a-r" style="margin-top:8px">⚠️ ما انرفعت · ' + esc(api.err || '') + '</div>'; return; }
   const x = r.res;
   $('sumTxt').insertAdjacentHTML('beforebegin', `<div class="alert a-g">✅ انرفعت «${esc(x.name)}» شغالة · <a href="${esc(x.url)}" target="_blank" rel="noopener">افتحها بمدير الإعلانات</a>${x.miss && x.miss.length ? '<br>⚠️ ما لكيت: ' + esc(x.miss.join('، ')) + ' — انرفعت بدونها' : ''}</div>`);
   toast('🚀 انرفعت الحملة شغالة'); sync(true);
@@ -795,7 +795,7 @@ let SYNC = '';
 async function api(action, extra){
   try {
     const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({pin: PIN, action}, extra || {}))});
-    const j = await r.json(); if (!j.ok) { toast('⚠️ ' + (j.error || 'صار خطأ')); return null; } return j;
+    const j = await r.json(); if (!j.ok) { api.err = j.error || 'صار خطأ'; toast('⚠️ ' + api.err); return null; } return j;
   } catch (e) { toast('⚠️ ما وصل للخادم · تأكد من الإنترنت'); return null; }
 }
 let INS = {}, RAW = [];
