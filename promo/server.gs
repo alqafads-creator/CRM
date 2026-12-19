@@ -155,6 +155,18 @@ function followIdNow_() {
   const keys = Object.keys(o).filter(k => /^follow:\d{4}-\d{2}$/.test(k) && k.slice(7) <= now).sort();
   return keys.length ? o[keys[keys.length - 1]] : FOLLOW_FALLBACK;
 }
+// أسماء الحسابات بـ Meta مثل «اسم الشخص/اسم المحل \ شخصي»: نقسمها لأجزاء ونطابق كل جزء ويّا اسم الشركة أو اسم العميل
+const NOISE_ = ['شخصي', 'مصادقه', 'مصادقة', 'اخلاءمسؤوليه', 'اخلاءمسؤووليه', 'بكسل', 'حسابشخصي'];
+function segs_(name) { return String(name || '').split(/[\/\\|+]+/).map(x => norm_(x)).filter(x => x.length >= 4 && NOISE_.indexOf(x) < 0 && !/^حساب/.test(x)); }
+function accScore_(a, nc, nl) { // كلما أعلى كلما أوثق · كلمة قصيرة عامة (مثل «صيانة») ما تطابق اسم طويل
+  const has = (x, y) => { if (x.length < 4 || y.length < 4) return false; const [s, l] = x.length <= y.length ? [x, y] : [y, x]; return l.includes(s) && s.length / l.length >= 0.5; };
+  if (nc.length >= 8 && a.n.includes(nc)) return 4;
+  if (a.segs.some(sg => has(sg, nc))) return 3;
+  if (nl.length >= 8 && a.n.includes(nl)) return 2;
+  if (a.segs.some(sg => has(sg, nl))) return 1;
+  return 0;
+}
+function bestAcc_(accs, nc, nl) { let best = null, bs = 0; accs.forEach(a => { const sc = accScore_(a, nc, nl); if (sc > bs) { bs = sc; best = a; } }); return best; }
 const norm_ = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
 function endsToday_(force) { // يقرا شيت المتابعة مباشرة كل مرة (بلا خزن)
   const sh = SpreadsheetApp.openById(followIdNow_()).getSheetByName('متابعة'); if (!sh) return [];
@@ -169,7 +181,7 @@ function endsToday_(force) { // يقرا شيت المتابعة مباشرة ك
     const dark = r >= 0x50 && g <= 0x70 && b <= 0x70 && r - Math.max(g, b) >= 0x40;
     const light = r >= 0xc0 && r - g >= 20 && r - b >= 20 && Math.abs(g - b) <= 40;
     return dark || light; };
-  const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name), own: !!a.own })), out = [], used = {};
+  const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name), segs: segs_(a.name), own: !!a.own })), out = [], used = {};
   const L = linksAll_(); // الحساب اللي اختاره المدير يدوياً للعميل يتقدّم على التطابق بالاسم
   // نفس السطر الأحمر بواجهة الشركة: لون أحمر بالشيت، أو «تم تسليم الحساب»، أو «انتهاء اشتراك» وصل يومه وما تجدد بعده
   const sm = Number((String((top[h] || [])[di] || '').match(/^(\d{1,2})\s*-/) || [])[1] || m), upto = sm === m ? d : 31;
@@ -181,7 +193,7 @@ function endsToday_(force) { // يقرا شيت المتابعة مباشرة ك
   v.forEach((r, i) => {
     if (!String(r[0]).trim() && !String(r[2]).trim()) return;
     const co = String(r[0]).trim(), cl = String(r[2]).trim(), nc = norm_(co), nl = norm_(cl);
-    const ok = (x) => x.length >= 3, hit2 = accs.find(a => ok(a.n) && ((ok(nc) && (a.n.includes(nc) || nc.includes(a.n))) || (ok(nl) && (a.n.includes(nl) || nl.includes(a.n)))));
+    const hit2 = bestAcc_(accs, nc, nl);
     const man = L['co:' + nc] && L['co:' + nc].meta, a2 = man ? accs.find(a => a.id === man) : hit2;
     if (a2) used[a2.id] = 1; // هذا الحساب إله عميل بالمتابعة
     if (!a2) return; // العميل اللي ما إله حساب إعلاني ما يطلع
@@ -253,7 +265,7 @@ function accounts_(force) {
 function doPost(e) {
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}'), me = who_(req.pin);
-    if (!me) return out_({ ok: false, error: 'الرمز غلط أو هذا القسم للمدير بس' });
+    if (!me) return out_({ ok: false, error: 'الرمز غلط أو ما عندك صلاحية على قسم الحسابات' });
     if (req.action === 'login') return out_({ ok: true, name: me.name, boss: me.boss, staff: me.staff, linked: !!token_() });
     if (!token_()) return out_({ ok: false, error: 'البرنامج بعده ما مربوط بـ Meta' });
     if (req.action === 'clientInfo') return out_({ ok: true, info: clientInfo_(req.acc) });

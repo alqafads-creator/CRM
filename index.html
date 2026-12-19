@@ -1341,9 +1341,13 @@ const LK_IG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"
 function lkLoad(){
   if (!accOK() || LKF || LKF_busy) return; LKF_busy = true;
   fetch(PROMO_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, action: 'followLinks'})})
-    .then(r => r.json()).then(j => { if (!j || !j.ok) return; let L = j.links || {}; const A = (j.accounts || []).map(a => ({id: a.id, name: a.name, n: lkN(a.name)}));
+    .then(r => r.json()).then(j => { if (!j || !j.ok) return; let L = j.links || {}; const NZ = ['شخصي', 'مصادقه', 'مصادقة', 'اخلاءمسؤوليه', 'اخلاءمسؤووليه', 'بكسل', 'حسابشخصي'];
+      const A = (j.accounts || []).map(a => ({id: a.id, name: a.name, n: lkN(a.name), segs: String(a.name || '').split(/[\/\\|+]+/).map(lkN).filter(x => x.length >= 4 && !NZ.includes(x) && !/^حساب/.test(x))}));
+      // نفس مطابقة الخادم: أجزاء اسم الحساب ويّا اسم الشركة أو العميل، والكلمة القصيرة العامة ما تطابق اسم طويل
+      const has = (x, y) => { if (x.length < 4 || y.length < 4) return false; const [a, b] = x.length <= y.length ? [x, y] : [y, x]; return b.includes(a) && a.length / b.length >= 0.5; };
+      const score = (a, k, kc) => k.length >= 8 && a.n.includes(k) ? 4 : a.segs.some(g => has(g, k)) ? 3 : kc.length >= 8 && a.n.includes(kc) ? 2 : a.segs.some(g => has(g, kc)) ? 1 : 0;
       LKF = {A, setL(x){ L = x || {}; }, get(c){ const k = lkN(c.co), kc = lkN(c.cl), man = L['co:' + k] || {}; let acc = man.meta || '';
-        if (!acc) { const ok = (x) => x.length >= 3, h = A.find(a => ok(a.n) && ((ok(k) && (a.n.includes(k) || k.includes(a.n))) || (ok(kc) && (a.n.includes(kc) || kc.includes(a.n))))); acc = h ? h.id : ''; }
+        if (!acc) { let h = null, hs = 0; A.forEach(a => { const v = score(a, k, kc); if (v > hs) { hs = v; h = a; } }); acc = h ? h.id : ''; }
         const ig = man.ig || (acc && L['acc:' + acc] && L['acc:' + acc].ig) || ''; return {acc, ig, manual: !!man.meta}; }};
       if ($('shT') && $('shT').rows.length) renderClients(); if (cur && $('dLk')) lkBox(cur); })
     .catch(() => {}).finally(() => { LKF_busy = false; });
