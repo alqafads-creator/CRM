@@ -260,13 +260,6 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
     <div class="tw"><table class="acc"><thead><tr><th>الصفحة</th><th>رقم الصفحة</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="pgTb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr></tbody></table></div>
   </section>
   <section class="panel">
-    <h2>📸 إضافة انستا عميل</h2>
-    <p class="hint" style="margin:0">Meta ما تسمح للبرنامج يرسل طلب للانستا. انسخ الرسالة وارسلها للعميل، وهو يشارك حسابه وياكم بدقيقة. بعدها يطلع بالجدول، وتربطه بحسابه الإعلاني بضغطة.</p>
-    <div class="sumT" id="igMsg" style="white-space:pre-line;font-size:13.5px"></div>
-    <div class="row"><button class="btn" id="igCopy">📋 نسخ الرسالة</button><button class="btn ghost" id="igRf">🔄 تحديث قائمة الانستا</button><span class="mute" id="igSt"></span></div>
-    <div class="tw"><table class="acc"><thead><tr><th>حساب الانستا</th><th>مربوط بالحساب الإعلاني</th><th>ربط بحساب إعلاني</th></tr></thead><tbody id="igTb"><tr><td colspan="3" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
-  </section>
-  <section class="panel">
     <h2>➕ إضافة حساب عميل</h2>
     <div class="sum">
       <label class="f w2">اسم العميل<input id="aName" placeholder="مثلاً: مطعم الورد"></label>
@@ -780,34 +773,6 @@ function renderPages(L){
     tb.append(tr); });
 }
 let pgLoaded = false;
-// ===== انستا العملاء =====
-const IG_MSG = `هلا بيك 🌹
-حتى نكدر نروّج حساب الانستغرام مالتك من شركة قاف، سوي هالخطوات مرة وحدة:
-
-1. افتح تطبيق Meta Business Suite (أو موقع business.facebook.com)
-2. الإعدادات ← الحسابات ← حسابات Instagram
-3. اختار حسابك واضغط «تعيين شريك» (Assign partner)
-4. اكتب رقم الشريك: ${'151179427309042'} (شركة قاف)
-5. فعّل كل الصلاحيات واضغط «حفظ»
-
-ملاحظة: حساب الانستا لازم يكون احترافي (تجاري). وتكدر تشيل الشراكة بأي وقت، وما نحتاج باسوورد حسابك.`;
-let IGD = null;
-function renderIg(){
-  const tb = $('igTb'); tb.textContent = ''; if (!IGD) return;
-  if (!IGD.ig.length) { tb.innerHTML = '<tr><td colspan="3" class="mute" style="text-align:center;padding:14px">ماكو انستا مشارك ويا حساب الأعمال بعد</td></tr>'; return; }
-  const opts = IGD.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)} · ${esc(a.id)}</option>`).join('');
-  IGD.ig.forEach(x => { const tr = document.createElement('tr');
-    tr.innerHTML = `<td><div class="cl" style="min-width:0">${x.pic ? `<img class="thumb" src="${esc(x.pic)}" referrerpolicy="no-referrer" alt="">` : '<div class="thumb">📸</div>'}<div><b dir="ltr">@${esc(x.user || x.id)}</b>${x.own ? '<div class="mute">ملك شركة قاف</div>' : ''}</div></div></td>
-      <td>${(x.accs || []).length ? x.accs.map(a => '<div>' + esc(a.name) + ' <span class="mute" dir="ltr">' + esc(a.id) + '</span></div>').join('') : '<span class="mute">مو مربوط</span>'}</td>
-      <td><div class="sc"><select class="ed" style="max-width:240px"><option value="">اختار الحساب الإعلاني…</option>${opts}</select><button class="btn" style="padding:6px 14px;font-size:13px">🔗 ربط</button></div></td>`;
-    const sel = tr.querySelector('select'), b = tr.querySelector('.btn');
-    b.onclick = async () => { if (!sel.value) { toast('اختار الحساب الإعلاني'); return; } b.disabled = true; const r = await api('igLink', {ig: x.id, acc: sel.value}); b.disabled = false; if (r) { IGD.ig = r.ig; renderIg(); toast('🔗 انربط @' + (x.user || x.id) + ' بالحساب الإعلاني'); } };
-    tb.append(tr); });
-}
-async function loadIg(){ $('igSt').textContent = '⏳'; const r = await api('igList'); $('igSt').textContent = ''; if (r) { IGD = {ig: r.ig || [], accounts: r.accounts || []}; renderIg(); } }
-$('igMsg').textContent = IG_MSG;
-$('igCopy').onclick = async () => { try { await navigator.clipboard.writeText(IG_MSG); toast('📋 انسخت الرسالة'); } catch (e) { toast('ما انسخت · حددها وانسخها بإيدك'); } };
-$('igRf').onclick = loadIg;
 async function loadEnds(){ const r = await api('ends'); ENDS = r ? (r.ends || []) : []; renderAcc(); }
 async function loadPages(){ $('pgMsg').textContent = '⏳'; const r = await api('pages'); $('pgMsg').textContent = r && r.note ? '⚠️ ' + r.note : ''; if (r) { pgLoaded = true; renderPages(r.pages || []); } }
 $('pgRf').onclick = loadPages;
@@ -819,7 +784,7 @@ $('pgGo').onclick = async () => {
 };
 
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){
