@@ -573,8 +573,21 @@ body.fsm{overflow:hidden}
 <section class="view" id="v-myslip" hidden>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">شريط راتبي</h1><p id="msSub">الشهر الحالي – مشاهدة بس</p></div></div>
-<div class="kpis"><div class="kpi main"><span>الصافي</span><b id="msNet">…</b></div><div class="kpi"><span>الراتب الأساسي</span><b id="msBase">…</b></div><div class="kpi"><span>الزيادات</span><b id="msAdd" class="pos">…</b></div><div class="kpi"><span>الخصومات</span><b id="msDed" class="neg">…</b></div></div>
-<div class="panel"><h2 style="margin:0">التفاصيل</h2><div id="msList"><div class="empty">جاري التحميل…</div></div><p style="margin:0;font-size:13px;color:var(--mute)">المبالغ بالألف دينار. إذا عندك سؤال عن شي بالشريط، كلّم الإدارة.</p></div>
+<style>
+.msTop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.msTop b.nm{display:block;font-size:19px}.msTop small{display:block;color:var(--mute);font-size:13px}
+.msNetB{text-align:end}.msNetB b{font-size:34px;line-height:1.1;direction:ltr;unicode-bidi:isolate}
+.msBar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--field)}
+.msK3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.msK{background:var(--field);border-radius:12px;padding:10px 4px}.msK small{display:block;color:var(--mute);font-size:13px}.msK b{font-size:18px;direction:ltr;unicode-bidi:isolate}
+.msK.g{background:#E6F7EE}.msK.r{background:#FDE7E7}
+:root[data-theme=dark] .msK.g{background:rgba(29,158,117,.18)}:root[data-theme=dark] .msK.r{background:rgba(226,75,74,.18)}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]) .msK.g{background:rgba(29,158,117,.18)}:root:not([data-theme=light]) .msK.r{background:rgba(226,75,74,.18)}}
+#msList .sitem b{direction:ltr;unicode-bidi:isolate;margin-inline-start:0;margin-right:auto}
+</style>
+<div class="panel"><div class="msTop"><div><b class="nm" id="msName">…</b><small id="msDept"></small></div><div class="msNetB"><small>الصافي</small><b id="msNet">…</b></div></div>
+<div class="msBar" id="msBar"></div>
+<div class="msK3"><div class="msK"><small>أساسي</small><b id="msBase">…</b></div><div class="msK g"><small>زيادات</small><b id="msAdd" class="pos">…</b></div><div class="msK r"><small>خصومات</small><b id="msDed" class="neg">…</b></div></div>
+<div id="msList"><div class="empty">جاري التحميل…</div></div><p style="margin:0;font-size:13px;color:var(--mute)">المبالغ بالألف دينار. إذا عندك سؤال عن شي بالشريط، كلّم الإدارة.</p></div>
 </div>
 </section>
 <section class="view" id="v-att" hidden>
@@ -2232,12 +2245,15 @@ async function loadMySlip(){
   const box = $('msList'); box.innerHTML = '<div class="empty">جاري التحميل…</div>';
   try { const r = (await api('mySlip')).slip; box.textContent = '';
     txt($('msSub'), r.name + ' – ' + r.dept + ' – شهر ' + r.month + ' ' + r.year + ' – مشاهدة بس');
-    txt($('msNet'), sk(r.net)); txt($('msBase'), sk(r.base)); txt($('msAdd'), sk(r.add)); txt($('msDed'), sk(r.ded));
+    txt($('msNet'), sk(r.net)); txt($('msBase'), sk(r.base)); txt($('msAdd'), r.add ? '+' + sk(r.add) : '0'); txt($('msDed'), r.ded ? '−' + sk(r.ded) : '0');
+    txt($('msName'), r.name || ''); txt($('msDept'), [r.dept, 'شهر ' + r.month].filter(Boolean).join(' · '));
+    { const bar = $('msBar'); bar.textContent = ''; const v = [[Number(r.base) || 0, '#7A7A7A'], [Number(r.add) || 0, '#1D9E75'], [Number(r.ded) || 0, '#E24B4A']], t = v.reduce((x, y) => x + y[0], 0);
+      bar.hidden = !t; v.forEach(([n, c]) => { if (n > 0) { const x = document.createElement('span'); x.style.width = (n / t * 100) + '%'; x.style.background = c; bar.append(x); } }); }
     if (!r.items.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو مكافآت أو خصومات بهالشهر.'}));
     r.items.forEach(it => { const d = document.createElement('div'); d.className = 'sitem';
       const a = document.createElement('span'); a.textContent = it.type + (it.count && !/^1([٫.]0+)?$/.test(String(it.count)) ? ' × ' + it.count : '');
       const note = [it.date, it.reason].filter(Boolean).join(' · '); if (note) a.append(Object.assign(document.createElement('small'), {textContent: ' ' + note}));
-      const b = document.createElement('b'); b.textContent = (it.ded ? '− ' : '+ ') + sk(it.amount); b.className = it.ded ? 'neg' : 'pos'; d.append(a, b); box.append(d); });
+      const b = document.createElement('b'); b.textContent = (it.ded ? '−' : '+') + sk(it.amount); b.className = it.ded ? 'neg' : 'pos'; d.append(a, b); box.append(d); });
   } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); }
 }
 
