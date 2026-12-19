@@ -128,6 +128,8 @@ tr.al td{background:#FFF8F7}tr.al td:first-child{box-shadow:inset -4px 0 0 #E539
 .ed,.ic{font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;border:1px solid var(--line);background:#fff;white-space:nowrap}
 .ic{font-size:15px;padding:4px 8px}
 .mn{font-size:18px;font-weight:900;padding:2px 10px;line-height:1.2}
+.lk{display:inline-flex;gap:5px;vertical-align:middle;margin-inline-start:6px}.lk a{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line)}.lk a:hover{background:var(--field)}.lk svg{width:15px;height:15px}
+.pk{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-top:8px}.pk button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;border:1px solid var(--line);font-size:14px}.pk button:hover{background:var(--field)}.pk small{display:block;color:var(--mute);direction:ltr;text-align:right}
 .menu{position:fixed;z-index:55;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:6px;display:flex;flex-direction:column;min-width:210px}
 .menu button,.menu a{all:unset;cursor:pointer;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--ink)}
 .menu button:hover,.menu a:hover{background:var(--field)}.menu .dng{color:var(--red)}
@@ -275,7 +277,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   </section>
   <section class="panel" id="sugP">
     <h2>💡 اقتراحات للحذف</h2>
-    <p class="hint" style="margin:0">العملاء اللي اشتراكهم ينتهي اليوم حسب شيت المتابعة. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
+    <p class="hint" style="margin:0">العملاء المحمّرين بشيت المتابعة (انتهى اشتراكهم). تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
     <div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>الحساب الإعلاني</th><th></th></tr></thead><tbody id="sug"><tr><td colspan="3" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
   </section>
   <section class="panel" id="dlogP" hidden><h2>📜 سجل الحذف</h2><div id="dlog"></div></section>
@@ -327,6 +329,31 @@ let A = [
   {co:'خان دجاج المضايف', page:'facebook.com/khan.almadayef', id:'act_7731200984', st:'شغال', pay:'💳 ماستر ****6612', run:0, last:'2/11'},
 ];
 let DEL = []; // سجل المحذوفين
+let LINKS = {}; // روابط العملاء: {مفتاح: {meta, ig}}
+const IC_META = '<svg viewBox="0 0 24 24"><path fill="none" stroke="#0866FF" stroke-width="2.6" stroke-linecap="round" d="M3 15c0-4 2-8 4.5-8 3.5 0 6 10 9.5 10 2 0 3-2 3-4.5S18.8 7 16.5 7C13 7 10.5 17 7 17c-2.2 0-4-1-4-2z"/></svg>';
+const IC_IG = '<svg viewBox="0 0 24 24"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".4" stop-color="#D62976"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="url(#igg)" stroke-width="2.2"/><circle cx="12" cy="12" r="4" fill="none" stroke="url(#igg)" stroke-width="2.2"/><circle cx="17.3" cy="6.7" r="1.3" fill="#D62976"/></svg>';
+const lkKey = (acc) => 'acc:' + acc;
+function lkIcons(acc){ const o = LINKS[lkKey(acc)] || {}, meta = o.meta || acc;
+  return `<span class="lk"><a href="${amUrl(meta)}" target="_blank" rel="noopener" title="مدير إعلانات العميل">${IC_META}</a>${o.ig ? `<a href="${esc(o.ig)}" target="_blank" rel="noopener" title="انستا العميل">${IC_IG}</a>` : ''}</span>`; }
+async function loadLinks(){ const r = await api('links'); if (r) { LINKS = r.links || {}; render(); } }
+// اختيار حساب إعلاني من كل حسابات حساب الأعمال (ويا بحث)
+async function pickAcc(title, cb){
+  if (!ACCS) { const r = await api('accounts'); ACCS = r ? (r.data || r.accounts || []) : []; }
+  $('dlg').innerHTML = `<h3>${esc(title)}</h3><input id="pkQ" placeholder="🔍 دوّر باسم الحساب أو رقمه" autocomplete="off"><div class="pk" id="pkL"></div><div class="row"><button class="btn ghost" id="pkNo">إلغاء</button></div>`;
+  $('ov').hidden = false; $('pkNo').onclick = closeDlg;
+  const draw = () => { const q = nrm($('pkQ').value), L = $('pkL'); L.textContent = '';
+    ACCS.filter(a => !q || nrm(a.name).includes(q) || a.id.includes($('pkQ').value.trim())).slice(0, 80).forEach(a => { const b = document.createElement('button'); b.innerHTML = '<b>' + esc(a.name) + '</b><small>' + esc(a.id) + '</small>'; b.onclick = () => { closeDlg(); cb(a); }; L.append(b); });
+    if (!L.children.length) L.innerHTML = '<div class="mute" style="padding:10px">ما لكيت حساب بهالاسم</div>'; };
+  $('pkQ').oninput = draw; draw(); $('pkQ').focus();
+}
+async function setLink(key, data, msg){ const r = await api('setLink', Object.assign({key}, data)); if (!r) return false; LINKS = r.links || {}; render(); toast(msg); return true; }
+function igDlg(c){
+  const cur = (LINKS[lkKey(c.acc)] || {}).ig || '';
+  $('dlg').innerHTML = `<h3>📸 انستا العميل</h3><div class="sumT"><b>${esc(c.co)}</b></div><label class="f">رابط انستا العميل<input id="igU" dir="ltr" placeholder="https://www.instagram.com/…" value="${esc(cur)}"></label><div class="row"><button class="btn" id="igOk">حفظ</button>${cur ? '<button class="btn ghost" id="igDel">شيل الرابط</button>' : ''}<button class="btn ghost" id="igNo">إلغاء</button></div>`;
+  $('ov').hidden = false; $('igNo').onclick = closeDlg;
+  $('igOk').onclick = async () => { const v = $('igU').value.trim(); if (!v) { toast('حط رابط الانستا'); return; } if (await setLink(lkKey(c.acc), {ig: v}, '✅ انحفظ انستا العميل')) closeDlg(); };
+  if (cur) $('igDel').onclick = async () => { if (await setLink(lkKey(c.acc), {ig: ''}, '✅ انشال رابط الانستا')) closeDlg(); };
+}
 const BM_ID = '151179427309042'; // مدير أعمال «شركة قاف»
 const amUrl = (act) => 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + String(act).replace(/^act_/, '') + (BM_ID ? '&business_id=' + BM_ID : '');
 const actOf = (co) => (A.find(a => a.co === co) || {}).id;
@@ -359,7 +386,7 @@ function render(){
     const open = !!q || OPEN.has(g.acc), act = g.list.filter(live).length, als = g.list.filter(c => c.alert).length, sp = g.list.reduce((t, c) => t + c.total, 0);
     const sec = document.createElement('section'); sec.className = 'gc' + (open ? ' open' : '') + (als ? ' al' : '');
     sec.innerHTML = `<header class="gh" data-g="${esc(g.acc)}"><div class="av">${esc((g.co || '؟').trim().charAt(0))}</div>
-      <div class="gt"><b>${esc(g.co)}</b><span>${esc(g.acc)}</span></div>
+      <div class="gt"><b>${esc(g.co)}${lkIcons(g.acc)}</b><span>${esc(g.acc)}</span></div>
       <div class="pills">${act ? `<span class="pill g">● ${act} نشطة</span>` : ''}${als ? `<span class="pill r">⚠ ${als} تنبيه</span>` : ''}<span class="pill">${g.list.length} حملة</span></div>
       <div class="gsp"><small>الصرف الحالي</small><b>${g.list.every(c => c.loaded) ? money(sp) : '…'}</b></div><span class="chev">‹</span></header>`;
     const body = document.createElement('div'); body.className = 'gb'; if (open) body.innerHTML = HD;
@@ -557,11 +584,13 @@ async function togCamp(c, btn){
 // ===== قائمة ⋮ لكل حملة =====
 function openMenu(btn, c){
   closeMenu(); const m = document.createElement('div'); m.className = 'menu'; m.id = 'menu';
-  m.innerHTML = `<a href="${amUrl(c.acc)}" target="_blank" rel="noopener">🗂️ فتح حساب العميل</a><button data-m="pay">💳 تسديد ديون الترويج</button><button data-m="shot">📸 أخذ لقطة الشاشة</button><button data-m="del" class="dng">❌ حذف الحملة بالكامل</button><button data-m="rm" class="dng">🗑 حذف العميل</button>`;
+  m.innerHTML = `<a href="${amUrl(c.acc)}" target="_blank" rel="noopener">🗂️ فتح حساب العميل</a><button data-m="lacc">➕ حساب إعلاني</button><button data-m="lig">➕ انستا</button><button data-m="pay">💳 تسديد ديون الترويج</button><button data-m="shot">📸 أخذ لقطة الشاشة</button><button data-m="del" class="dng">❌ حذف الحملة بالكامل</button><button data-m="rm" class="dng">🗑 حذف العميل</button>`;
   document.body.append(m);
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px'; m.style.top = (r.bottom + h + 8 > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
-  m.onclick = (e) => { const b = e.target.closest('[data-m],a'); if (!b) return; closeMenu(); const k = b.dataset.m; if (k === 'pay') payDlg(c); else if (k === 'shot') shotDlg(c); else if (k === 'rm') rmClient(c); else if (k === 'del') delCamp(c); };
+  m.onclick = (e) => { const b = e.target.closest('[data-m],a'); if (!b) return; closeMenu(); const k = b.dataset.m; if (k === 'pay') payDlg(c); else if (k === 'shot') shotDlg(c); else if (k === 'rm') rmClient(c); else if (k === 'del') delCamp(c);
+    else if (k === 'lig') igDlg(c);
+    else if (k === 'lacc') pickAcc('➕ حساب إعلاني لـ ' + c.co, (a) => setLink(lkKey(c.acc), {meta: a.id}, '✅ علامة Meta صارت تفتح ' + a.name)); };
 }
 function closeMenu(){ const m = $('menu'); if (m) m.remove(); }
 document.addEventListener('click', (e) => { if (!e.target.closest('#menu,[data-mn]')) closeMenu(); });
@@ -687,10 +716,11 @@ let ENDS = null;
 function renderAcc(){
   const s = $('sug');
   if (ENDS) { s.textContent = '';
-    if (!ENDS.length) s.innerHTML = '<tr><td colspan="3" class="mute" style="text-align:center;padding:14px">ماكو عميل ينتهي اشتراكه اليوم</td></tr>';
+    if (!ENDS.length) s.innerHTML = '<tr><td colspan="3" class="mute" style="text-align:center;padding:14px">ماكو عميل محمّر بشيت المتابعة</td></tr>';
     ENDS.forEach(x => { const tr = document.createElement('tr');
-      tr.innerHTML = `<td><b>${esc(x.co)}</b>${x.cl && x.cl !== x.co ? '<div class="mute">' + esc(x.cl) + '</div>' : ''}</td><td>${x.acc ? esc(x.accName) + '<div class="mute" dir="ltr" style="text-align:right">' + esc(x.acc) + '</div>' : '<span class="mute">ما لكيت حساب بنفس الاسم</span>'}</td><td><div class="sc">${x.acc ? `<a class="ed" href="${amUrl(x.acc)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ فتح الحساب</a>` : ''}<button class="btn danger" style="padding:6px 12px;font-size:13px" ${x.acc ? '' : 'disabled'}>🗑 حذف عميل</button></div></td>`;
+      tr.innerHTML = `<td><b>${esc(x.co)}</b>${x.cl && x.cl !== x.co ? '<div class="mute">' + esc(x.cl) + '</div>' : ''}</td><td>${x.acc ? esc(x.accName) + '<div class="mute" dir="ltr" style="text-align:right">' + esc(x.acc) + '</div>' : '<span class="mute">ما لكيت حساب بنفس الاسم</span>'}</td><td><div class="sc"><button class="ed pkb" type="button">${x.acc ? '🔁 غيّر الحساب' : '🔗 اختار الحساب'}</button>${x.acc ? `<a class="ed" href="${amUrl(x.acc)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ فتح الحساب</a>` : ''}<button class="btn danger" style="padding:6px 12px;font-size:13px" ${x.acc ? '' : 'disabled'}>🗑 حذف عميل</button></div></td>`;
       if (x.acc) tr.querySelector('.danger').onclick = () => rmClient({acc: x.acc, co: x.accName || x.co, name: ''});
+      tr.querySelector('.pkb').onclick = () => pickAcc('الحساب الإعلاني لـ ' + x.co, async (a) => { if (await setLink(x.key, {meta: a.id}, '✅ انربط ' + x.co + ' بـ ' + a.name)) { x.acc = a.id; x.accName = a.name; renderAcc(); } });
       s.append(tr); }); }
   const dl = $('dlog'); dl.textContent = ''; $('dlogP').hidden = !DEL.length;
   DEL.forEach(d => { const r = document.createElement('div'); r.className = 'mute'; r.style.cssText = 'border-top:1px solid var(--line);padding-top:6px'; r.textContent = '🗑 ' + d.co + ' (' + d.id + ') · انحذف ' + d.at + ' · بواسطة ' + d.by; dl.append(r); });
@@ -779,7 +809,7 @@ $('igMsg').textContent = IG_MSG;
 $('igCopy').onclick = async () => { try { await navigator.clipboard.writeText(IG_MSG); toast('📋 انسخت الرسالة'); } catch (e) { toast('ما انسخت · حددها وانسخها بإيدك'); } };
 $('igRf').onclick = loadIg;
 async function loadEnds(){ const r = await api('ends'); ENDS = r ? (r.ends || []) : []; renderAcc(); }
-async function loadPages(){ $('pgMsg').textContent = '⏳'; const r = await api('pages'); $('pgMsg').textContent = ''; if (r) { pgLoaded = true; renderPages(r.pages || []); } }
+async function loadPages(){ $('pgMsg').textContent = '⏳'; const r = await api('pages'); $('pgMsg').textContent = r && r.note ? '⚠️ ' + r.note : ''; if (r) { pgLoaded = true; renderPages(r.pages || []); } }
 $('pgRf').onclick = loadPages;
 $('pgGo').onclick = async () => {
   const v = $('pgLink').value.trim(); if (!v) { toast('حط رابط صفحة العميل'); return; }
@@ -803,6 +833,7 @@ async function sync(force){
   const b = $('sync'); b.disabled = true; b.textContent = '⏳ جاري المزامنة…'; if (!C.length) render();
   const r = await api('campaigns', {force: !!force});
   if (!r) { b.disabled = false; b.textContent = '🔄 مزامنة'; return; }
+  if (!sync.lk) { sync.lk = 1; loadLinks(); }
   RAW = r.data.camps; const raw = RAW; C = raw.map(x => mapCamp(Object.assign({}, x, INS[x.id] ? {ins: INS[x.id], total: Number(INS[x.id].spend) || 0} : {})));
   SYNC = new Date(r.data.at).toLocaleTimeString('ar-IQ', {hour: 'numeric', minute: '2-digit'});
   render();

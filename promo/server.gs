@@ -127,11 +127,20 @@ function sysUser_() { // رقم مستخدم البرنامج الخاص بال�
   const r = batch_(['me?fields=id'])[0]; if (!r || !r.id) throw new Error('ما گدرت أعرف رقم مستخدم البرنامج');
   P.setProperty('pr_sysid', r.id); return r.id;
 }
+function ebUser_() { // ابتهال من موظفين حساب الأعمال (حتى تاخذ تحكم كامل بصفحات العملاء)
+  const P = PropertiesService.getScriptProperties(); let id = P.getProperty('pr_ebuser'); if (id) return id;
+  try { const L = graphAll_(BM_ID + '/business_users', { fields: 'id,name', limit: 200 }); const h = L.find(u => /ابتهال|ebtihal|ibtihal/i.test(norm_(u.name)) || /ابتهال/.test(String(u.name))); if (h) { P.setProperty('pr_ebuser', h.id); return h.id; } } catch (e) {}
+  return '';
+}
 function assignNew_(ids) {
   const P = PropertiesService.getScriptProperties(); let done = {}; try { done = JSON.parse(P.getProperty('pr_assigned') || '{}'); } catch (e) {}
   const todo = ids.filter(id => !done[id]); if (!todo.length) return { ok: 0, bad: [] };
   let ok = 0; const bad = [];
-  todo.forEach(id => { try { write_([{ url: id + '/assigned_users', body: { user: sysUser_(), tasks: PAGE_TASKS, business: BM_ID } }]); done[id] = 1; ok++; } catch (e) { bad.push(id + ': ' + e.message); } });
+  const eb = ebUser_();
+  todo.forEach(id => { try { write_([{ url: id + '/assigned_users', body: { user: sysUser_(), tasks: PAGE_TASKS, business: BM_ID } }]); done[id] = 1; ok++; } catch (e) { bad.push(id + ': ' + e.message); }
+    if (eb) { try { write_([{ url: id + '/assigned_users', body: { user: eb, tasks: PAGE_TASKS, business: BM_ID } }]); } catch (e) { bad.push(id + ' (ابتهال): ' + e.message); } } });
+  if (!eb) bad.push('ما لكيت ابتهال بموظفين حساب الأعمال · ضيفها موظفة حتى تصعد أدمن على الصفحات');
+  P.setProperty('pr_lastassign', JSON.stringify({ at: new Date().toISOString(), bad: bad.slice(0, 10) }));
   P.setProperty('pr_assigned', JSON.stringify(done)); CacheService.getScriptCache().removeAll(['pr_bmpages', 'pr_mypages']);
   return { ok: ok, bad: bad };
 }
@@ -155,6 +164,22 @@ function accList_() {
   const have = {}; accounts_(true).forEach(a => have[a.id] = a.name);
   return L.map(x => Object.assign({}, x, { ok: !!have[x.id], metaName: have[x.id] || '' }));
 }
+// ---- روابط العملاء: الحساب الإعلاني (علامة Meta) ورابط الانستا، لكل عميل ----
+function linksAll_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_links') || '{}'); } catch (e) { return {}; } }
+function setLink_(p) {
+  const key = String(p.key || '').slice(0, 120); if (!key) throw new Error('العميل غلط');
+  const L = linksAll_(), o = L[key] || {};
+  if (p.meta !== undefined) { if (p.meta) o.meta = okAcc_(p.meta); else delete o.meta; }
+  if (p.ig !== undefined) {
+    let u = String(p.ig || '').trim();
+    if (u && !/^https?:\/\//.test(u)) u = 'https://www.instagram.com/' + u.replace(/^@/, '').replace(/\/+$/, '') + '/';
+    if (u && !/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+/.test(u)) throw new Error('رابط الانستا غلط');
+    if (u) o.ig = u.split('?')[0]; else delete o.ig;
+  }
+  if (Object.keys(o).length) L[key] = o; else delete L[key];
+  PropertiesService.getScriptProperties().setProperty('pr_links', JSON.stringify(L)); CacheService.getScriptCache().remove('pr_ends');
+  return L;
+}
 // ---- اقتراحات الحذف: العملاء اللي اشتراكهم ينتهي اليوم (من شيت المتابعة، قراءة بس) ----
 const FOLLOW_FALLBACK = '183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c', END_TXT = 'انتهاء اشتراك';
 function followIdNow_() {
@@ -172,16 +197,17 @@ function endsToday_(force) {
   let di = (top[h] || []).findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); if (di < 0) di = 8;
   const first = h + 2, last = sh.getLastRow(), cols = di + 1 + 31; if (last < first) return [];
   const d = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd')), m = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'M'));
-  const v = sh.getRange(first, 1, last - first + 1, Math.min(cols, sh.getMaxColumns())).getDisplayValues();
+  const v = sh.getRange(first, 1, last - first + 1, 3).getDisplayValues(), bg = sh.getRange(first, 1, last - first + 1, 3).getBackgrounds();
+  const red = (h) => { const m = String(h || '').match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return false; const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16); return r >= 0xc0 && r - g >= 40 && r - b >= 40; };
   const accs = accounts_(false).map(a => ({ id: a.id, name: a.name, n: norm_(a.name) })), out = [];
-  v.forEach(r => {
+  const L = linksAll_(); // الحساب اللي اختاره المدير يدوياً للعميل يتقدّم على التطابق بالاسم
+  v.forEach((r, i) => {
     if (!String(r[0]).trim() && !String(r[2]).trim()) return;
-    const cell = String(r[di - 1 + d] || ''), ex = String(r[cols - 1] || '').trim().match(/^(\d+)\s*[\\\/]\s*(\d+)$/);
-    const ends = (cell.includes(END_TXT) && !cell.includes('تجديد اشتراك')) || (ex && Number(ex[1]) === m && Number(ex[2]) === d);
-    if (!ends) return;
+    if (!bg[i].some(red)) return; // العميل المحمّر بشيت المتابعة = انتهى اشتراكه
     const co = String(r[0]).trim(), cl = String(r[2]).trim(), nc = norm_(co), nl = norm_(cl);
     const ok = (x) => x.length >= 3, hit2 = accs.find(a => ok(a.n) && ((ok(nc) && (a.n.includes(nc) || nc.includes(a.n))) || (ok(nl) && (a.n.includes(nl) || nl.includes(a.n)))));
-    out.push({ co: co || cl, cl: cl, acc: hit2 ? hit2.id : '', accName: hit2 ? hit2.name : '' });
+    const man = L['co:' + nc] && L['co:' + nc].meta, a2 = man ? accs.find(a => a.id === man) : hit2;
+    out.push({ co: co || cl, cl: cl, key: 'co:' + nc, acc: a2 ? a2.id : '', accName: a2 ? a2.name : '', manual: !!man });
   });
   try { c.put('pr_ends', JSON.stringify(out), 600); } catch (e) {}
   return out;
@@ -513,9 +539,11 @@ function doPost(e) {
     if (req.action === 'ebLink') return out_({ ok: true, eb: ebLink_(req.code, req.redirect) });
     if (req.action === 'prepLaunch') return out_({ ok: true, res: prepLaunch_(req) });
     if (req.action === 'launch') return out_({ ok: true, res: launch_(req, me) });
+    if (req.action === 'links') return out_({ ok: true, links: linksAll_() });
+    if (req.action === 'setLink') return out_({ ok: true, links: setLink_(req) });
     if (req.action === 'accReqs') return out_({ ok: true, list: accList_() });
     if (req.action === 'accReq') return out_({ ok: true, list: accRequest_(req, me) });
-    if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
+    if (req.action === 'pages') { const pg = pagesList_(); let n = ''; try { const la = JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_lastassign') || '{}'); n = (la.bad || []).join(' · '); } catch (e) {} return out_({ ok: true, pages: pg, note: n }); }
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
