@@ -170,7 +170,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   <span class="who" id="who"></span><button class="sync" id="sync" title="جيب الحملات من Meta هسة">🔄 مزامنة</button>
   <nav class="tabs"><button class="on" data-t="camps">الحملات</button><button data-t="accs">حسابات العملاء</button></nav>
 </header>
-<div class="demo">كل شي حقيقي ويا Meta · الحملات الجديدة تنرفع موقوفة حتى تتأكد منها</div>
+<div class="demo">كل شي حقيقي ويا Meta · الحملات الجديدة تنرفع شغالة مباشرة</div>
 <div class="login" id="login"><div class="panel"><img src="../logo.png" alt="قاف"><h2 style="margin:0">📣 ترويج قاف</h2><p class="hint" style="margin:0">للمدير فقط · ادخل برمز الإدارة</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="pinGo">دخول</button><div class="mute" id="pinErr"></div></div></div>
 
 <main class="wrap" id="v-camps">
@@ -207,8 +207,8 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
       <label class="f">العمر<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lA1" type="number" min="18" max="65" value="18"><span>–</span><input id="lA2" type="number" min="18" max="65" value="65"></div></label>
     </div>
     <div id="lPost" class="sumT" style="font-size:13.5px">اختار الحساب الإعلاني حتى ألگى المنشور</div>
-    <p class="hint" style="margin:0">🛡️ الحملة تنرفع <b>موقوفة</b>. تأكد منها بمدير الإعلانات، وبعدها شغلها من زر التشغيل بالقائمة.</p>
-    <div class="row"><button class="btn go" id="launch2" disabled>🚀 ارفع الحملة (موقوفة)</button><button class="btn ghost" id="editCmd">✏️ عدّل الأمر</button><span class="mute" id="lMsg"></span></div>
+    <p class="hint" style="margin:0">⚡ الحملة تنرفع <b>شغالة مباشرة</b> وتبدي تصرف بعد موافقة Meta. تأكد من الملخص قبل ما تضغط.</p>
+    <div class="row"><button class="btn go" id="launch2" disabled>🚀 ارفع الحملة</button><button class="btn ghost" id="editCmd">✏️ عدّل الأمر</button><span class="mute" id="lMsg"></span></div>
   </section>
   <section class="panel" id="sumP" hidden>
     <h2>📋 ملخص الحملة قبل الرفع</h2>
@@ -475,8 +475,8 @@ $('launch2').onclick = async () => {
   $('launch2').disabled = false; $('lMsg').textContent = '';
   if (!r) return;
   const x = r.res;
-  $('sumTxt').insertAdjacentHTML('beforebegin', `<div class="alert a-g">✅ انرفعت «${esc(x.name)}» موقوفة · <a href="${esc(x.url)}" target="_blank" rel="noopener">افتحها بمدير الإعلانات</a>${x.miss && x.miss.length ? '<br>⚠️ ما لكيت: ' + esc(x.miss.join('، ')) + ' — انرفعت بدونها' : ''}</div>`);
-  toast('🚀 انرفعت الحملة موقوفة'); sync(true);
+  $('sumTxt').insertAdjacentHTML('beforebegin', `<div class="alert a-g">✅ انرفعت «${esc(x.name)}» شغالة · <a href="${esc(x.url)}" target="_blank" rel="noopener">افتحها بمدير الإعلانات</a>${x.miss && x.miss.length ? '<br>⚠️ ما لكيت: ' + esc(x.miss.join('، ')) + ' — انرفعت بدونها' : ''}</div>`);
+  toast('🚀 انرفعت الحملة شغالة'); sync(true);
 };
 function tot(){
   const d = Number($('sDays').value) || 1, a = Number($('sAmt').value) || 0, daily = $('sType').value === 'd';

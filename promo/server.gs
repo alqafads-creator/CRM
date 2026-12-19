@@ -219,7 +219,7 @@ function ebPages_() { // صفحات ابتهال ويا انستاتها
   return out;
 }
 
-// ---- رفع حملة جديدة: الحملة تنرفع موقوفة (المجموعة والإعلان شغالين جوّاها)، فزر التشغيل وحده يشغلها ----
+// ---- رفع حملة جديدة: تنرفع شغالة مباشرة ----
 // تجهيز: يلگى الحساب الإعلاني، صفحاته وانستاه، والمنشور من الرابط (أو آخر المنشورات حتى تختار)
 function findByName_(list, name) { const n = norm_(name); if (n.length < 2) return null; return list.find(x => norm_(x.name) === n) || list.find(x => { const m = norm_(x.name); return m.length >= 3 && (m.includes(n) || n.includes(m)); }) || null; }
 function prepLaunch_(p) {
@@ -289,7 +289,7 @@ function launch_(p, me) {
   if (p.gender === 'm') tg.genders = [1]; else if (p.gender === 'f') tg.genders = [2];
   if (it.list.length) tg.flexible_spec = [{ interests: it.list }];
   if (post.type === 'ig') { tg.publisher_platforms = ['instagram']; }
-  const camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'PAUSED', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }], tok)[0];
+  const camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'ACTIVE', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }], tok)[0];
   const setB = { name: name + ' · مجموعة', campaign_id: camp.id, status: 'ACTIVE', lifetime_budget: Math.round(amount * 100), start_time: iso(start), end_time: iso(end),
     billing_event: 'IMPRESSIONS', optimization_goal: OBJ[1], bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting: JSON.stringify(tg), promoted_object: JSON.stringify({ page_id: page }) };
   if (OBJ[2]) setB.destination_type = OBJ[2];
