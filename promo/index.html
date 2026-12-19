@@ -133,6 +133,8 @@ tr.al td{background:#FFF8F7}tr.al td:first-child{box-shadow:inset -4px 0 0 #E539
 .menu button:hover,.menu a:hover{background:var(--field)}.menu .dng{color:var(--red)}
 .sumT{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px 14px;line-height:2;font-size:14.5px}
 .sumT b{color:var(--brown)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}.pcard{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}.pcard:hover{border-color:var(--brown)}.pcard img,.pcard .thumb{width:100%;height:100px;object-fit:cover;border-radius:0}.pcard small{padding:6px 8px;font-size:11.5px;color:#475467;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.alert.a-g{background:#ECFDF3;color:#067647;border-radius:10px;padding:8px 12px;font-size:13px}
 /* بطاقات التلفون */
 .cards{display:none;flex-direction:column;gap:10px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -168,7 +170,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   <span class="who" id="who"></span><button class="sync" id="sync" title="جيب الحملات من Meta هسة">🔄 مزامنة</button>
   <nav class="tabs"><button class="on" data-t="camps">الحملات</button><button data-t="accs">حسابات العملاء</button></nav>
 </header>
-<div class="demo">الحملات حقيقية من Meta · رفع الحملات الجديدة وتبويب حسابات العملاء بعدها تجريبية</div>
+<div class="demo">كل شي حقيقي ويا Meta · الحملات الجديدة تنرفع موقوفة حتى تتأكد منها</div>
 <div class="login" id="login"><div class="panel"><img src="../logo.png" alt="قاف"><h2 style="margin:0">📣 ترويج قاف</h2><p class="hint" style="margin:0">للمدير فقط · ادخل برمز الإدارة</p><input id="pin" type="password" inputmode="numeric" autocomplete="off"><button class="btn" id="pinGo">دخول</button><div class="mute" id="pinErr"></div></div></div>
 
 <main class="wrap" id="v-camps">
@@ -197,7 +199,15 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
   <section class="panel" id="sumS" hidden>
     <h2>📋 ملخص الأمر</h2>
     <div class="sumT" id="sumTxt"></div>
-    <div class="row"><button class="btn go" id="launch2">🚀 ارفع الحملة</button><button class="btn ghost" id="editCmd">✏️ عدّل الأمر</button></div>
+    <div class="g2">
+      <label class="f">الحساب الإعلاني<select id="lAcc"><option value="">⏳ جاري التحميل…</option></select></label>
+      <label class="f">الهدف<select id="lObj"><option value="msg">💬 رسائل</option><option value="eng">👍 تفاعل على المنشور</option><option value="reach">📢 وصول</option></select></label>
+      <label class="f">الجنس<select id="lGen"><option value="">الكل</option><option value="m">رجال</option><option value="f">نساء</option></select></label>
+      <label class="f">العمر<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lA1" type="number" min="18" max="65" value="18"><span>–</span><input id="lA2" type="number" min="18" max="65" value="65"></div></label>
+    </div>
+    <div id="lPost" class="sumT" style="font-size:13.5px">اختار الحساب الإعلاني حتى ألگى المنشور</div>
+    <p class="hint" style="margin:0">🛡️ الحملة تنرفع <b>موقوفة</b>. تأكد منها بمدير الإعلانات، وبعدها شغلها من زر التشغيل بالقائمة.</p>
+    <div class="row"><button class="btn go" id="launch2" disabled>🚀 ارفع الحملة (موقوفة)</button><button class="btn ghost" id="editCmd">✏️ عدّل الأمر</button><span class="mute" id="lMsg"></span></div>
   </section>
   <section class="panel" id="sumP" hidden>
     <h2>📋 ملخص الحملة قبل الرفع</h2>
@@ -413,9 +423,53 @@ function prep(){
     '<br>📅 <b>المدة:</b> ' + (d ? d + ' أيام · من ' + f(st) + ' لحد ' + f(en) : miss('')) + '<br>💵 <b>المبلغ:</b> ' + (a ? money(a) + ' كلي' + (d ? ' · ' + money(a / d) + ' باليوم' : '') : miss('')) +
     '<br>📍 <b>المنطقة:</b> ' + esc(regL) + '<br>🎯 <b>الاستهداف:</b> ' + (intL ? esc(intL) : 'عام') + '<br>✍️ <b>باسم:</b> ' + esc(ME.name);
   $('sumS').hidden = false; $('sumS').scrollIntoView({behavior: 'smooth', block: 'start'});
+  prepReal(who, link);
 }
 $('editCmd').onclick = () => { $('sumS').hidden = true; $('cmd').focus(); scrollTo({top: 0, behavior: 'smooth'}); };
-$('launch2').onclick = () => toast('🚀 رفع الحملات لـ Meta ينضاف بالخطوة الجاية — هسة ما انرفع شي');
+// ===== الرفع الحقيقي =====
+let ACCS = null, LP = null, LPOST = null;
+const nrm = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
+async function prepReal(who, link){
+  if (!ACCS) { const r = await api('accounts'); ACCS = r ? (r.data || r.accounts || []) : []; }
+  const sel = $('lAcc'); sel.textContent = ''; sel.append(new Option('اختار الحساب الإعلاني…', ''));
+  const n = nrm(who); let best = '';
+  ACCS.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar')).forEach(a => { sel.append(new Option(a.name + ' · ' + a.id, a.id)); const an = nrm(a.name); if (!best && n.length >= 3 && an.length >= 3 && (an.includes(n) || n.includes(an))) best = a.id; });
+  sel.value = best; LPOST = null; $('launch2').disabled = true;
+  if (best) loadPost(best, link); else $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت حساب بنفس اسم العميل · اختاره من القائمة</span>';
+}
+async function loadPost(acc, link){
+  LPOST = null; $('launch2').disabled = true; $('lPost').innerHTML = '⏳ جاري البحث عن المنشور…';
+  const r = await api('prepLaunch', {acc, link}); if (!r) { $('lPost').textContent = ''; return; }
+  LP = r.res; if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">هذا الحساب الإعلاني ما عنده صفحة مربوطة · ما نكدر نرفع عليه</span>'; return; }
+  if (LP.post) { pickPost(LP.post, true); return; }
+  if (!LP.posts.length) { $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت منشورات بصفحة العميل</span>'; return; }
+  $('lPost').innerHTML = '<b>ما لكيت المنشور من الرابط · اختار من آخر المنشورات:</b><div class="pgrid" id="lGrid"></div>';
+  LP.posts.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pcard';
+    b.innerHTML = (p.pic ? `<img src="${esc(p.pic)}" referrerpolicy="no-referrer" alt="">` : '<div class="thumb">🖼️</div>') + `<small>${p.type === 'ig' ? '📸' : '📘'} ${esc(p.text || 'بلا نص')}</small>`;
+    b.onclick = () => pickPost(p); $('lGrid').append(b); });
+}
+function pickPost(p, auto){
+  LPOST = p; $('launch2').disabled = false;
+  $('lPost').innerHTML = `<div class="post">${p.pic ? `<img class="thumb" src="${esc(p.pic)}" referrerpolicy="no-referrer" alt="">` : '<div class="thumb">🖼️</div>'}<div style="min-width:0"><b>${auto ? '✅ لكيت المنشور' : '✅ اخترت المنشور'} ${p.type === 'ig' ? '(انستغرام)' : '(فيسبوك)'}</b><div class="mute">${esc(p.text || '')}</div></div><button class="ed" type="button" id="lChg" style="margin-inline-start:auto">تغيير</button></div>`;
+  $('lChg').onclick = () => { LP.post = null; const a = $('lAcc').value; loadPost(a, ''); };
+}
+$('lAcc').addEventListener('change', () => { const a = $('lAcc').value; if (a) loadPost(a, ($('cmd').value.match(/https?:\/\/\S+/) || [''])[0]); });
+$('launch2').onclick = async () => {
+  const v = toEn($('cmd').value), L = v.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  const dm = v.match(/(\d+)\s*(?:ايام|أيام|يوم)/), am = v.match(/(\d+)\s*\$|\$\s*(\d+)|(\d+)\s*دولار/);
+  const days = dm ? Number(dm[1]) : 0, amount = am ? Number(am[1] || am[2] || am[3]) : 0;
+  if (!$('lAcc').value) { toast('اختار الحساب الإعلاني'); return; } if (!LPOST) { toast('اختار المنشور'); return; }
+  if (!days || !amount) { toast('اكتب الأيام والمبلغ بالأمر'); return; }
+  const regL = L.find(s => /العراق|بغداد|البصرة|اربيل|أربيل|النجف|كربلاء|الموصل|محافظ|ذي قار|ديالى|بابل|الانبار|الأنبار|واسط|ميسان|السليمانية|دهوك|كركوك|صلاح الدين|القادسية|الديوانية|المثنى|الناصرية|الحلة|الكوت|العمارة|السماوة/.test(s)) || 'العراق';
+  const intL = (L.find(s => /^استهداف/.test(s)) || '').replace(/^استهداف\s*/, '');
+  $('launch2').disabled = true; $('lMsg').textContent = '⏳ جاري الرفع لـ Meta…';
+  const r = await api('launch', {acc: $('lAcc').value, post: LPOST, days, amount, region: regL, interests: intL, obj: $('lObj').value, gender: $('lGen').value, ageMin: $('lA1').value, ageMax: $('lA2').value, client: L[0] || '', staff: ''});
+  $('launch2').disabled = false; $('lMsg').textContent = '';
+  if (!r) return;
+  const x = r.res;
+  $('sumTxt').insertAdjacentHTML('beforebegin', `<div class="alert a-g">✅ انرفعت «${esc(x.name)}» موقوفة · <a href="${esc(x.url)}" target="_blank" rel="noopener">افتحها بمدير الإعلانات</a>${x.miss && x.miss.length ? '<br>⚠️ ما لكيت: ' + esc(x.miss.join('، ')) + ' — انرفعت بدونها' : ''}</div>`);
+  toast('🚀 انرفعت الحملة موقوفة'); sync(true);
+};
 function tot(){
   const d = Number($('sDays').value) || 1, a = Number($('sAmt').value) || 0, daily = $('sType').value === 'd';
   const per = daily ? a : a / d, all = daily ? a * d : a;

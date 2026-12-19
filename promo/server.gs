@@ -153,6 +153,86 @@ function igLink_(ig, acc) {
   write_([{ url: ig + '/authorized_adaccounts', body: { business: BM_ID, account_id: acc.replace(/^act_/, '') } }]);
   return igList_();
 }
+// ---- رفع حملة جديدة: الحملة تنرفع موقوفة (المجموعة والإعلان شغالين جوّاها)، فزر التشغيل وحده يشغلها ----
+// تجهيز: يلگى الحساب الإعلاني، صفحاته وانستاه، والمنشور من الرابط (أو آخر المنشورات حتى تختار)
+function prepLaunch_(p) {
+  const acc = okAcc_(p.acc), link = String(p.link || '').trim();
+  const r = batch_([acc + '/promote_pages?fields=id,name,instagram_business_account{id,username}&limit=10', acc + '/instagram_accounts?fields=id,username&limit=10']);
+  const pages = ((r[0] || {}).data || []).map(x => ({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' }));
+  const igs = {}; pages.forEach(x => { if (x.ig) igs[x.ig] = x.igUser; }); ((r[1] || {}).data || []).forEach(x => { igs[x.id] = x.username || igs[x.id] || ''; });
+  const isIg = /instagram\.com/i.test(link), out = { pages: pages, igs: Object.keys(igs).map(k => ({ id: k, user: igs[k] })), post: null, posts: [] };
+  if (isIg) {
+    const code = (link.match(/instagram\.com\/(?:[^\/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)/) || [])[1] || '';
+    const ids = Object.keys(igs); if (!ids.length) return out;
+    batch_(ids.map(id => id + '/media?fields=id,permalink,media_type,media_url,thumbnail_url,caption,timestamp&limit=25')).forEach((b, k) => {
+      ((b && b.data) || []).forEach(m => { const it = { type: 'ig', id: m.id, ig: ids[k], page: (pages.find(x => x.ig === ids[k]) || pages[0] || {}).id || '', pic: m.thumbnail_url || m.media_url || '', text: (m.caption || '').slice(0, 90), link: m.permalink, at: m.timestamp };
+        out.posts.push(it); if (code && m.permalink && m.permalink.includes('/' + code)) out.post = it; });
+    });
+  } else {
+    const pg = pages.map(x => x.id); if (!pg.length) return out;
+    batch_(pg.map(id => id + '/posts?fields=id,permalink_url,full_picture,message,created_time&limit=25')).forEach((b, k) => {
+      ((b && b.data) || []).forEach(m => { const it = { type: 'fb', id: m.id, page: pg[k], pic: m.full_picture || '', text: (m.message || '').slice(0, 90), link: m.permalink_url, at: m.created_time };
+        out.posts.push(it);
+        const tail = (m.id.split('_')[1] || ''), pl = String(m.permalink_url || '');
+        if (link && ((tail && link.includes(tail)) || (pl && (link.split('?')[0].replace(/\/$/, '') === pl.split('?')[0].replace(/\/$/, ''))))) out.post = it; });
+    });
+  }
+  out.posts.sort((a, b) => String(b.at).localeCompare(String(a.at))); out.posts = out.posts.slice(0, 12);
+  return out;
+}
+function geo_(text) { // «العراق» أو أسماء مدن/محافظات
+  const t = String(text || '').trim(); if (!t || /^العراق$/.test(t)) return { countries: ['IQ'] };
+  const parts = t.split(/[،,]|\s+و\s*/).map(x => x.replace(/^محافظة\s*/, '').trim()).filter(Boolean), cities = [], regions = [], miss = [];
+  parts.forEach(q => {
+    if (q === 'العراق') return;
+    const j = batch_(['search?type=adgeolocation&location_types=' + encodeURIComponent('["region","city"]') + '&country_code=IQ&locale=ar_AR&q=' + encodeURIComponent(q)])[0] || {};
+    const hit = (j.data || [])[0]; if (!hit) { miss.push(q); return; }
+    if (hit.type === 'region') regions.push({ key: hit.key }); else cities.push({ key: hit.key, radius: 25, distance_unit: 'kilometer' });
+  });
+  if (!cities.length && !regions.length) return { countries: ['IQ'], miss: miss };
+  const g = {}; if (cities.length) g.cities = cities; if (regions.length) g.regions = regions; if (miss.length) g.miss = miss; return g;
+}
+function interests_(text) {
+  const out = [], miss = [];
+  String(text || '').split(/[،,+]|\s+و\s*/).map(x => x.trim()).filter(Boolean).slice(0, 6).forEach(q => {
+    const j = batch_(['search?type=adinterest&locale=ar_AR&limit=1&q=' + encodeURIComponent(q)])[0] || {}; const h = (j.data || [])[0];
+    if (h) out.push({ id: h.id, name: h.name }); else miss.push(q);
+  });
+  return { list: out, miss: miss };
+}
+function launch_(p, me) {
+  const acc = okAcc_(p.acc), post = p.post || {}, days = Math.max(1, Math.min(60, Number(p.days) || 0)), amount = Number(p.amount) || 0;
+  if (!/^\d+(_\d+)?$/.test(String(post.id || ''))) throw new Error('اختار المنشور');
+  if (!(amount >= 1)) throw new Error('المبلغ غلط');
+  const page = String(post.page || ''); if (!/^\d+$/.test(page)) throw new Error('ما لكيت صفحة العميل');
+  const g = geo_(p.region), it = interests_(p.interests), miss = (g.miss || []).concat(it.miss);
+  delete g.miss;
+  const tz = 'Asia/Baghdad', start = new Date(Date.now() + 10 * 60000), end = new Date(start.getTime() + days * 864e5);
+  const iso = (d) => Utilities.formatDate(d, tz, "yyyy-MM-dd'T'HH:mm:ssZ"), day = Utilities.formatDate(new Date(), tz, 'd/M');
+  const client = String(p.client || '').trim() || 'عميل';
+  const name = 'شركة قاف · ' + client + ' · ' + day;
+  const OBJ = { msg: ['OUTCOME_ENGAGEMENT', 'CONVERSATIONS', 'MESSENGER'], eng: ['OUTCOME_ENGAGEMENT', 'POST_ENGAGEMENT', 'ON_POST'], reach: ['OUTCOME_AWARENESS', 'REACH', ''] }[p.obj] || ['OUTCOME_ENGAGEMENT', 'POST_ENGAGEMENT', 'ON_POST'];
+  if (post.type === 'ig' && OBJ[2] === 'MESSENGER') OBJ[2] = 'INSTAGRAM_DIRECT';
+  const tg = { geo_locations: g, age_min: Math.max(18, Number(p.ageMin) || 18), age_max: Math.min(65, Number(p.ageMax) || 65) };
+  if (p.gender === 'm') tg.genders = [1]; else if (p.gender === 'f') tg.genders = [2];
+  if (it.list.length) tg.flexible_spec = [{ interests: it.list }];
+  if (post.type === 'ig') { tg.publisher_platforms = ['instagram']; }
+  const camp = write_([{ url: acc + '/campaigns', body: { name: name, objective: OBJ[0], status: 'PAUSED', special_ad_categories: '[]', is_adset_budget_sharing_enabled: 'false' } }])[0];
+  const setB = { name: name + ' · مجموعة', campaign_id: camp.id, status: 'ACTIVE', lifetime_budget: Math.round(amount * 100), start_time: iso(start), end_time: iso(end),
+    billing_event: 'IMPRESSIONS', optimization_goal: OBJ[1], bid_strategy: 'LOWEST_COST_WITHOUT_CAP', targeting: JSON.stringify(tg), promoted_object: JSON.stringify({ page_id: page }) };
+  if (OBJ[2]) setB.destination_type = OBJ[2];
+  let set;
+  try { set = write_([{ url: acc + '/adsets', body: setB }])[0]; }
+  catch (e) { try { write_([{ method: 'DELETE', url: camp.id }]); } catch (x) {} throw e; }
+  const cr = post.type === 'ig' ? { name: name + ' · تصميم', object_id: page, instagram_user_id: String(post.ig || ''), source_instagram_media_id: String(post.id) } : { name: name + ' · تصميم', object_story_id: String(post.id) };
+  try {
+    const crt = write_([{ url: acc + '/adcreatives', body: cr }])[0];
+    write_([{ url: acc + '/ads', body: { name: name + ' · إعلان', adset_id: set.id, creative: JSON.stringify({ creative_id: crt.id }), status: 'ACTIVE' } }]);
+  } catch (e) { try { write_([{ method: 'DELETE', url: camp.id }]); } catch (x) {} throw e; }
+  if (p.staff || !me.boss) { try { assign_(camp.id, me.boss ? p.staff : me.name, me); } catch (e) {} }
+  forget_();
+  return { id: camp.id, name: name, miss: miss, url: 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + acc.replace(/^act_/, '') + '&business_id=' + BM_ID + '&selected_campaign_ids=' + camp.id };
+}
 function forget_() { const c = CacheService.getScriptCache(); c.remove('pr_camps'); c.remove('pr_accs'); }
 // تعديل حملة: الميزانية، تاريخ النهاية، تشغيل/إيقاف
 function edit_(p) {
@@ -302,6 +382,8 @@ function doPost(e) {
     if (req.action === 'ends') return out_({ ok: true, ends: endsToday_(!!req.force) });
     if (req.action === 'igList') return out_({ ok: true, ig: igList_(), accounts: accounts_(false).map(a => ({ id: a.id, name: a.name })) });
     if (req.action === 'igLink') return out_({ ok: true, ig: igLink_(req.ig, req.acc) });
+    if (req.action === 'prepLaunch') return out_({ ok: true, res: prepLaunch_(req) });
+    if (req.action === 'launch') return out_({ ok: true, res: launch_(req, me) });
     if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
