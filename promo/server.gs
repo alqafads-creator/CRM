@@ -140,6 +140,19 @@ function endsToday_(force) {
   try { c.put('pr_ends', JSON.stringify(out), 600); } catch (e) {}
   return out;
 }
+// ---- انستا العملاء: العميل يشاركه كشريك (Meta ما تسمح بطلب من البرنامج)، والبرنامج يربطه بالحساب الإعلاني ----
+function igList_() {
+  const out = {}, add = (x, own) => { const id = String(x.id); if (!out[id]) out[id] = { id: id, user: x.username || '', pic: x.profile_pic || x.profile_picture_url || '', own: own }; };
+  [['client_instagram_assets', false], ['owned_instagram_assets', true], ['instagram_accounts', true]].forEach(([e, own]) => { try { graphAll_(BM_ID + '/' + e, { fields: 'id,username,profile_pic', limit: 100 }).forEach(x => add(x, own)); } catch (x) {} });
+  const L = Object.keys(out).map(k => out[k]);
+  if (L.length) { try { batchMany_(L.map(x => x.id + '/authorized_adaccounts?business=' + BM_ID + '&fields=id,name&limit=50')).forEach((b, k) => { L[k].accs = ((b && b.data) || []).map(a => ({ id: a.id, name: a.name })); }); } catch (e) {} }
+  return L;
+}
+function igLink_(ig, acc) {
+  ig = String(ig || ''); if (!/^\d+$/.test(ig)) throw new Error('رقم الانستا غلط'); acc = okAcc_(acc);
+  write_([{ url: ig + '/authorized_adaccounts', body: { business: BM_ID, account_id: acc.replace(/^act_/, '') } }]);
+  return igList_();
+}
 function forget_() { const c = CacheService.getScriptCache(); c.remove('pr_camps'); c.remove('pr_accs'); }
 // تعديل حملة: الميزانية، تاريخ النهاية، تشغيل/إيقاف
 function edit_(p) {
@@ -287,6 +300,8 @@ function doPost(e) {
     if (req.action === 'rmStep') return out_({ ok: true, res: rmStep_(req) });
     if (req.action === 'img') return out_({ ok: true, data: imgData_(req.url) });
     if (req.action === 'ends') return out_({ ok: true, ends: endsToday_(!!req.force) });
+    if (req.action === 'igList') return out_({ ok: true, ig: igList_(), accounts: accounts_(false).map(a => ({ id: a.id, name: a.name })) });
+    if (req.action === 'igLink') return out_({ ok: true, ig: igLink_(req.ig, req.acc) });
     if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
