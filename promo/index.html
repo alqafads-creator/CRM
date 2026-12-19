@@ -202,6 +202,7 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
     <div class="sumT" id="sumTxt"></div>
     <div class="g2">
       <label class="f">الحساب الإعلاني<select id="lAcc"><option value="">⏳ جاري التحميل…</option></select></label>
+      <label class="f">الصفحة<select id="lPage"><option value="">—</option></select></label>
       <label class="f">الهدف<select id="lObj"><option value="msg">💬 رسائل</option><option value="eng">👍 تفاعل على المنشور</option><option value="reach">📢 وصول</option></select></label>
       <label class="f">الجنس<select id="lGen"><option value="">الكل</option><option value="m">رجال</option><option value="f">نساء</option></select></label>
       <label class="f">العمر<div class="row" style="gap:6px;flex-wrap:nowrap"><input id="lA1" type="number" min="18" max="65" value="18"><span>–</span><input id="lA2" type="number" min="18" max="65" value="65"></div></label>
@@ -444,10 +445,17 @@ async function prepReal(who, link, accName, pageName){
   if (accName) { loadPost('', link, accName); return; }
   if (best) loadPost(best, link); else $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت حساب بنفس اسم العميل · اختاره من القائمة</span>';
 }
-async function loadPost(acc, link, accName){
+function fillPages(){
+  const sel = $('lPage'); sel.textContent = ''; sel.append(new Option('اختار الصفحة…', ''));
+  (LP.allPages || []).forEach(x => sel.append(new Option(x.name, x.id)));
+  sel.value = LP.pages.length === 1 ? LP.pages[0].id : '';
+}
+async function loadPost(acc, link, accName, pageId){
   LPOST = null; $('launch2').disabled = true; $('lPost').innerHTML = '⏳ جاري البحث عن الحساب والصفحة والمنشور…';
-  const r = await api('prepLaunch', {acc, link, accName: acc ? '' : (accName || ''), pageName: PNAME}); if (!r) { $('lPost').innerHTML = '<span style="color:var(--red)">وكف هنا · شوف الرسالة فوك</span>'; return; }
-  LP = r.res; if (LP.acc && $('lAcc').value !== LP.acc) $('lAcc').value = LP.acc; if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">هذا الحساب الإعلاني ما عنده صفحة مربوطة · ما نكدر نرفع عليه</span>'; return; }
+  const r = await api('prepLaunch', {acc, link, accName: acc ? '' : (accName || ''), pageName: pageId ? '' : PNAME, pageId: pageId || ''}); if (!r) { $('lPost').innerHTML = '<span style="color:var(--red)">وكف هنا · شوف الرسالة فوك</span>'; return; }
+  LP = r.res; if (LP.acc && $('lAcc').value !== LP.acc) $('lAcc').value = LP.acc; fillPages();
+  if (!LP.pages.length) { $('lPost').innerHTML = '<span style="color:var(--red)">اختار الصفحة من القائمة فوك</span>'; return; }
+  if (LP.pages.length > 1 && !$('lPage').value) { $('lPost').innerHTML = '<span style="color:var(--red)">الحساب مربوط بأكثر من صفحة · اختار الصفحة من القائمة فوك</span>'; return; }
   if (LP.post) { pickPost(LP.post, true); return; }
   if (!LP.posts.length) { $('lPost').innerHTML = '<span style="color:var(--red)">ما لكيت منشورات بصفحة العميل</span>'; return; }
   $('lPost').innerHTML = '<b>ما لكيت المنشور من الرابط · اختار من آخر المنشورات:</b><div class="pgrid" id="lGrid"></div>';
@@ -458,10 +466,10 @@ async function loadPost(acc, link, accName){
 function pickPost(p, auto){
   LPOST = p; $('launch2').disabled = false;
   $('lPost').innerHTML = `<div class="post">${p.pic ? `<img class="thumb" src="${esc(p.pic)}" referrerpolicy="no-referrer" alt="">` : '<div class="thumb">🖼️</div>'}<div style="min-width:0"><b>${auto ? '✅ لكيت المنشور' : '✅ اخترت المنشور'} ${p.type === 'ig' ? '(انستغرام)' : '(فيسبوك)'}</b><div class="mute">${esc(p.text || '')}</div></div><button class="ed" type="button" id="lChg" style="margin-inline-start:auto">تغيير</button></div>`;
-  $('lChg').onclick = () => { LP.post = null; const a = $('lAcc').value; loadPost(a, ''); };
-  if (p.via === 'eb') $('lPost').insertAdjacentHTML('beforeend', '<div class="mute" style="margin-top:6px">🔗 الصفحة من حساب ابتهال</div>');
+  $('lChg').onclick = () => { LP.post = null; loadPost($('lAcc').value, '', '', $('lPage').value); };
 }
-$('lAcc').addEventListener('change', () => { const a = $('lAcc').value; if (a) loadPost(a, ($('cmd').value.match(/https?:\/\/\S+/) || [''])[0]); });
+$('lAcc').addEventListener('change', () => { const a = $('lAcc').value; if (a) loadPost(a, ($('cmd').value.match(/https?:\/\/\S+/) || [''])[0], '', $('lPage').value); });
+$('lPage').addEventListener('change', () => { const a = $('lAcc').value, pg = $('lPage').value; if (!a) { toast('اختار الحساب الإعلاني أول'); return; } if (pg) loadPost(a, ($('cmd').value.match(/https?:\/\/\S+/) || [''])[0], '', pg); });
 $('launch2').onclick = async () => {
   const v = toEn($('cmd').value), L = v.split(/\n+/).map(x => x.trim()).filter(x => x && !/^(حساب|صفحة)\s*[:：]/.test(x)), accN = kv(v.split(/\n+/).map(x => x.trim()), 'حساب');
   const dm = v.match(/(\d+)\s*(?:ايام|أيام|يوم)/), am = v.match(/(\d+)\s*\$|\$\s*(\d+)|(\d+)\s*دولار/);

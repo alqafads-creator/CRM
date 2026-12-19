@@ -122,7 +122,7 @@ function assignNew_(ids) {
   const todo = ids.filter(id => !done[id]); if (!todo.length) return { ok: 0, bad: [] };
   let ok = 0; const bad = [];
   todo.forEach(id => { try { write_([{ url: id + '/assigned_users', body: { user: sysUser_(), tasks: PAGE_TASKS, business: BM_ID } }]); done[id] = 1; ok++; } catch (e) { bad.push(id + ': ' + e.message); } });
-  P.setProperty('pr_assigned', JSON.stringify(done)); CacheService.getScriptCache().remove('pr_bmpages');
+  P.setProperty('pr_assigned', JSON.stringify(done)); CacheService.getScriptCache().removeAll(['pr_bmpages', 'pr_mypages']);
   return { ok: ok, bad: bad };
 }
 function assignPages() { // تشغيل يدوي: صلاحية إعلانات لمستخدم البرنامج على كل صفحات حساب الأعمال الحالية
@@ -222,17 +222,27 @@ function ebPages_() { // صفحات ابتهال ويا انستاتها
 // ---- رفع حملة جديدة: تنرفع شغالة مباشرة ----
 // تجهيز: يلگى الحساب الإعلاني، صفحاته وانستاه، والمنشور من الرابط (أو آخر المنشورات حتى تختار)
 function findByName_(list, name) { const n = norm_(name); if (n.length < 2) return null; return list.find(x => norm_(x.name) === n) || list.find(x => { const m = norm_(x.name); return m.length >= 3 && (m.includes(n) || n.includes(m)); }) || null; }
+function myPages_() { // الصفحات اللي مستخدم البرنامج عنده صلاحية عليها
+  const c = CacheService.getScriptCache(), h = c.get('pr_mypages'); if (h) return JSON.parse(h);
+  const out = []; try { graphAll_('me/accounts', { fields: 'id,name,instagram_business_account{id,username}', limit: 100 }).forEach(x => out.push({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' })); } catch (e) {}
+  out.sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+  try { c.put('pr_mypages', JSON.stringify(out), 300); } catch (e) {}
+  return out;
+}
 function prepLaunch_(p) {
   let acc = String(p.acc || '');
   if (!acc && p.accName) { const a = findByName_(accounts_(false), p.accName); if (!a) throw new Error('ما لكيت حساب إعلاني باسم «' + p.accName + '»'); acc = a.id; }
   acc = okAcc_(acc); const link = String(p.link || '').trim();
   const r = batch_([acc + '/promote_pages?fields=id,name,instagram_business_account{id,username}&limit=10', acc + '/instagram_accounts?fields=id,username&limit=10']);
   let pages = ((r[0] || {}).data || []).map(x => ({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' }));
-  let via = '', tok = '';
-  if (p.pageName) { const hit = findByName_(pages, p.pageName); if (hit) pages = [hit]; else if (ebTok_()) { const e = findByName_(ebPages_(), p.pageName); if (!e) throw new Error('ما لكيت صفحة باسم «' + p.pageName + '» بصفحات ابتهال'); pages = [e]; via = 'eb'; tok = ebTok_(); } else throw new Error('الصفحة «' + p.pageName + '» مو بصلاحية البرنامج · اربط حساب ابتهال'); }
-  else if (!pages.length && ebTok_()) { const e = findByName_(ebPages_(), p.accName || ''); if (e) { pages = [e]; via = 'eb'; tok = ebTok_(); } }
+  let via = '', tok = ''; const all = myPages_();
+  // كل الصفحات اللي البرنامج عنده صلاحية عليها (حتى نختار منها بالقائمة)
+  pages.forEach(x => { if (!all.find(a => a.id === x.id)) all.push(x); });
+  if (p.pageId) { const hit = all.find(x => x.id === String(p.pageId)); if (!hit) throw new Error('البرنامج ما عنده صلاحية على هاي الصفحة'); pages = [hit]; }
+  else if (p.pageName) { const hit = findByName_(all, p.pageName); if (!hit) throw new Error('ما لكيت صفحة باسم «' + p.pageName + '» · اختارها من القائمة'); pages = [hit]; }
+  else if (!pages.length && p.accName) { const hit = findByName_(all, p.accName); if (hit) pages = [hit]; }
   const igs = {}; pages.forEach(x => { if (x.ig) igs[x.ig] = x.igUser; }); ((r[1] || {}).data || []).forEach(x => { igs[x.id] = x.username || igs[x.id] || ''; });
-  const isIg = /instagram\.com/i.test(link), out = { acc: acc, accName: (accounts_(false).find(a => a.id === acc) || {}).name || '', via: via, pages: pages, igs: Object.keys(igs).map(k => ({ id: k, user: igs[k] })), post: null, posts: [] };
+  const isIg = /instagram\.com/i.test(link), out = { acc: acc, accName: (accounts_(false).find(a => a.id === acc) || {}).name || '', via: via, pages: pages, allPages: all.map(x => ({ id: x.id, name: x.name })), igs: Object.keys(igs).map(k => ({ id: k, user: igs[k] })), post: null, posts: [] };
   if (isIg) {
     const code = (link.match(/instagram\.com\/(?:[^\/]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]+)/) || [])[1] || '';
     const ids = Object.keys(igs); if (!ids.length) return out;
