@@ -275,7 +275,8 @@ canvas{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
       <label class="f w2">اسم العميل<input id="aName" placeholder="مثلاً: مطعم الورد"></label>
       <label class="f w2">رقم الحساب الإعلاني<input id="aId" placeholder="act_123456789" dir="ltr"></label>
     </div>
-    <div class="row"><button class="btn" id="aAdd">إرسال طلب صلاحية</button><span class="hint">يوصل العميل طلب من Meta، ويوافق عليه بضغطة من تلفونه.</span></div>
+    <div class="row"><button class="btn" id="aAdd">📨 إرسال طلب صلاحية</button><button class="btn ghost" id="aRf">🔄 تحديث الحالات</button><span class="hint" id="aMsg">يوصل العميل طلب من Meta، ويوافق عليه بضغطة من تلفونه.</span></div>
+    <div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>رقم الحساب</th><th>الحالة</th><th>انطلب</th></tr></thead><tbody id="aTb"><tr><td colspan="4" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr></tbody></table></div>
   </section>
   <section class="panel" id="sugP">
     <h2>💡 اقتراحات للحذف</h2>
@@ -719,7 +720,24 @@ function rmAcc(i){
   };
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (b) rmAcc(Number(b.dataset.rm)); });
-$('aAdd').onclick = () => { const n = $('aName').value.trim(), id = $('aId').value.trim(); if (!n || !/^(act_)?\d{6,}$/.test(id)) { toast('اكتب اسم العميل ورقم الحساب الإعلاني صح'); return; } A.unshift({co: n, id: id.startsWith('act_') ? id : 'act_' + id, st: '🕓 ينتظر موافقة العميل', pay: '—', run: 0, last: '—'}); $('aName').value = $('aId').value = ''; renderAcc(); toast('📨 انرسل طلب الصلاحية (تجريبي)'); };
+// ===== طلب صلاحية على حساب إعلاني (حقيقي) =====
+let ACC_LOADED = false;
+function renderAccReqs(L){
+  const tb = $('aTb'); tb.textContent = '';
+  if (!L.length) { tb.innerHTML = '<tr><td colspan="4" class="mute" style="text-align:center;padding:14px">ماكو طلبات بعد</td></tr>'; return; }
+  L.forEach(x => { const tr = document.createElement('tr'), at = new Date(x.at);
+    tr.innerHTML = `<td><b>${esc(x.name || x.metaName || '—')}</b>${x.metaName && x.metaName !== x.name ? '<div class="mute">' + esc(x.metaName) + '</div>' : ''}</td><td dir="ltr" style="text-align:right" class="mute">${esc(x.id)}</td><td>${x.ok ? '<span class="st g">✅ وافق</span>' : '<span class="st y">🕓 ينتظر موافقة العميل</span>'}</td><td class="mute">${at.getDate()}/${at.getMonth() + 1} · ${esc(x.by || '')}</td>`;
+    tb.append(tr); });
+}
+async function loadAccReqs(){ $('aMsg').textContent = '⏳'; const r = await api('accReqs'); $('aMsg').textContent = ''; if (r) { ACC_LOADED = true; renderAccReqs(r.list || []); } }
+$('aRf').onclick = loadAccReqs;
+$('aAdd').onclick = async () => {
+  const n = $('aName').value.trim(), id = $('aId').value.trim().replace(/\s/g, '');
+  if (!/^(act_)?\d{6,}$/.test(id)) { toast('اكتب رقم الحساب الإعلاني صح'); return; }
+  $('aAdd').disabled = true; $('aMsg').textContent = '⏳ جاري الإرسال…';
+  const r = await api('accReq', {id, name: n}); $('aAdd').disabled = false; $('aMsg').textContent = '';
+  if (!r) return; $('aName').value = $('aId').value = ''; renderAccReqs(r.list || []); toast('📨 انرسل الطلب · ينتظر موافقة العميل');
+};
 
 // ===== صفحات العملاء =====
 function renderPages(L){
@@ -791,7 +809,7 @@ $('pgGo').onclick = async () => {
 };
 
 // ===== التبويبات =====
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); if (b.dataset.t === 'accs' && !EB) loadEb(); });
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); $('v-camps').hidden = b.dataset.t !== 'camps'; $('v-accs').hidden = b.dataset.t !== 'accs'; scrollTo(0, 0); if (b.dataset.t === 'accs' && !pgLoaded) loadPages(); if (b.dataset.t === 'accs' && !ENDS) loadEnds(); if (b.dataset.t === 'accs' && !IGD) loadIg(); if (b.dataset.t === 'accs' && !EB) loadEb(); if (b.dataset.t === 'accs' && !ACC_LOADED) loadAccReqs(); });
 // ===== الخادم: الدخول والمزامنة =====
 let SYNC = '';
 async function api(action, extra){

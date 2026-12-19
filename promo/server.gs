@@ -107,7 +107,33 @@ function pageRequest_(p, me) {
 function pagesList_() { // كل الطلبات ويا حالتها: وافق (الصفحة صارت بحساب الأعمال) أو ينتظر
   const L = pageReqs_(); if (!L.length) return [];
   const have = {}; ['client_pages', 'owned_pages'].forEach(e => { try { graphAll_(BM_ID + '/' + e, { fields: 'id', limit: 200 }).forEach(x => have[x.id] = 1); } catch (x) {} });
+  assignNew_(L.filter(x => have[x.id]).map(x => x.id)); // الصفحات اللي طلبناها من البرنامج ووافق عليها العميل بس
   return L.map(x => Object.assign({}, x, { ok: !!have[x.id] }));
+}
+// مستخدم البرنامج qaf-promo لازم ياخذ صلاحية على الصفحة حتى يرفع إعلانات عليها
+const SYS_USER = '61597820575446', PAGE_TASKS = JSON.stringify(['MANAGE', 'CREATE_CONTENT', 'MODERATE', 'ADVERTISE', 'ANALYZE']);
+function assignNew_(ids) {
+  const P = PropertiesService.getScriptProperties(); let done = {}; try { done = JSON.parse(P.getProperty('pr_assigned') || '{}'); } catch (e) {}
+  const todo = ids.filter(id => !done[id]); if (!todo.length) return { ok: 0, bad: [] };
+  let ok = 0; const bad = [];
+  todo.forEach(id => { try { write_([{ url: id + '/assigned_users', body: { user: SYS_USER, tasks: PAGE_TASKS, business: BM_ID } }]); done[id] = 1; ok++; } catch (e) { bad.push(id + ': ' + e.message); } });
+  P.setProperty('pr_assigned', JSON.stringify(done)); CacheService.getScriptCache().remove('pr_bmpages');
+  return { ok: ok, bad: bad };
+}
+// ---- حسابات العملاء الإعلانية: طلب صلاحية، والعميل يوافق ----
+function accReqs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_accreqs') || '[]'); } catch (e) { return []; } }
+function accRequest_(p, me) {
+  const n = String(p.id || '').replace(/\D/g, ''); if (n.length < 6) throw new Error('رقم الحساب الإعلاني غلط');
+  write_([{ url: BM_ID + '/client_ad_accounts', body: { adaccount_id: 'act_' + n, permitted_tasks: JSON.stringify(['MANAGE', 'ADVERTISE', 'ANALYZE']) } }]);
+  const L = accReqs_().filter(x => x.id !== 'act_' + n);
+  L.unshift({ id: 'act_' + n, name: String(p.name || '').trim(), at: new Date().toISOString(), by: me.name });
+  PropertiesService.getScriptProperties().setProperty('pr_accreqs', JSON.stringify(L.slice(0, 300)));
+  return accList_();
+}
+function accList_() {
+  const L = accReqs_(); if (!L.length) return [];
+  const have = {}; accounts_(true).forEach(a => have[a.id] = a.name);
+  return L.map(x => Object.assign({}, x, { ok: !!have[x.id], metaName: have[x.id] || '' }));
 }
 // ---- اقتراحات الحذف: العملاء اللي اشتراكهم ينتهي اليوم (من شيت المتابعة، قراءة بس) ----
 const FOLLOW_FALLBACK = '183bhEBNORFWyiX4NQsHvYtjth34GhjeXvp0TbqVBo3c', END_TXT = 'انتهاء اشتراك';
@@ -422,6 +448,8 @@ function doPost(e) {
     if (req.action === 'ebLink') return out_({ ok: true, eb: ebLink_(req.code, req.redirect) });
     if (req.action === 'prepLaunch') return out_({ ok: true, res: prepLaunch_(req) });
     if (req.action === 'launch') return out_({ ok: true, res: launch_(req, me) });
+    if (req.action === 'accReqs') return out_({ ok: true, list: accList_() });
+    if (req.action === 'accReq') return out_({ ok: true, list: accRequest_(req, me) });
     if (req.action === 'pages') return out_({ ok: true, pages: pagesList_() });
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'assign') return out_({ ok: true, staff: assign_(req.id, req.staff, me) });
