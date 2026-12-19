@@ -276,6 +276,9 @@ body.fsm{overflow:hidden}
 <label class="f"><span>متابعة يوم <span id="dToday"></span></span><input class="in" id="dNote" placeholder="اكتب الملاحظة"></label>
 <div class="qs" id="dQuick"></div>
 <style>
+.lkb{margin-top:14px;border-top:1px solid #e3e6ec;padding-top:12px;display:flex;flex-direction:column;gap:8px}.lkb strong{font-size:15px;display:block}.lkb .lr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}.lkb .lr b{font-weight:700}
+.lkb button.lbt{border:1px solid #d5d9e2;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.lkb input{border:1px solid #d5d9e2;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;width:100%;box-sizing:border-box}
+.lkb .pl{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px}.lkb .pl button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;border:1px solid #e3e6ec;font-size:13.5px}.lkb .pl button:hover{background:#f3f5f9}.lkb .pl small{display:block;color:#7a8396;direction:ltr;text-align:right}
 .lkf{display:inline-flex;gap:3px;margin-inline-end:6px;vertical-align:middle}.lkf a{display:inline-flex;width:20px;height:20px;border-radius:5px;align-items:center;justify-content:center;background:#fff;border:1px solid #e3e6ec}.lkf svg{width:14px;height:14px}
 .wab{border:0;background:#25D366;color:#fff;border-radius:50%;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;cursor:pointer;vertical-align:middle;font-size:12px;font-weight:800;line-height:1}.wab.wl,.wab.rm{width:auto;border-radius:999px;padding:4px 9px 4px 7px;gap:4px}
 #clOv .wab svg{display:inline-block!important;width:14px!important;height:14px!important;flex:none}
@@ -1279,11 +1282,11 @@ const LK_IG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"
 function lkLoad(){
   if (ROLE !== 'admin' || LKF || LKF_busy) return; LKF_busy = true;
   fetch(PROMO_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, action: 'followLinks'})})
-    .then(r => r.json()).then(j => { if (!j || !j.ok) return; const L = j.links || {}, A = (j.accounts || []).map(a => ({id: a.id, n: lkN(a.name)}));
-      LKF = {get(c){ const k = lkN(c.co), kc = lkN(c.cl), man = L['co:' + k] || {}; let acc = man.meta || '';
+    .then(r => r.json()).then(j => { if (!j || !j.ok) return; let L = j.links || {}; const A = (j.accounts || []).map(a => ({id: a.id, name: a.name, n: lkN(a.name)}));
+      LKF = {A, setL(x){ L = x || {}; }, get(c){ const k = lkN(c.co), kc = lkN(c.cl), man = L['co:' + k] || {}; let acc = man.meta || '';
         if (!acc) { const ok = (x) => x.length >= 3, h = A.find(a => ok(a.n) && ((ok(k) && (a.n.includes(k) || k.includes(a.n))) || (ok(kc) && (a.n.includes(kc) || kc.includes(a.n))))); acc = h ? h.id : ''; }
-        const ig = man.ig || (acc && L['acc:' + acc] && L['acc:' + acc].ig) || ''; return {acc, ig}; }};
-      if ($('shT') && $('shT').rows.length) renderClients(); })
+        const ig = man.ig || (acc && L['acc:' + acc] && L['acc:' + acc].ig) || ''; return {acc, ig, manual: !!man.meta}; }};
+      if ($('shT') && $('shT').rows.length) renderClients(); if (cur && $('dLk')) lkBox(cur); })
     .catch(() => {}).finally(() => { LKF_busy = false; });
 }
 function lkIcons(c){
@@ -1292,6 +1295,33 @@ function lkIcons(c){
   if (acc) s.insertAdjacentHTML('beforeend', `<a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${acc.replace(/^act_/, '')}&business_id=${PROMO_BM}" target="_blank" rel="noopener" title="مدير إعلانات العميل">${LK_META}</a>`);
   if (ig) { const a = document.createElement('a'); a.href = ig; a.target = '_blank'; a.rel = 'noopener'; a.title = 'انستا العميل'; a.innerHTML = LK_IG; s.append(a); }
   s.addEventListener('click', (e) => e.stopPropagation()); return s;
+}
+// قسم «الحساب الإعلاني والانستا» بآخر لوحة العميل (للمدير بس)
+async function lkSave(c, data, msgEl){
+  msgEl.textContent = '⏳ جاري الحفظ…';
+  try { const j = await (await fetch(PROMO_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({pin: PIN, action: 'setLink', key: 'co:' + lkN(c.co || c.cl)}, data))})).json();
+    if (!j || !j.ok) throw new Error((j && j.error) || 'ما انحفظ'); LKF.setL(j.links); renderClients(); lkBox(c, '✅ انحفظ'); }
+  catch (e) { msgEl.textContent = '⚠️ ' + (e.message || 'ما انحفظ'); }
+}
+function lkBox(c, done){
+  let bx = $('dLk'); if (!bx) { bx = document.createElement('div'); bx.id = 'dLk'; bx.className = 'lkb'; } $('dTl').after(bx); bx.textContent = '';
+  bx.insertAdjacentHTML('beforeend', '<strong>الحساب الإعلاني والانستا</strong>');
+  if (!LKF) { bx.insertAdjacentHTML('beforeend', '<div class="lr">⏳</div>'); lkLoad(); return; }
+  const g = LKF.get(c), accN = g.acc ? ((LKF.A.find(a => a.id === g.acc) || {}).name || g.acc) : '', msg = document.createElement('div'); msg.className = 'lr'; msg.style.color = '#17663F'; msg.textContent = done || '';
+  // الحساب الإعلاني
+  const r1 = document.createElement('div'); r1.className = 'lr';
+  if (g.acc) { r1.insertAdjacentHTML('beforeend', `<a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${g.acc.replace(/^act_/, '')}&business_id=${PROMO_BM}" target="_blank" rel="noopener" class="lkf" style="margin:0"><span style="display:inline-flex;width:20px;height:20px">${LK_META}</span></a>`); const b = document.createElement('b'); b.textContent = accN; r1.append(b); }
+  const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'lbt'; pick.textContent = g.acc ? '🔁 تغيير' : '➕ إضافة حساب إعلاني'; r1.append(pick);
+  const pw = document.createElement('div'); pw.hidden = true; pw.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  const q = document.createElement('input'); q.placeholder = '🔍 دوّر باسم الحساب أو رقمه'; const pl = document.createElement('div'); pl.className = 'pl'; pw.append(q, pl);
+  const draw = () => { const k = lkN(q.value); pl.textContent = ''; LKF.A.filter(a => !k || a.n.includes(k) || a.id.includes(q.value.trim())).slice(0, 40).forEach(a => { const o = document.createElement('button'); o.type = 'button'; const nb = document.createElement('b'); nb.textContent = a.name; const sm = document.createElement('small'); sm.textContent = a.id; o.append(nb, sm); o.addEventListener('click', () => lkSave(c, {meta: a.id}, msg)); pl.append(o); }); if (!pl.children.length) pl.textContent = 'ما لكيت حساب بهالاسم'; };
+  q.addEventListener('input', draw); pick.addEventListener('click', () => { pw.hidden = !pw.hidden; pw.style.display = pw.hidden ? 'none' : 'flex'; if (!pw.hidden) { draw(); q.focus(); } }); pw.style.display = 'none';
+  // الانستا
+  const r2 = document.createElement('div'); r2.className = 'lr'; r2.insertAdjacentHTML('beforeend', `<span style="display:inline-flex;width:20px;height:20px">${LK_IG}</span>`);
+  const ig = document.createElement('input'); ig.dir = 'ltr'; ig.placeholder = 'https://www.instagram.com/…'; ig.value = g.ig || ''; ig.style.flex = '1'; ig.style.width = 'auto';
+  const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'lbt'; sv.textContent = 'حفظ'; sv.addEventListener('click', () => lkSave(c, {ig: ig.value.trim()}, msg));
+  r2.append(ig, sv); if (g.ig) { const op = document.createElement('a'); op.href = g.ig; op.target = '_blank'; op.rel = 'noopener'; op.textContent = 'فتح'; op.style.fontSize = '13px'; r2.append(op); }
+  bx.append(r1, pw, r2, msg);
 }
 function renderClients(){
   lkLoad();
@@ -1566,6 +1596,7 @@ function openClient(c, pickDay){
       if (canDelPart(x.d, part, c)) { const del = document.createElement('button'); del.type = 'button'; del.className = 'npx'; del.textContent = '🗑'; del.title = 'حذف'; del.setAttribute('aria-label', 'حذف ' + part); del.addEventListener('click', () => delPart(c, x.d, part, del)); b.append(del); }
       v.append(b); });
     r.append(e, v); tl.append(r); });
+  { const o = $('dLk'); if (o) o.remove(); } if (ROLE === 'admin') lkBox(c);
   $('clOv').hidden = false; setTimeout(() => $('dNote').focus(), 50);
 }
 const closeDr = () => { $('clOv').hidden = true; cur = null; };
