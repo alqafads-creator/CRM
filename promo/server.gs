@@ -227,6 +227,22 @@ function ebPages_() { // صفحات ابتهال ويا انستاتها
 // ---- رفع حملة جديدة: تنرفع شغالة مباشرة ----
 // تجهيز: يلگى الحساب الإعلاني، صفحاته وانستاه، والمنشور من الرابط (أو آخر المنشورات حتى تختار)
 function findByName_(list, name) { const n = norm_(name); if (n.length < 2) return null; return list.find(x => norm_(x.name) === n) || list.find(x => { const m = norm_(x.name); return m.length >= 3 && (m.includes(n) || n.includes(m)); }) || null; }
+function pageTok_(pid) { // مفتاح الصفحة (من صلاحية مستخدم البرنامج عليها)
+  const c = CacheService.getScriptCache(), k = 'pr_ptok_' + pid, h = c.get(k); if (h) return h;
+  const r = batch_([pid + '?fields=access_token'])[0]; const t = (r && r.access_token) || '';
+  if (t) try { c.put(k, t, 3000); } catch (e) {} return t;
+}
+function resolveLink_(link) { // روابط share/… تتحول للرابط الحقيقي
+  let u = String(link || '').trim();
+  for (let i = 0; i < 4 && /facebook\.com\/share\/|fb\.watch|fb\.me/.test(u); i++) {
+    try { const r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0' } }); const h = r.getAllHeaders(), loc = h.Location || h.location; if (!loc) break; u = String(Array.isArray(loc) ? loc[0] : loc); } catch (e) { break; }
+    const nx = (u.match(/[?&]next=([^&]+)/) || [])[1]; if (nx) u = decodeURIComponent(nx);
+  }
+  return u;
+}
+function idsIn_(t) { // الأرقام اللي ممكن تكون رقم المنشور أو الفيديو بالرابط
+  const out = []; String(t || '').replace(/(?:reel|reels|videos|posts|story_fbid=|fbid=|v=|permalink\/)\/?(\d{8,})/g, (m, d) => { out.push(d); return m; }); return out;
+}
 function myPages_() { // الصفحات اللي مستخدم البرنامج عنده صلاحية عليها
   const c = CacheService.getScriptCache(), h = c.get('pr_mypages'); if (h) return JSON.parse(h);
   const out = []; try { graphAll_('me/accounts', { fields: 'id,name,instagram_business_account{id,username}', limit: 100 }).forEach(x => out.push({ id: x.id, name: x.name, ig: x.instagram_business_account ? x.instagram_business_account.id : '', igUser: x.instagram_business_account ? x.instagram_business_account.username : '' })); } catch (e) {}
@@ -262,12 +278,26 @@ function prepLaunch_(p) {
     out.igNote = 'حسابات الانستا: ' + ids.map(id => '@' + (igs[id] || id)).join('، ') + (code && !out.post ? ' · المنشور من الرابط مو موجود بآخر 25 منشور' : '');
   } else {
     const pg = pages.map(x => x.id); if (!pg.length) return out;
-    batch_(pg.map(id => id + '/posts?fields=id,permalink_url,full_picture,message,created_time&limit=25'), tok).forEach((b, k) => {
-      ((b && b.data) || []).forEach(m => { const it = { via: via, type: 'fb', id: m.id, page: pg[k], pic: m.full_picture || '', text: (m.message || '').slice(0, 90), link: m.permalink_url, at: m.created_time };
+    const real = link ? resolveLink_(link) : '', ids = idsIn_(real + ' ' + link), errs = [];
+    pg.forEach(pid => {
+      const ptok = pageTok_(pid) || tok; // منشورات الصفحة تحتاج مفتاح الصفحة نفسها
+      const res = batchErr_([pid + '/posts?fields=id,permalink_url,full_picture,message,created_time,attachments{target{id},url}&limit=30', pid + '/video_reels?fields=id,post_id,permalink_url,picture,description,created_time&limit=15'], ptok);
+      if (!res[0].ok) errs.push(res[0].err);
+      const seen = {};
+      const add = (m, isReel) => {
+        const pidPost = isReel ? (m.post_id ? (String(m.post_id).includes('_') ? m.post_id : pid + '_' + m.post_id) : '') : m.id; if (!pidPost || seen[pidPost]) return; seen[pidPost] = 1;
+        const pl = String(m.permalink_url || ''), full = /^https?:/.test(pl) ? pl : 'https://www.facebook.com' + pl;
+        const it = { via: via, type: 'fb', id: pidPost, page: pid, pic: m.full_picture || m.picture || '', text: ((isReel ? '🎬 ' : '') + (m.message || m.description || '')).slice(0, 90), link: full, at: m.created_time };
         out.posts.push(it);
-        const tail = (m.id.split('_')[1] || ''), pl = String(m.permalink_url || '');
-        if (link && ((tail && link.includes(tail)) || (pl && (link.split('?')[0].replace(/\/$/, '') === pl.split('?')[0].replace(/\/$/, ''))))) out.post = it; });
+        const mine = [pidPost.split('_')[1] || '', isReel ? m.id : ''].concat(((m.attachments || {}).data || []).map(a => (a.target || {}).id || '')).filter(Boolean);
+        if (ids.length && mine.some(x => ids.indexOf(String(x)) >= 0)) out.post = it;
+        else if (real && full.split('?')[0].replace(/\/$/, '') === real.split('?')[0].replace(/\/$/, '')) out.post = it;
+      };
+      ((res[0].ok && res[0].data.data) || []).forEach(m => add(m, false));
+      ((res[1].ok && res[1].data.data) || []).forEach(m => add(m, true));
     });
+    if (!out.posts.length && errs.length) throw new Error('ما گدرت أقرا منشورات الصفحة · ' + errs[0]);
+    if (link && !out.post) out.igNote = 'المنشور من الرابط مو بآخر منشورات الصفحة' + (real && real !== link ? ' (الرابط يودي لـ ' + real.slice(0, 80) + ')' : '');
   }
   out.posts.sort((a, b) => String(b.at).localeCompare(String(a.at))); out.posts = out.posts.slice(0, 12);
   return out;
