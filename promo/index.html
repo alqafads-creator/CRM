@@ -291,7 +291,7 @@ const API = 'https://script.google.com/macros/s/AKfycbxLQNKv-3SlUFQlOnJBKmFRc0pq
 let STAFF = [], ME = {name: '', boss: false}, PIN = ''; const isBoss = () => ME.boss;
 const nameParts = (co, reg, int, age, d) => ({camp: 'شركة قاف · ' + co + ' · ' + d, set: 'شركة قاف · ' + reg + ' · ' + int + ' · ' + age, ad: 'شركة قاف · منشور ' + d});
 const money = (n) => '$' + (Math.round(n * 10) / 10).toLocaleString('en-US');
-const toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2600); };
+const toast = (t) => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 5000); };
 
 // ===== الحملات (من Meta عن طريق الخادم) =====
 let C = [];
