@@ -28,12 +28,15 @@ function receiptsDay_(p) {
   const want = parts[1] + '/' + parts[2];
   const rows = tab.getMaxRows(); const out = [];
   Object.keys(BLOCKS).forEach(k => {
-    const b = BLOCKS[k]; const v = tab.getRange(1, b.col, rows, 3).getDisplayValues(); const raw = tab.getRange(1, b.col + 2, rows, 1).getValues();
+    const b = BLOCKS[k]; const v = tab.getRange(1, b.col, rows, 3).getDisplayValues(); const raw = tab.getRange(1, b.col + 1, rows, 2).getValues();
     for (let i = 2; i < v.length; i++) {
       if (String(v[i][0]).indexOf('المجموع') >= 0) break;
-      const dt = String(v[i][1]).trim().replace(/\\/g, '/'); const m = dt.match(/(\d+)\s*\/\s*(\d+)/);
-      if (!m || Number(m[1]) + '/' + Number(m[2]) !== want) continue;
-      out.push({ br: b.short, name: String(v[i][0]).trim(), paidK: Number(raw[i][0]) || num_(v[i][2]), row: i + 1 });
+      // التاريخ بأي صيغة: تاريخ حقيقي، أو 12/19، أو 2026/12/19
+      let md = ''; const rd = raw[i][0];
+      if (rd instanceof Date) md = (rd.getMonth() + 1) + '/' + rd.getDate();
+      else { const m = String(v[i][1]).trim().replace(/\\/g, '/').match(/(\d+)\s*\/\s*(\d+)\s*$/); if (m) md = Number(m[1]) + '/' + Number(m[2]); }
+      if (md !== want) continue;
+      out.push({ br: b.short, name: String(v[i][0]).trim(), paidK: Number(raw[i][1]) || num_(v[i][2]), row: i + 1 });
     }
   });
   // تفاصيل الفاتورة من سجل الوصولات

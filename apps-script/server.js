@@ -452,7 +452,16 @@ function saveReceipt_(d, role) {
     const seqs = tab.getRange(first, 1, count, 1).getDisplayValues();
     const foot = block.findIndex(r => /المجموع/.test(r[0])); // سطر «المجموع الكلي» بأسفل التبويب
     let i = block.findIndex((r, k) => (foot < 0 || k < foot) && r[0].trim() === '' && r[2].trim() === '');
-    if (i < 0) { if (foot < 0) throw new Error('ما بقى سطر فارغ بالقسم'); tab.insertRowBefore(first + foot); i = foot; } // امتلى: نضيف سطر فوق المجموع
+    if (i < 0) { // امتلى: نضيف سطر فوق المجموع، ياخذ تنسيق السطر اللي فوكه، ونمد معادلات المجموع
+      if (foot < 0) throw new Error('ما بقى سطر فارغ بالقسم');
+      const last = first + foot - 1; tab.insertRowAfter(last);
+      const W = tab.getMaxColumns();
+      tab.getRange(last, 1, 1, W).copyTo(tab.getRange(last + 1, 1, 1, W), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      const fr = tab.getRange(last + 2, 1, 1, W), fs = fr.getFormulas()[0]; let ch = false;
+      const nf = fs.map(f => { if (!f) return f; const g = f.replace(/([A-Z]+)(\d+):\1(\d+)/g, (m, c, a, z) => Number(z) === last ? c + a + ':' + c + (last + 1) : m); if (g !== f) ch = true; return g; });
+      if (ch) nf.forEach((f, k) => { if (f && f !== fs[k]) tab.getRange(last + 2, k + 1).setFormula(f); });
+      i = foot;
+    }
     const rowNo = first + i;
     tab.getRange(rowNo, b.col, 1, 3).setValues([[d.client || d.company, date, Number(d.paidK) || 0]]);
     U.money = { id: moneyId, tab: tab.getName(), row: rowNo, col: b.col, name: String(d.client || d.company) };
@@ -799,12 +808,15 @@ function receiptsDay_(p) {
   const want = parts[1] + '/' + parts[2];
   const rows = tab.getMaxRows(); const out = [];
   Object.keys(BLOCKS).forEach(k => {
-    const b = BLOCKS[k]; const v = tab.getRange(1, b.col, rows, 3).getDisplayValues(); const raw = tab.getRange(1, b.col + 2, rows, 1).getValues();
+    const b = BLOCKS[k]; const v = tab.getRange(1, b.col, rows, 3).getDisplayValues(); const raw = tab.getRange(1, b.col + 1, rows, 2).getValues();
     for (let i = 2; i < v.length; i++) {
       if (String(v[i][0]).indexOf('المجموع') >= 0) break;
-      const dt = String(v[i][1]).trim().replace(/\\/g, '/'); const m = dt.match(/(\d+)\s*\/\s*(\d+)/);
-      if (!m || Number(m[1]) + '/' + Number(m[2]) !== want) continue;
-      out.push({ br: b.short, name: String(v[i][0]).trim(), paidK: Number(raw[i][0]) || num_(v[i][2]), row: i + 1 });
+      // التاريخ بأي صيغة: تاريخ حقيقي، أو 12/19، أو 2026/12/19
+      let md = ''; const rd = raw[i][0];
+      if (rd instanceof Date) md = (rd.getMonth() + 1) + '/' + rd.getDate();
+      else { const m = String(v[i][1]).trim().replace(/\\/g, '/').match(/(\d+)\s*\/\s*(\d+)\s*$/); if (m) md = Number(m[1]) + '/' + Number(m[2]); }
+      if (md !== want) continue;
+      out.push({ br: b.short, name: String(v[i][0]).trim(), paidK: Number(raw[i][1]) || num_(v[i][2]), row: i + 1 });
     }
   });
   // تفاصيل الفاتورة من سجل الوصولات

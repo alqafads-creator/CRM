@@ -208,7 +208,16 @@ function saveReceipt_(d, role) {
     const seqs = tab.getRange(first, 1, count, 1).getDisplayValues();
     const foot = block.findIndex(r => /المجموع/.test(r[0])); // سطر «المجموع الكلي» بأسفل التبويب
     let i = block.findIndex((r, k) => (foot < 0 || k < foot) && r[0].trim() === '' && r[2].trim() === '');
-    if (i < 0) { if (foot < 0) throw new Error('ما بقى سطر فارغ بالقسم'); tab.insertRowBefore(first + foot); i = foot; } // امتلى: نضيف سطر فوق المجموع
+    if (i < 0) { // امتلى: نضيف سطر فوق المجموع، ياخذ تنسيق السطر اللي فوكه، ونمد معادلات المجموع
+      if (foot < 0) throw new Error('ما بقى سطر فارغ بالقسم');
+      const last = first + foot - 1; tab.insertRowAfter(last);
+      const W = tab.getMaxColumns();
+      tab.getRange(last, 1, 1, W).copyTo(tab.getRange(last + 1, 1, 1, W), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      const fr = tab.getRange(last + 2, 1, 1, W), fs = fr.getFormulas()[0]; let ch = false;
+      const nf = fs.map(f => { if (!f) return f; const g = f.replace(/([A-Z]+)(\d+):\1(\d+)/g, (m, c, a, z) => Number(z) === last ? c + a + ':' + c + (last + 1) : m); if (g !== f) ch = true; return g; });
+      if (ch) nf.forEach((f, k) => { if (f && f !== fs[k]) tab.getRange(last + 2, k + 1).setFormula(f); });
+      i = foot;
+    }
     const rowNo = first + i;
     tab.getRange(rowNo, b.col, 1, 3).setValues([[d.client || d.company, date, Number(d.paidK) || 0]]);
     U.money = { id: moneyId, tab: tab.getName(), row: rowNo, col: b.col, name: String(d.client || d.company) };
