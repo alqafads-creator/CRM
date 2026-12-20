@@ -453,7 +453,20 @@ body.fsm{overflow:hidden}
 <section class="view" id="v-newcl" hidden>
 <div class="cl">
 <style>
-.tdl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tdl{display:flex;flex-direction:column;gap:8px}
+.jt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.jt div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}.jt span{display:block;font-size:13px;color:var(--mute)}.jt b{font-size:24px;line-height:1.2}
+.jt div.hi{background:var(--navy);border-color:var(--navy);color:#fff}.jt div.hi span{color:#C9C2DA}.jt small{display:block;font-size:12px;color:var(--mute)}.jt div.hi small{color:#C9C2DA}.jt div.z b{color:var(--mute)}
+.jc{background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--jc,#888);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.jc>header{display:flex;justify-content:space-between;align-items:center;gap:8px}.jc>header span{font-weight:700}.jc>header em{font-style:normal;font-size:13px;color:var(--mute);margin-inline-start:auto}
+.jc>header b{min-width:2em;text-align:center;padding:1px 10px;border-radius:999px;background:var(--field);font-size:15px}
+.jcs{display:flex;flex-wrap:wrap;gap:6px}.jcs a{background:var(--field);border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer;color:inherit;text-decoration:none;border:1px solid transparent}
+.jcs a:hover,.jcs a:focus-visible{border-color:var(--jc,#888)}.jcs a small{color:var(--mute);margin-inline-start:6px;font-size:12px}
+.jz{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);padding:2px 4px}
+.tdl .tdr.jc{display:flex;padding:10px 14px;border-top:1px solid var(--line);font-size:15px;align-items:stretch}
+.tdl .jc>header span,.tdl .jc>header em{white-space:nowrap}.tdl .jc>header b{font-size:15px}
+.tdl .jcs a{border:1px solid transparent;border-bottom:1px solid transparent;white-space:nowrap}.tdl .jcs a:hover{color:inherit}
+.jc+.tdx{margin-top:-10px;border:1px solid var(--line);border-top:1px dashed var(--line);border-radius:0 0 12px 12px}
 .tdr{display:grid;grid-template-columns:9.5em 3em minmax(0,1fr);gap:12px;align-items:baseline;padding:12px 16px;border-top:1px solid var(--line);font-size:15px}
 .tdr:first-child{border-top:0}.tdr>span{font-weight:600}.tdr>b{font-size:22px;text-align:center}
 .tdr.sumr{background:var(--navy);color:#fff}.tdr.sumr>p{color:#C9C2DA}
@@ -478,7 +491,7 @@ body.fsm{overflow:hidden}
 <label class="f">المبلغ (بالألف)<input class="in" id="expAmt" inputmode="decimal" placeholder="20" style="max-width:110px" required></label>
 <button class="btn" type="submit" id="expGo">حفظ</button><p class="msg" id="expMsg" role="status" style="margin:0;width:100%"></p></form></div></div>
 <div style="display:flex;flex-direction:column;gap:10px">
-<div class="dhead"><div><h1 style="margin:0;font-size:28px">جرد اليوم</h1><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="tdSub"></p></div>
+<div class="dhead"><div><h1 style="margin:0;font-size:28px">جرد المتابعة</h1><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="tdSub"></p></div>
 <label class="f" style="min-width:150px">اليوم<select class="in" id="tdDay"></select></label></div>
 <div class="tdl" id="tdList"><div class="empty">جاري التحميل…</div></div>
 </div>
@@ -1541,6 +1554,22 @@ function showDayChange(r, c, d, isRen){
   r.after(x);
 }
 
+// ---------- شكل الجردين: مربعات فوك + كروت ملونة ----------
+function jTiles(box, tiles){ const g = document.createElement('div'); g.className = 'jt';
+  tiles.forEach(([l, v, cls, sm]) => { const t = document.createElement('div'); if (cls) t.className = cls; t.append(Object.assign(document.createElement('span'), {textContent: l}), Object.assign(document.createElement('b'), {textContent: v})); if (sm) t.append(Object.assign(document.createElement('small'), {textContent: sm})); g.append(t); });
+  box.append(g); }
+function jCard(box, label, color, list, nameOf, subOf, onShow, extra){
+  const r = document.createElement('div'); r.className = 'jc tdr'; r.style.setProperty('--jc', color);
+  const h = document.createElement('header'); h.append(Object.assign(document.createElement('span'), {textContent: label}));
+  if (extra) h.append(Object.assign(document.createElement('em'), {textContent: extra}));
+  h.append(Object.assign(document.createElement('b'), {textContent: list.length})); r.append(h);
+  const cs = document.createElement('div'); cs.className = 'jcs';
+  list.forEach(x => { const a = document.createElement('a'); a.tabIndex = 0; a.setAttribute('role', 'button'); a.textContent = nameOf(x); const sub = subOf && subOf(x); if (sub) a.append(Object.assign(document.createElement('small'), {textContent: sub}));
+    const show = () => onShow(r, x); a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } }); cs.append(a); });
+  r.append(cs); box.append(r); return r; }
+function jEmpty(box, names){ if (!names.length) return; const z = document.createElement('div'); z.className = 'jz'; names.forEach(n => z.append(Object.assign(document.createElement('span'), {textContent: n + ': 0'}))); box.append(z); }
+const JCOL = {'اونلاين': '#2FA57A', 'زيونة': '#B05E2D', 'المنصور': '#5B7BD5', 'بدون فرع': '#878787', 'تجديد اشتراك': '#7F77DD', 'تعديل نوع العمل': '#BA7517'};
+
 // ---------- جرد الوصولات لليوم المختار ----------
 let rcSeq = 0;
 async function loadReceiptsDay(){
@@ -1554,20 +1583,11 @@ async function loadReceiptsDay(){
     const paid = list.filter(x => !x.free);
     const sum = paid.reduce((a, x) => a + x.paidK, 0);
     txt($('rcSub'), 'يوم ' + FM + '/' + d + ' – من شيت خاص جدا' + (d >= 28 ? ' (تبويب الشهر الجاي)' : ''));
-    const row = (label, arr, cls, extra) => {
-      const r = document.createElement('div'); r.className = 'tdr' + (cls ? ' ' + cls : '');
-      r.append(Object.assign(document.createElement('span'), {textContent: label}), Object.assign(document.createElement('b'), {textContent: arr.length}));
-      const pp = document.createElement('p');
-      if (extra) pp.textContent = extra;
-      else if (!arr.length) { pp.className = 'z'; pp.textContent = '—'; }
-      else { const t = document.createElement('small'); t.style.cssText = 'display:block;color:var(--mute)'; t.textContent = 'المبلغ: ' + fmt(arr.reduce((a, x) => a + x.paidK, 0)); 
-        arr.forEach((x, i) => { if (i) pp.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.setAttribute('role', 'button'); a.textContent = (x.inv && (x.inv.client || x.inv.company)) || x.name || '—';
-          const show = () => showInvoice(r, x); a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); pp.append(a); });
-        if (arr.some(x => x.paidK)) pp.append(t); }
-      r.append(pp); box.append(r);
-    };
-    row('عدد الوصولات الكلي', paid, 'sumr', 'المبلغ الواصل: ' + fmt(sum));
-    [['اونلاين', 'اونلاين'], ['زيونة', 'زيونة'], ['المنصور', 'منصور']].forEach(([n, k]) => row('وصولات ' + n, paid.filter(x => x.br === k)));
+    const brs = [['اونلاين', 'اونلاين'], ['زيونة', 'زيونة'], ['المنصور', 'منصور']].map(([n, k]) => [n, paid.filter(x => x.br === k)]);
+    jTiles(box, [['عدد الوصولات', paid.length, 'hi'], ['المبلغ الواصل', fmt(sum), 'hi']].concat(brs.map(([n, a]) => [n, a.length, a.length ? '' : 'z', a.length ? fmt(a.reduce((t, x) => t + x.paidK, 0)) : ''])));
+    const k1 = (n) => (Math.round(n * 1000)).toLocaleString('en-US');
+    brs.filter(([, a]) => a.length).forEach(([n, a]) => jCard(box, 'وصولات ' + n, JCOL[n], a, x => (x.inv && (x.inv.client || x.inv.company)) || x.name || '—', x => x.paidK ? k1(x.paidK) : '', showInvoice, fmt(a.reduce((t, x) => t + x.paidK, 0))));
+    jEmpty(box, brs.filter(([, a]) => !a.length).map(([n]) => 'وصولات ' + n));
   } catch (e) { if (my === rcSeq) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); } }
 }
 function showInvoice(r, x){
@@ -1621,19 +1641,10 @@ function renderToday(){
   const groups = [['اونلاين', fresh.filter(c => c.br === 'اونلاين')], ['زيونة', fresh.filter(c => c.br === 'زيونة')], ['المنصور', fresh.filter(c => c.br === 'منصور')]];
   const other = fresh.filter(c => !['اونلاين', 'زيونة', 'منصور'].includes(c.br)); if (other.length) groups.push(['بدون فرع', other]);
   groups.push(['تجديد اشتراك', ren]); groups.push(['تعديل نوع العمل', edt]);
-  const row = (label, n, list, cls) => {
-    const r = document.createElement('div'); r.className = 'tdr' + (cls ? ' ' + cls : '');
-    r.append(Object.assign(document.createElement('span'), {textContent: label}), Object.assign(document.createElement('b'), {textContent: n}));
-    const p = document.createElement('p');
-    if (list === null) p.textContent = 'جدد: ' + fresh.length + ' · قدامى (تجديد أو تعديل): ' + (ren.length + edt.length);
-    else if (!list.length) { p.className = 'z'; p.textContent = '—'; }
-    else list.forEach((c, i) => { if (i) p.append(' + '); const a = document.createElement('a'); a.tabIndex = 0; a.textContent = c.cl || c.co; a.title = [c.co, c.sec || c.staff].filter(Boolean).join(' · ');
-      const show = () => showDayChange(r, c, d, renSet.has(c)); a.setAttribute('role', 'button');
-      a.addEventListener('click', show); a.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(); }); p.append(a); });
-    r.append(p); box.append(r);
-  };
-  row('المجموع', fresh.length + ren.length + edt.length, null, 'sumr');
-  groups.forEach(([n, list]) => row(/^(تجديد|تعديل)/.test(n) ? n : 'جدد ' + n, list.length, list));
+  jTiles(box, [['المجموع', fresh.length + ren.length + edt.length, 'hi', 'جدد ' + fresh.length + ' · قدامى ' + (ren.length + edt.length)], ['جدد', fresh.length, fresh.length ? '' : 'z'], ['تجديد اشتراك', ren.length, ren.length ? '' : 'z'], ['تعديل نوع العمل', edt.length, edt.length ? '' : 'z']]);
+  const lab = (n) => /^(تجديد|تعديل)/.test(n) ? n : 'جدد ' + n;
+  groups.filter(([, l]) => l.length).forEach(([n, list]) => { const r = jCard(box, lab(n), JCOL[n] || '#878787', list, c => c.cl || c.co, null, (rr, c) => showDayChange(rr, c, d, renSet.has(c))); });
+  jEmpty(box, groups.filter(([, l]) => !l.length).map(([n]) => lab(n)));
 }
 function initDaily(){
   if (!$('dGrid')) return; renderDaily();
