@@ -158,6 +158,21 @@ function accRequest_(p, me) {
   PropertiesService.getScriptProperties().setProperty('pr_accreqs', JSON.stringify(L.slice(0, 300)));
   return accList_();
 }
+// إلغاء طلب ما وافق عليه العميل بعد (الموافق عليه ما ينلغى من هنا)
+function pageCancel_(p) {
+  const id = String(p.id || '').replace(/\D/g, ''); const L = pageReqs_(), x = L.find(r => r.id === id); if (!x) throw new Error('الطلب مو موجود');
+  if (pagesList_().find(r => r.id === id && r.ok)) throw new Error('العميل وافق على هذي الصفحة، ما ينلغى الطلب من هنا');
+  try { write_([{ method: 'DELETE', url: BM_ID + '/client_pages', body: { page_id: id } }]); } catch (e) { if (!/does not exist|not found|nonexisting|#100/i.test(e.message)) throw e; }
+  PropertiesService.getScriptProperties().setProperty('pr_pages', JSON.stringify(L.filter(r => r.id !== id)));
+  return pagesList_();
+}
+function accCancel_(p) {
+  const n = String(p.id || '').replace(/\D/g, ''), id = 'act_' + n; const L = accReqs_(); if (!L.find(r => r.id === id)) throw new Error('الطلب مو موجود');
+  if (accList_().find(r => r.id === id && r.ok)) throw new Error('العميل وافق على هذا الحساب، ما ينلغى الطلب من هنا');
+  try { write_([{ method: 'DELETE', url: BM_ID + '/client_ad_accounts', body: { adaccount_id: id } }]); } catch (e) { if (!/does not exist|not found|nonexisting|#100/i.test(e.message)) throw e; }
+  PropertiesService.getScriptProperties().setProperty('pr_accreqs', JSON.stringify(L.filter(r => r.id !== id)));
+  return accList_();
+}
 function accList_() {
   const L = accReqs_(); if (!L.length) return [];
   const have = {}; accounts_(true).forEach(a => have[a.id] = a.name);
@@ -310,6 +325,8 @@ function doPost(e) {
     if (req.action === 'accReqs') return out_({ ok: true, list: accList_() });
     if (req.action === 'accReq') return out_({ ok: true, list: accRequest_(req, me) });
     if (req.action === 'pages') { const pg = pagesList_(); let n = ''; try { const la = JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_lastassign') || '{}'); n = (la.bad || []).join(' · '); } catch (e) {} return out_({ ok: true, pages: pg, note: n }); }
+    if (req.action === 'pageCancel') return out_({ ok: true, pages: pageCancel_(req) });
+    if (req.action === 'accCancel') return out_({ ok: true, list: accCancel_(req) });
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
     if (req.action === 'accounts') return out_({ ok: true, accounts: accounts_() });
     return out_({ ok: false, error: 'عملية غير معروفة' });
