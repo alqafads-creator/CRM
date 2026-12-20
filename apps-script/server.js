@@ -98,6 +98,7 @@ function doPost(e) {
     if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
+    if (a === 'followMove') { need_(role, 'admin'); return out_({ ok: true, result: followMove_(p, who.name) }); }
     if (a === 'followDel' || a === 'followColor') { need_(role, 'admin'); return out_({ ok: true, result: followEdit_(a, p) }); }
     if (a === 'saveRow') {
       if (FOLLOW_LIMIT[who.name]) throw new Error('تعديل بيانات العميل مو ضمن صلاحيتچ');
@@ -1846,6 +1847,32 @@ function cashReport_(p) {
 
 // ---- حذف سطر عميل نهائياً أو تلوين السطر كامل (المدير بس) ----
 const ROW_COLORS = { white: '#ffffff', yellow: '#ffff00', red: '#ff0000' };
+// نقل عميل من قسم موظفة لقسم موظفة ثانية (السطر كله ويا لونه ومتابعاته)
+function followMove_(p, by) {
+  const to = String(p.to || '').trim(); if (!to) throw new Error('اختار الموظفة');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+    const row = Number(p.row); if (!(row >= lay_(sh).first) || row > sh.getLastRow()) throw new Error('السطر مو موجود');
+    const v = sh.getRange(1, 1, sh.getLastRow(), 8).getDisplayValues();
+    const cur = v[row - 1];
+    if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
+    if (isHdr_(cur)) throw new Error('هذا سطر قسم، ما ينتقل');
+    let from = ''; for (let k = row - 2; k >= 0; k--) if (isHdr_(v[k])) { from = String(v[k][4]).replace('ترويج', '').trim(); break; }
+    const h = v.findIndex(r => isHdr_(r) && hdrDept_(r[4]) === 'promo' && String(r[4]).includes(to));
+    if (h < 0) throw new Error('ما لكيت قسم «' + to + ' ترويج» بشيت المتابعة');
+    if (from === to) throw new Error('العميل أصلاً بقسم ' + to);
+    let last = h; for (let k = h + 1; k < v.length; k++) { if (isHdr_(v[k])) break; if (k !== row - 1 && v[k].slice(0, 7).some(x => String(x).trim())) last = k; }
+    const dest = last + 2; // يصير بعد آخر عميل بالقسم
+    sh.moveRows(sh.getRange(row, 1, 1, sh.getMaxColumns()), dest); SpreadsheetApp.flush();
+    const nr = row < dest ? dest - 1 : dest;
+    sh.getRange(nr, 7).setValue(to);
+    const f = followInfo_(), now = new Date();
+    if (Number(fmt_(now, 'M')) === f.m) { const cell = sh.getRange(nr, dayCol_(sh, Number(fmt_(now, 'd')))); const old = String(cell.getDisplayValue() || '').trim(); const tag = 'نقل من ' + (from || '؟') + ' إلى ' + to;
+      cell.setValue(old ? old + ' \\ ' + tag : tag); }
+    return { row: nr, from: from, to: to };
+  } finally { lock.releaseLock(); }
+}
 function followEdit_(a, p) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {

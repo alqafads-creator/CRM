@@ -263,6 +263,7 @@ body.fsm{overflow:hidden}
 <button type="button" class="rc" data-c="white" title="أبيض" aria-label="لون أبيض" style="background:#fff"></button>
 <button type="button" class="rc" data-c="yellow" title="أصفر" aria-label="لون أصفر" style="background:#ffff00"></button>
 <button type="button" class="rc" data-c="red" title="أحمر" aria-label="لون أحمر" style="background:#ff0000"></button>
+<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">نقل لموظفة<select class="in" id="dMvTo" style="min-height:34px;padding:4px 8px"></select></label><button type="button" id="dMv" class="btn ghost">نقل</button>
 <button type="button" id="dDel" class="btn ghost" style="margin-inline-start:auto;color:#C62828;border-color:#C62828">🗑 حذف العميل</button>
 <style>#dBoss .rc{width:30px;height:30px;border-radius:8px;border:2px solid #222;cursor:pointer;padding:0;min-height:0}#dBoss .rc:hover{transform:scale(1.1)}</style>
 </div>
@@ -2719,6 +2720,16 @@ document.addEventListener('DOMContentLoaded', () => {
       c.rgb = {white: [1, 1, 1], yellow: [1, 1, 0], red: [1, 0, 0]}[b.dataset.c]; c.handed = false; renderClients(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'تغيّر لون السطر ✓'; }
     catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
     finally { busy = false; } }));
+  const mvs = $('dMvTo'); Object.keys(DEPTS).filter(n => DEPTS[n] === 'الترويج').forEach(n => mvs.append(new Option(n, n)));
+  $('dMv').addEventListener('click', async () => {
+    const c = cur, to = mvs.value; if (!c || busy || !to) return;
+    if (!confirm('تنقل «' + (c.co || c.cl || '') + '» لقسم ' + to + '؟\nالسطر ينتقل ويا لونه ومتابعاته.')) return;
+    busy = true; $('dMv').disabled = true;
+    try { const r = (await api('followMove', {row: c.row, co: c.co, ph: c.ph, to})).result;
+      $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'انتقل من ' + (r.from || '؟') + ' إلى ' + r.to + ' ✓';
+      clLoaded = false; setTimeout(() => { closeDr(); loadClients(); }, 900); }
+    catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
+    finally { busy = false; $('dMv').disabled = false; } });
   $('dDel').addEventListener('click', async () => {
     const c = cur; if (!c || busy) return;
     if (!confirm('تحذف «' + (c.co || '') + ' · ' + (c.cl || '') + '» من شيت المتابعة نهائياً؟\nما يرجع.')) return;
