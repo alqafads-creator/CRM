@@ -338,21 +338,7 @@ body.fsm{overflow:hidden}
 @media (max-width:640px){#v-accs .axg{grid-template-columns:1fr}}
 </style>
 <div class="cl"><div class="axp">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">🗂️ قسم الحسابات</h1><p>صفحات العملاء وحساباتهم الإعلانية بمدير أعمال «شركة قاف»</p></div></div>
-<div class="panel">
-<h2>📄 إضافة صفحة عميل</h2>
-<p class="hint" style="margin:0">حط رقم صفحة العميل واضغط «إرسال طلب». العميل يوصله إشعار من Meta يوافق عليه، وأول ما يوافق تصير الحالة ✅ هنا.</p>
-<label class="axf">رقم الصفحة أو رابطها<input id="axPgLink" placeholder="مثلاً 769673166221131" dir="ltr"></label>
-
-<div class="axrow"><button class="btn" id="axPgGo" type="button">📨 إرسال طلب</button><button class="btn ghost" id="axPgRf" type="button">🔄 تحديث الحالات</button><span class="mute" id="axPgMsg"></span></div>
-<div class="tw"><table class="acc"><thead><tr><th>الصفحة</th><th>رقم الصفحة</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="axPgTb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
-</div>
-<div class="panel">
-<h2>➕ إضافة حساب عميل</h2>
-<div class="axg"><label class="axf">اسم العميل<input id="axAName" placeholder="مثلاً: مطعم الورد"></label><label class="axf">رقم الحساب الإعلاني<input id="axAId" placeholder="act_123456789" dir="ltr"></label></div>
-<div class="axrow"><button class="btn" id="axAAdd" type="button">📨 إرسال طلب صلاحية</button><button class="btn ghost" id="axARf" type="button">🔄 تحديث الحالات</button><span class="hint" id="axAMsg">يوصل العميل طلب من Meta، ويوافق عليه بضغطة من تلفونه.</span></div>
-<div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>رقم الحساب</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="axATb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
-</div>
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">🗂️ قسم الحسابات</h1><p>العملاء المنتهي اشتراكهم وعندهم حساب إعلاني</p></div></div>
 <div class="panel">
 <h2>💡 اقتراحات للحذف</h2>
 <p class="hint" style="margin:0">العملاء الحمر بالمتابعة اللي إلهم حساب إعلاني، والحسابات الإعلانية اللي ما إلها أي شركة بالمتابعة. تنقرا مباشرة كل ما تفتح هذا القسم. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
@@ -1947,14 +1933,6 @@ function axClose(){ $('axOv').hidden = true; }
 const axSt = (ok) => ok ? '<span class="st g">✅ وافق</span>' : '<span class="st y">🕓 ينتظر موافقة العميل</span>';
 const axAt = (x) => { const d = new Date(x.at); return d.getDate() + '/' + (d.getMonth() + 1) + ' · ' + axEsc(x.by || ''); };
 const axEmpty = (n, t) => `<tr><td colspan="${n}" class="mute" style="text-align:center;padding:14px">${t}</td></tr>`;
-// الصفحات
-function axRenderPages(L){ const tb = $('axPgTb'); if (!L.length) { tb.innerHTML = axEmpty(5, 'ماكو طلبات بعد'); return; }
-  tb.innerHTML = L.map(p => `<tr><td><b>${axEsc(p.name || '—')}</b></td><td dir="ltr" style="text-align:right" class="mute">${axEsc(p.id)}</td><td>${axSt(p.ok)}</td><td class="mute">${axAt(p)}</td><td><a class="ed" href="https://www.facebook.com/${axEsc(p.id)}" target="_blank" rel="noopener" style="text-decoration:none">فتح الصفحة</a>${p.ok ? '' : ` <button type="button" class="ed" data-pgx="${axEsc(p.id)}" style="color:#C62828;border-color:#C62828">إلغاء الطلب</button>`}</td></tr>`).join(''); }
-async function axLoadPages(){ $('axPgMsg').textContent = '⏳'; const r = await axApi('pages'); $('axPgMsg').textContent = r && r.note ? '⚠️ ' + r.note : ''; if (r) axRenderPages(r.pages || []); }
-// الحسابات الإعلانية
-function axRenderReqs(L){ const tb = $('axATb'); if (!L.length) { tb.innerHTML = axEmpty(5, 'ماكو طلبات بعد'); return; }
-  tb.innerHTML = L.map(x => `<tr><td><b>${axEsc(x.name || x.metaName || '—')}</b>${x.metaName && x.metaName !== x.name ? '<div class="mute">' + axEsc(x.metaName) + '</div>' : ''}</td><td dir="ltr" style="text-align:right" class="mute">${axEsc(x.id)}</td><td>${axSt(x.ok)}</td><td class="mute">${axAt(x)}</td><td>${x.ok ? '' : `<button type="button" class="ed" data-acx="${axEsc(x.id)}" style="color:#C62828;border-color:#C62828">إلغاء الطلب</button>`}</td></tr>`).join(''); }
-async function axLoadReqs(){ $('axAMsg').textContent = '⏳'; const r = await axApi('accReqs'); $('axAMsg').textContent = ''; if (r) axRenderReqs(r.list || []); }
 // اقتراحات الحذف
 function axRenderSug(){
   const s = $('axSug'); s.textContent = '';
@@ -2021,28 +1999,8 @@ async function axRemove(c){
     $('axRdone').onclick = () => { mark(4, '✅'); setTimeout(() => { axClose(); axToast('🗑 انحذف العميل ' + c.co); }, 400); };
   };
 }
-function accsOpen(){ if (!accOK()) return; axLoadPages(); axLoadReqs(); axLoadEnds(); }
+function accsOpen(){ if (!accOK()) return; axLoadEnds(); }
 $('axOv').addEventListener('click', (e) => { if (e.target === $('axOv')) axClose(); });
-$('axPgTb').addEventListener('click', async (e) => { const b = e.target.closest('[data-pgx]'); if (!b || b.disabled) return;
-  if (!confirm('تلغي طلب الصفحة ' + b.dataset.pgx + '؟\nالعميل ما يكدر يوافق عليه بعد.')) return; b.disabled = true; b.textContent = '⏳';
-  const r = await axApi('pageCancel', {id: b.dataset.pgx}); if (r) { axRenderPages(r.pages || []); axToast('✅ انلغى طلب الصفحة'); } else { b.disabled = false; b.textContent = 'إلغاء الطلب'; } });
-$('axATb').addEventListener('click', async (e) => { const b = e.target.closest('[data-acx]'); if (!b || b.disabled) return;
-  if (!confirm('تلغي طلب الحساب ' + b.dataset.acx + '؟\nالعميل ما يكدر يوافق عليه بعد.')) return; b.disabled = true; b.textContent = '⏳';
-  const r = await axApi('accCancel', {id: b.dataset.acx}); if (r) { axRenderReqs(r.list || []); axToast('✅ انلغى طلب الحساب'); } else { b.disabled = false; b.textContent = 'إلغاء الطلب'; } });
-$('axPgRf').addEventListener('click', axLoadPages); $('axARf').addEventListener('click', axLoadReqs);
-$('axPgGo').addEventListener('click', async () => {
-  const v = $('axPgLink').value.trim(); if (!v) { axToast('حط رابط صفحة العميل'); return; }
-  $('axPgGo').disabled = true; $('axPgMsg').textContent = '⏳ جاري الإرسال…';
-  const r = await axApi('pageReq', {link: v}); $('axPgGo').disabled = false; $('axPgMsg').textContent = '';
-  if (r) { $('axPgLink').value = ''; axRenderPages(r.pages || []); axToast('📨 انرسل الطلب · ينتظر موافقة العميل'); }
-});
-$('axAAdd').addEventListener('click', async () => {
-  const n = $('axAName').value.trim(), id = $('axAId').value.trim().replace(/\s/g, '');
-  if (!/^(act_)?\d{6,}$/.test(id)) { axToast('اكتب رقم الحساب الإعلاني صح'); return; }
-  $('axAAdd').disabled = true; $('axAMsg').textContent = '⏳ جاري الإرسال…';
-  const r = await axApi('accReq', {id, name: n}); $('axAAdd').disabled = false; $('axAMsg').textContent = '';
-  if (r) { $('axAName').value = $('axAId').value = ''; axRenderReqs(r.list || []); axToast('📨 انرسل الطلب · ينتظر موافقة العميل'); }
-});
 
 function route(){
   const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att','#accs':'accs'})[location.hash] || 'home';
