@@ -90,6 +90,21 @@ function unshare_(link) {
   }
   throw new Error('رابط المشاركة ما انفتح. افتح الصفحة وانسخ رابطها من شريط العنوان، أو حط رقم الصفحة');
 }
+// «طلب رقم الصفحة»: يفتح صفحة فيسبوك العامة (الرابط اللي يلصقه المستخدم فقط) ويقرا منها رقم الصفحة واسمها
+function pageLookup_(link) {
+  link = unshare_(String(link || '').trim()); if (!link) throw new Error('الصق رابط صفحة العميل');
+  if (/^\d{6,}$/.test(link)) link = 'https://www.facebook.com/profile.php?id=' + link;
+  if (!/^https?:\/\//i.test(link)) link = 'https://www.facebook.com/' + link.replace(/^\/+/, '');
+  const u = link.replace(/^https?:\/\/(m|mbasic|web|ar-ar|ar)\.facebook\.com/i, 'https://www.facebook.com').replace(/^https?:\/\/facebook\.com/i, 'https://www.facebook.com');
+  if (!/^https:\/\/www\.facebook\.com\//i.test(u)) throw new Error('هذا مو رابط فيسبوك');
+  const r = UrlFetchApp.fetch(u, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36', 'Accept-Language': 'ar,en;q=0.8' } });
+  const h = r.getContentText() || '';
+  const m = h.match(/"associated_page_id":"(\d{6,})"/) || h.match(/"delegate_page_id":"(\d{6,})"/);
+  const t = (h.match(/<meta property="og:title" content="([^"]*)"/) || h.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
+  const name = t.replace(/&#x([0-9a-f]+);/gi, (x, c) => String.fromCodePoint(parseInt(c, 16))).replace(/&#(\d+);/g, (x, c) => String.fromCodePoint(Number(c))).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s*\|\s*Facebook\s*$/i, '').trim();
+  if (!m) throw new Error('ما لكيت رقم الصفحة بهذا الرابط. تأكد إنه رابط صفحة (مو حساب شخصي أو منشور)');
+  return { id: m[1], name: /^(Facebook|Log in|تسجيل الدخول)/i.test(name) ? '' : name };
+}
 function pageId_(link) {
   link = unshare_(String(link || '').trim());
   // رقم «الملف الشخصي» للصفحة (مثل 615…) ما يقبله Meta: نحوله لرقم الصفحة الحقيقي
@@ -324,6 +339,7 @@ function doPost(e) {
     if (req.action === 'accReqs') return out_({ ok: true, list: accList_() });
     if (req.action === 'accReq') return out_({ ok: true, list: accRequest_(req, me) });
     if (req.action === 'pages') { const pg = pagesList_(); let n = ''; try { const la = JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_lastassign') || '{}'); n = (la.bad || []).join(' · '); } catch (e) {} return out_({ ok: true, pages: pg, note: n }); }
+    if (req.action === 'pageLookup') return out_({ ok: true, page: pageLookup_(req.link) });
     if (req.action === 'pageCancel') return out_({ ok: true, pages: pageCancel_(req) });
     if (req.action === 'accCancel') return out_({ ok: true, list: accCancel_(req) });
     if (req.action === 'pageReq') return out_({ ok: true, pages: pageRequest_(req, me) });
