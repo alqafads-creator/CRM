@@ -1930,8 +1930,6 @@ async function axApi(action, extra){
   } catch (e) { axToast('⚠️ ما وصل للخادم · تأكد من الإنترنت'); return null; }
 }
 function axClose(){ $('axOv').hidden = true; }
-const axSt = (ok) => ok ? '<span class="st g">✅ وافق</span>' : '<span class="st y">🕓 ينتظر موافقة العميل</span>';
-const axAt = (x) => { const d = new Date(x.at); return d.getDate() + '/' + (d.getMonth() + 1) + ' · ' + axEsc(x.by || ''); };
 const axEmpty = (n, t) => `<tr><td colspan="${n}" class="mute" style="text-align:center;padding:14px">${t}</td></tr>`;
 // اقتراحات الحذف
 function axRenderSug(){
