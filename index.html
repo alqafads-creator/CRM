@@ -153,6 +153,8 @@ button,input,select{font:inherit;color:inherit}
 <div class="kpi"><span>فرع المنصور</span><b id="k-mansour">…</b><div class="bar"><i id="b-mansour" style="background:#5B7BD5;width:0"></i></div><small id="c-mansour"></small></div>
 <div class="kpi"><span>اونلاين (تحويلات)</span><b id="k-online">…</b><div class="bar"><i id="b-online" style="background:#2FA57A;width:0"></i></div><small id="c-online"></small></div>
 <div class="kpi"><span>الصرفيات</span><b id="k-exp">…</b><small>قاصة + بطاقة</small></div>
+<div class="kpi"><span>صافي القاصة</span><b id="k-ncash">…</b><small>وارد زيونة − صرفيات القاصة</small></div>
+<div class="kpi"><span>صافي البطاقة</span><b id="k-ncard">…</b><small>اونلاين + المنصور − صرفيات البطاقة والرواتب</small></div>
 </div>
 <div class="panel" id="lapP" hidden style="gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0" id="lapH">🔁 عملاء ما جددوا</h2><small style="color:var(--mute)">انتهى اشتراكهم من 7 أيام أو أكثر وما جددوا</small></div><div id="lapL" style="display:flex;flex-direction:column;gap:8px"></div></div>
 <style>.lapS{font-weight:800;font-size:14px;color:var(--brown,#B0602E);margin-top:6px}.lapR{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:start}.lapR.dn{opacity:.6}.lapR div{display:flex;flex-direction:column;gap:2px;min-width:0}.lapR small{color:var(--mute);font-size:13px}.lapR .acts2{display:flex;flex-direction:row;gap:6px;align-items:center}</style>
@@ -1214,7 +1216,7 @@ async function loadHome(){
   try {
     MONEY.id = await moneyIdOf(MONEY.y);
     const rows = ledger(values(await call('get_values', {spreadsheetId: MONEY.id, range: `'${MONEY.tab}'!A3:P400`})));
-    const sums = {}, counts = {}, list = []; let exp = 0;
+    const sums = {}, counts = {}, list = []; let exp = 0, expC = 0, expB = 0;
     for (const k in BLOCKS) { sums[k] = 0; counts[k] = 0; }
     rows.forEach((r, i) => {
       for (const k in BLOCKS) {
@@ -1223,12 +1225,14 @@ async function loadHome(){
         const dm = String(r[c[1]] || '').split('/').map(Number);
         if (name && amt) { sums[k] += amt; counts[k]++; const d = String(r[c[1]] || '').split('/').map(Number); list.push({k, name, date: String(r[c[1]] || ''), amt, ord: (d[0] || 0) * 100 + (d[1] || 0), i}); }
       }
-      exp += pnum(r[5]) + pnum(r[11]);
+      exp += pnum(r[5]) + pnum(r[11]); expC += pnum(r[5]); expB += pnum(r[11]);
     });
     const all = sums.zayouna + sums.mansour + sums.online, cnt = counts.zayouna + counts.mansour + counts.online;
     txt($('k-all'), fk(all)); txt($('k-allc'), cnt + ' وصل');
     for (const k in BLOCKS) { txt($('k-' + k), fk(sums[k])); txt($('c-' + k), counts[k] + ' وصل'); $('b-' + k).style.width = (all ? Math.round(sums[k] / all * 100) : 0) + '%'; }
     txt($('k-exp'), fk(exp));
+    const fkS = (k) => (k < 0 ? '−' : '') + fk(Math.abs(k));
+    txt($('k-ncash'), fkS(sums.zayouna - expC)); txt($('k-ncard'), fkS(sums.online + sums.mansour - expB));
     list.sort((a, b) => b.ord - a.ord || b.i - a.i);
     const box = $('last'); box.textContent = '';
     if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ماكو وصولات بعد.'}));
@@ -1244,7 +1248,7 @@ async function loadHome(){
     const rows = await followRows();
     const isHdr = (r) => r && !String(r[0] || '').trim() && !String(r[2] || '').trim() && String(r[4] || '').trim();
     const sec = []; let cur = null;
-    rows.forEach(r => { if (isHdr(r)) { cur = {name: String(r[4]).replace('ترويج', '').replace('البرمجة+الحسابات', 'البرمجة والحسابات').trim(), n: 0}; sec.push(cur); } else if (cur && r && String(r[0] || '').trim() && Number(String(r[5] || '').split(/[\\/]/)[0]) === FM) cur.n++; });
+    rows.forEach(r => { if (isHdr(r) && !/ترويج|البرمجة|الاستوديو/.test(String(r[4]))) { cur = null; return; } if (isHdr(r)) { cur = {name: String(r[4]).replace('ترويج', '').replace('البرمجة+الحسابات', 'البرمجة والحسابات').trim(), n: 0}; sec.push(cur); } else if (cur && r && String(r[0] || '').trim() && Number(String(r[5] || '').split(/[\\/]/)[0]) === FM) cur.n++; });
     const max = Math.max(1, ...sec.map(x => x.n)); const box = $('staffc'); box.textContent = '';
     sec.forEach(x => {
       const row = document.createElement('div'); row.className = 'srow';
