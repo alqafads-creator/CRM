@@ -52,6 +52,7 @@ function batch_(rel, tok) {
 // كتابة على Meta (تعديل/حذف) بطلب مجمّع واحد. ops: [{method:'POST'|'DELETE', url:'رقم?…', body:{…}}]
 function metaErr_(e) { // رسالة Meta كاملة: العنوان + التفاصيل + الرقم
   if (!e) return 'ما انحفظ';
+  if (/global id \d+ is not allowed/i.test(String(e.message || ''))) return 'هذا الرقم مال حساب شخصي مو صفحة. حط رابط صفحة العميل نفسها (الصفحة اللي بيها زر «متابعة» أو «إعجاب»)';
   const parts = [e.error_user_title, e.error_user_msg, e.message].filter((v, i, a) => v && a.indexOf(v) === i);
   return parts.join(' · ') + ' [' + (e.code || '') + (e.error_subcode ? '/' + e.error_subcode : '') + ']';
 }
