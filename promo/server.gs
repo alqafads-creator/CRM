@@ -52,7 +52,7 @@ function batch_(rel, tok) {
 // كتابة على Meta (تعديل/حذف) بطلب مجمّع واحد. ops: [{method:'POST'|'DELETE', url:'رقم?…', body:{…}}]
 function metaErr_(e) { // رسالة Meta كاملة: العنوان + التفاصيل + الرقم
   if (!e) return 'ما انحفظ';
-  if (/global id \d+ is not allowed/i.test(String(e.message || ''))) return 'هذا الرقم مال حساب شخصي مو صفحة. حط رابط صفحة العميل نفسها (الصفحة اللي بيها زر «متابعة» أو «إعجاب»)';
+  if (/global id \d+ is not allowed/i.test(String(e.message || ''))) return 'هذا مو رقم الصفحة (رقم ملف شخصي). افتح صفحة العميل واضغط زر «رقم الصفحة» بالمفضلة وحط الرقم اللي يطلع';
   const parts = [e.error_user_title, e.error_user_msg, e.message].filter((v, i, a) => v && a.indexOf(v) === i);
   return parts.join(' · ') + ' [' + (e.code || '') + (e.error_subcode ? '/' + e.error_subcode : '') + ']';
 }
@@ -93,15 +93,14 @@ function unshare_(link) {
 function pageId_(link) {
   link = unshare_(String(link || '').trim());
   // رقم «الملف الشخصي» للصفحة (مثل 615…) ما يقبله Meta: نحوله لرقم الصفحة الحقيقي
-  if (/^\d{6,}$/.test(link)) return pageIdFromHtml_('profile.php?id=' + link) || link;
-  { const q = link.match(/profile\.php\?(?:.*&)?id=(\d{6,})/); if (q) return pageIdFromHtml_('profile.php?id=' + q[1]) || q[1]; }
+  if (/^\d{6,}$/.test(link)) return link;
+  if (/profile\.php|\/people\//i.test(link)) throw new Error('هذا رابط ما بيه رقم الصفحة. افتح الصفحة واضغط زر «رقم الصفحة» بالمفضلة وحط الرقم هنا');
   let m = link.match(/[?&]id=(\d{6,})/); if (m) return m[1];
   m = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i); if (!m || /^(share|profile\.php|groups|people)$/i.test(m[1])) throw new Error('حط رابط الصفحة نفسها (مثل facebook.com/اسم-الصفحة) أو رقمها');
   m = link.match(/-(\d{6,})\/?$/); if (m) return m[1];
   const u = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i)[1];
   try { const j = batch_([encodeURIComponent(u) + '?fields=id'])[0]; if (j && j.id) return j.id; } catch (e) {}
-  const id = pageIdFromHtml_(u); if (id) return id;
-  throw new Error('ما كدرت أعرف رقم الصفحة من الرابط. افتح الصفحة ← «حول» ← «شفافية الصفحة» وانسخ «رقم الصفحة» (Page ID) وحطه بداله');
+  throw new Error('ما كدرت أعرف رقم الصفحة من الرابط. افتح الصفحة واضغط زر «رقم الصفحة» بالمفضلة وحط الرقم هنا');
 }
 function pageReqs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_pages') || '[]'); } catch (e) { return []; } }
 function pageRequest_(p, me) {
