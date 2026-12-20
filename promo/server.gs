@@ -62,6 +62,19 @@ function write_(ops, tok) {
 }
 // صورة المنشور للقطة الشاشة (تنجاب من هنا لأن المتصفح ما يسمح يرسم صور فيسبوك مباشرة)
 // ---- صفحات العملاء: نطلب صلاحية على الصفحة، والعميل يوافق من Meta ----
+// إذا Meta ما رجّع الرقم: نقرا صفحة فيسبوك العامة ونطلّع رقمها منها
+function pageIdFromHtml_(u) {
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
+  const pats = [/"pageID":"(\d{6,})"/, /fb:\/\/page\/\??(?:id=)?(\d{6,})/, /fb:\/\/profile\/(\d{6,})/, /"delegate_page_id":"(\d{6,})"/, /"page_id":"(\d{6,})"/, /"userID":"(\d{6,})"/, /"profile_owner":\{"id":"(\d{6,})"/];
+  for (const host of ['https://www.facebook.com/', 'https://m.facebook.com/']) {
+    try {
+      const r = UrlFetchApp.fetch(host + encodeURIComponent(u), { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9' } });
+      const h = r.getContentText() || '';
+      for (const re of pats) { const m = h.match(re); if (m && m[1] !== '0') return m[1]; }
+    } catch (e) {}
+  }
+  return '';
+}
 // روابط المشاركة (facebook.com/share/… أو fb.me) تتحول للرابط الحقيقي مال الصفحة
 function unshare_(link) {
   if (!/facebook\.com\/share\/|fb\.me\/|on\.fb\.me\//i.test(link)) return link;
@@ -81,8 +94,9 @@ function pageId_(link) {
   m = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i); if (!m || /^(share|profile\.php|groups|people)$/i.test(m[1])) throw new Error('حط رابط الصفحة نفسها (مثل facebook.com/اسم-الصفحة) أو رقمها');
   m = link.match(/-(\d{6,})\/?$/); if (m) return m[1];
   const u = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i)[1];
-  const j = batch_([encodeURIComponent(u) + '?fields=id'])[0]; if (!j || !j.id) throw new Error('ما كدرت أعرف رقم الصفحة من الرابط — حط رقم الصفحة (Page ID) بداله');
-  return j.id;
+  try { const j = batch_([encodeURIComponent(u) + '?fields=id'])[0]; if (j && j.id) return j.id; } catch (e) {}
+  const id = pageIdFromHtml_(u); if (id) return id;
+  throw new Error('ما كدرت أعرف رقم الصفحة من الرابط. افتح الصفحة ← «حول» ← «شفافية الصفحة» وانسخ «رقم الصفحة» (Page ID) وحطه بداله');
 }
 function pageReqs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('pr_pages') || '[]'); } catch (e) { return []; } }
 function pageRequest_(p, me) {
