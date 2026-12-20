@@ -340,15 +340,9 @@ body.fsm{overflow:hidden}
 <div class="cl"><div class="axp">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">🗂️ قسم الحسابات</h1><p>صفحات العملاء وحساباتهم الإعلانية بمدير أعمال «شركة قاف»</p></div></div>
 <div class="panel">
-<h2>🔎 طلب رقم الصفحة</h2>
-<p class="hint" style="margin:0">ابحث عن صفحة العميل بالفيس، انسخ رابطها والصقه هنا، واضغط «طلع الرقم».</p>
-<label class="axf">رابط صفحة العميل<input id="axLkLink" placeholder="https://www.facebook.com/…" dir="ltr"></label>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn" id="axLkGo">🔎 طلع الرقم</button><span id="axLkOut" style="font-size:15px"></span></div>
-</div>
-<div class="panel">
 <h2>📄 إضافة صفحة عميل</h2>
-<p class="hint" style="margin:0">حط رقم الصفحة (من «طلب رقم الصفحة» فوك) واضغط «إرسال طلب». العميل يوصله إشعار من Meta يوافق عليه، وأول ما يوافق تصير الحالة ✅ هنا.</p>
-<label class="axf">رقم الصفحة<input id="axPgLink" placeholder="مثلاً 769673166221131" dir="ltr"></label>
+<p class="hint" style="margin:0">حط رقم صفحة العميل واضغط «إرسال طلب». العميل يوصله إشعار من Meta يوافق عليه، وأول ما يوافق تصير الحالة ✅ هنا.</p>
+<label class="axf">رقم الصفحة أو رابطها<input id="axPgLink" placeholder="مثلاً 769673166221131" dir="ltr"></label>
 
 <div class="axrow"><button class="btn" id="axPgGo" type="button">📨 إرسال طلب</button><button class="btn ghost" id="axPgRf" type="button">🔄 تحديث الحالات</button><span class="mute" id="axPgMsg"></span></div>
 <div class="tw"><table class="acc"><thead><tr><th>الصفحة</th><th>رقم الصفحة</th><th>الحالة</th><th>انطلب</th><th></th></tr></thead><tbody id="axPgTb"><tr><td colspan="5" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
@@ -2035,16 +2029,6 @@ $('axPgTb').addEventListener('click', async (e) => { const b = e.target.closest(
 $('axATb').addEventListener('click', async (e) => { const b = e.target.closest('[data-acx]'); if (!b || b.disabled) return;
   if (!confirm('تلغي طلب الحساب ' + b.dataset.acx + '؟\nالعميل ما يكدر يوافق عليه بعد.')) return; b.disabled = true; b.textContent = '⏳';
   const r = await axApi('accCancel', {id: b.dataset.acx}); if (r) { axRenderReqs(r.list || []); axToast('✅ انلغى طلب الحساب'); } else { b.disabled = false; b.textContent = 'إلغاء الطلب'; } });
-$('axLkGo').addEventListener('click', async () => {
-  const v = $('axLkLink').value.trim(), o = $('axLkOut'); if (!v) { axToast('الصق رابط صفحة العميل'); return; }
-  $('axLkGo').disabled = true; o.textContent = '⏳';
-  const r = await axApi('pageLookup', {link: v}); $('axLkGo').disabled = false; o.textContent = '';
-  if (!r) return; const p = r.page;
-  const b = document.createElement('b'); b.dir = 'ltr'; b.textContent = p.id; b.style.cssText = 'font-size:18px;user-select:all';
-  const use = document.createElement('button'); use.type = 'button'; use.className = 'btn ghost'; use.textContent = '⬇️ حطه بإضافة الصفحة';
-  use.addEventListener('click', () => { $('axPgLink').value = p.id; $('axPgLink').focus(); axToast('✅ انحط الرقم · اضغط «إرسال طلب»'); });
-  o.append((p.name ? p.name + ' · ' : '') + 'رقم الصفحة: ', b, ' ', use);
-  try { navigator.clipboard.writeText(p.id); } catch (e) {} });
 $('axPgRf').addEventListener('click', axLoadPages); $('axARf').addEventListener('click', axLoadReqs);
 $('axPgGo').addEventListener('click', async () => {
   const v = $('axPgLink').value.trim(); if (!v) { axToast('حط رابط صفحة العميل'); return; }
