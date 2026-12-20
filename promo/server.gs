@@ -66,9 +66,10 @@ function write_(ops, tok) {
 function pageIdFromHtml_(u) {
   const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
   const pats = [/"pageID":"(\d{6,})"/, /fb:\/\/page\/\??(?:id=)?(\d{6,})/, /fb:\/\/profile\/(\d{6,})/, /"delegate_page_id":"(\d{6,})"/, /"page_id":"(\d{6,})"/, /"userID":"(\d{6,})"/, /"profile_owner":\{"id":"(\d{6,})"/];
-  for (const host of ['https://www.facebook.com/', 'https://m.facebook.com/']) {
+  // صفحة «إضافة الصفحة» العامة مال فيسبوك تحتوي رقم الصفحة (pageID) بدون تسجيل دخول
+  for (const url of ['https://www.facebook.com/plugins/page.php?href=' + encodeURIComponent('https://www.facebook.com/' + u), 'https://www.facebook.com/' + encodeURIComponent(u)]) {
     try {
-      const r = UrlFetchApp.fetch(host + encodeURIComponent(u), { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9' } });
+      const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': ua, 'Accept-Language': 'en-US,en;q=0.9' } });
       const h = r.getContentText() || '';
       for (const re of pats) { const m = h.match(re); if (m && m[1] !== '0') return m[1]; }
     } catch (e) {}
