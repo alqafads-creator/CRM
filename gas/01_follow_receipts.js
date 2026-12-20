@@ -246,7 +246,9 @@ function saveReceipt_(d, role) {
         U.followUpd = { row: row, co: String(d.followCo || ''), ph: String(d.phone || ''), prev: fs.getRange(row, 2, 1, 6).getValues()[0], prevBg: fs.getRange(row, 1).getBackground(), dayCol: dayCol_(fs, parts[2]), prevDay: fs.getRange(row, dayCol_(fs, parts[2])).getValue() };
         const oldWork = String(fs.getRange(row, 5).getDisplayValue() || '').trim();
         const newWork = mine.join(' + ');
-        const work = !newWork ? oldWork : (oldWork ? oldWork + ' + ' + newWork : newWork); // إضافة بدون حذف القديم
+        // إذا الوصل بيه ترويج جديد: الترويج القديم ينشال من نوع العمل، والباقي (تصميم، حساب…) يظل
+        const keep = PROMO_RE.test(newWork) ? oldWork.split(/\s*\+\s*/).filter(x => x && !PROMO_RE.test(x)).join(' + ') : oldWork;
+        const work = !newWork ? oldWork : (keep ? keep + ' + ' + newWork : newWork);
         fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, dt, deptStaff_(own, d.staff)]]);
         fs.getRange(row, 1, 1, cols_(fs)).setBackground(color);
         let note = '';
