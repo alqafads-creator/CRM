@@ -19,7 +19,10 @@
   .xm-lights i:nth-child(4n+1){background:#FF4D4D}.xm-lights i:nth-child(4n+2){background:#FFD84D;animation-delay:.4s}
   .xm-lights i:nth-child(4n+3){background:#4DFF88;animation-delay:.8s}.xm-lights i:nth-child(4n){background:#4DB8FF;animation-delay:1.2s}
   @keyframes xmb{0%,100%{opacity:1;filter:drop-shadow(0 0 4px currentColor)}50%{opacity:.35}}
-  #xm-snow{position:fixed;inset:0;pointer-events:none;z-index:60}
+  #xm-snow{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden;contain:strict}
+  #xm-snow i{position:absolute;top:-10px;border-radius:50%;background:rgba(190,215,240,.85);will-change:transform;animation:xms linear infinite}
+  #xm-snow.off i{animation-play-state:paused}
+  @keyframes xms{to{transform:translate3d(var(--dx),105vh,0)}}
   .login{background:linear-gradient(180deg,#0E3024,#123B2C)!important}
   @media (prefers-reduced-motion:reduce){.xm-lights i{animation:none}#xm-snow{display:none}}
   @media print{#xm-snow,.xm-lights,.xm-greet,.brand .hat{display:none!important}}`;
@@ -35,28 +38,20 @@
       side.insertAdjacentHTML('afterbegin', '<div class="xm-lights" aria-hidden="true">' + '<i></i>'.repeat(14) + '</div>');
       brand && brand.insertAdjacentHTML('afterend', '<div class="xm-greet">🎄 كل عام وانتم بخير · 2027 سعيدة ✨</div>');
     }
-    // snow(); — الثلج مطفي: يرسم بلا توقف ويثقّل التلفون
+    snow();
   }
 
+  // ثلج خفيف: حبات قليلة يحركها التلفون نفسه (بدون رسم مستمر)، ويوكف إذا الصفحة مخفية
   function snow() {
     if (document.getElementById('xm-snow') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const c = document.createElement('canvas'); c.id = 'xm-snow'; c.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(c);
-    const x = c.getContext('2d'); let W, H, flakes = [];
-    const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; };
-    size(); addEventListener('resize', size);
-    const n = Math.min(70, Math.round(innerWidth / 18));
-    for (let i = 0; i < n; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.6, s: .3 + Math.random() * .9, w: Math.random() * 6.28 });
-    (function tick() {
-      x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(190,215,240,.9)';
-      x.shadowColor = 'rgba(120,140,170,.5)'; x.shadowBlur = 2;
-      for (const f of flakes) {
-        f.y += f.s; f.w += .01; f.x += Math.sin(f.w) * .4;
-        if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
-        x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.28); x.fill();
-      }
-      requestAnimationFrame(tick);
-    })();
+    const box = document.createElement('div'); box.id = 'xm-snow'; box.setAttribute('aria-hidden', 'true');
+    const n = innerWidth < 700 ? 10 : 20; let h = '';
+    for (let i = 0; i < n; i++) {
+      const sz = (4 + Math.random() * 4).toFixed(1), dur = (9 + Math.random() * 9).toFixed(1), del = (-Math.random() * 18).toFixed(1);
+      h += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + sz + 'px;height:' + sz + 'px;animation-duration:' + dur + 's;animation-delay:' + del + 's;--dx:' + Math.round(Math.random() * 60 - 30) + 'px"></i>';
+    }
+    box.innerHTML = h; document.body.appendChild(box);
+    document.addEventListener('visibilitychange', () => box.classList.toggle('off', document.hidden));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decorate); else decorate();
