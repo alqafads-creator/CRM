@@ -740,10 +740,49 @@ function salaryAdd_(p) {
     if (!tab) throw new Error('ما لكيت تبويب شهر ' + month + ' بملف ' + s.n + '. سوّي التبويب الجديد وارجع جرب. ما انحفظ شي.');
     let r = readSlip_(tab, s.base);
     if (!r.hasBase) throw new Error('الراتب الأساسي مو مكتوب بشريط ' + s.n + ' (خانة المجموع الكلي للراتب). اكتبه أول. ما انحفظ شي.');
+    const canon = MERGE_TYPE_(type);
+    if (canon) { // تجديد/تطوير/برمجة/تاركت: سطر واحد بالشهر، الإضافة تنجمع على الموجود وتاريخه يصير اليوم
+      mergeSlip_(tab, s); r = readSlip_(tab, s.base);
+      const it = r.items.find(x => MERGE_TYPE_(x.type) === canon);
+      if (it) {
+        const why = [String(it.reason || '').trim(), String(p.reason || '').trim()].filter(String).filter((x, i, a) => a.indexOf(x) === i).join('، ');
+        tab.getRange(it.row, 2, 1, 5).setValues([[canon, cnt_(it.count) + (num_(p.count) || 1), fmt_(new Date(), 'M/d'), it.amount + amount, why]]);
+        return finishSlip_(s, tab, year, month);
+      }
+    }
     if (!r.free) throw new Error('شريط ' + s.n + ' مليان، ماكو سطر فارغ. ما انحفظ شي.');
-    tab.getRange(r.free, 2, 1, 5).setValues([[type, p.count || 1, String(p.date || ''), amount, String(p.reason || '')]]);
+    tab.getRange(r.free, 2, 1, 5).setValues([[canon || type, p.count || 1, canon ? fmt_(new Date(), 'M/d') : String(p.date || ''), amount, String(p.reason || '')]]);
     return finishSlip_(s, tab, year, month);
   } finally { lock.releaseLock(); }
+}
+// الأنواع اللي تنجمع بسطر واحد («عمولة» القديمة = تاركت)
+const MERGE_TYPE_ = (t) => { t = String(t || '').trim(); if (/^عمول/.test(t) || /^تارك/.test(t)) return 'تاركت'; return ['تجديد', 'تطوير', 'برمجة'].indexOf(t) >= 0 ? t : ''; };
+const cnt_ = (c) => num_(c) || 1;
+// يجمع الأسطر المكررة لنفس النوع بسطر واحد (العدد والمبلغ ينجمعون، التاريخ آخر واحد)
+function mergeSlip_(tab, s) {
+  const r = readSlip_(tab, s.base); const g = {};
+  r.items.forEach(it => { const c = MERGE_TYPE_(it.type); if (c) (g[c] = g[c] || []).push(it); });
+  let ch = false;
+  Object.keys(g).forEach(c => {
+    const a = g[c]; if (a.length < 2 && a[0].type === c) return;
+    const why = a.map(x => String(x.reason || '').trim()).filter(String).filter((x, i, b) => b.indexOf(x) === i).join('، ');
+    const date = a.map(x => String(x.date || '').trim()).filter(String).pop() || '';
+    tab.getRange(a[0].row, 2, 1, 5).setValues([[c, a.reduce((t, x) => t + cnt_(x.count), 0), date, a.reduce((t, x) => t + x.amount, 0), why]]);
+    a.slice(1).forEach(x => tab.getRange(x.row, 2, 1, 5).clearContent()); ch = true;
+  });
+  if (ch) SpreadsheetApp.flush();
+  return ch;
+}
+// مرة وحدة: جمع المكرر بشرائط الشهر الحالي لكل الموظفين
+function slipMergeOnce_() {
+  const pr = PropertiesService.getScriptProperties(); if (pr.getProperty('slip_merge_v1')) return 'done';
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const out = [];
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return 'busy';
+  try {
+    staffList_().filter(x => x.id).forEach(s => { try { const tab = slipTab_(SpreadsheetApp.openById(s.id), fm.m, false); if (tab && mergeSlip_(tab, s)) { finishSlip_(s, tab, fm.y, fm.m); out.push(s.n); } } catch (e) { out.push(s.n + ': ' + (e.message || e)); } });
+  } finally { lock.releaseLock(); }
+  pr.setProperty('slip_merge_v1', fmt_(new Date(), 'yyyy-MM-dd HH:mm') + ' ' + out.join(' | '));
+  return out;
 }
 function finishSlip_(s, tab, year, month) {
   SpreadsheetApp.flush();
@@ -1482,7 +1521,7 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { slipMergeOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 25 * 60000; // المؤقت كل ١٠ دقايق
 // ---- نسخة احتياطية كل جمعة: خاص جدا (هالسنة + الجاية) + المتابعة + ادارة المهام ← مجلد «نسخ قاف الاحتياطية» بـ Drive. نخلي آخر 8 جمع ----
 const BK_DIR = 'نسخ قاف الاحتياطية';
