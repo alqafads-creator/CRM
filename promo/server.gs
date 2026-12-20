@@ -62,8 +62,21 @@ function write_(ops, tok) {
 }
 // صورة المنشور للقطة الشاشة (تنجاب من هنا لأن المتصفح ما يسمح يرسم صور فيسبوك مباشرة)
 // ---- صفحات العملاء: نطلب صلاحية على الصفحة، والعميل يوافق من Meta ----
+// روابط المشاركة (facebook.com/share/… أو fb.me) تتحول للرابط الحقيقي مال الصفحة
+function unshare_(link) {
+  if (!/facebook\.com\/share\/|fb\.me\/|on\.fb\.me\//i.test(link)) return link;
+  let u = /^https?:/i.test(link) ? link : 'https://' + link;
+  for (let i = 0; i < 5; i++) {
+    let r; try { r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36' } }); } catch (e) { break; }
+    const h = r.getAllHeaders(), loc = h.Location || h.location; if (!loc) break;
+    u = String(Array.isArray(loc) ? loc[0] : loc); if (/^\//.test(u)) u = 'https://www.facebook.com' + u;
+    const nx = u.match(/[?&]next=([^&]+)/); if (/\/login/i.test(u) && nx) u = decodeURIComponent(nx[1]);
+    if (!/facebook\.com\/share\/|fb\.me\//i.test(u) && !/\/login/i.test(u)) return u;
+  }
+  throw new Error('رابط المشاركة ما انفتح. افتح الصفحة وانسخ رابطها من شريط العنوان، أو حط رقم الصفحة');
+}
 function pageId_(link) {
-  link = String(link || '').trim(); if (/^\d{6,}$/.test(link)) return link;
+  link = unshare_(String(link || '').trim()); if (/^\d{6,}$/.test(link)) return link;
   let m = link.match(/[?&]id=(\d{6,})/); if (m) return m[1];
   m = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i); if (!m || /^(share|profile\.php|groups|people)$/i.test(m[1])) throw new Error('حط رابط الصفحة نفسها (مثل facebook.com/اسم-الصفحة) أو رقمها');
   m = link.match(/-(\d{6,})\/?$/); if (m) return m[1];
