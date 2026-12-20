@@ -90,7 +90,10 @@ function unshare_(link) {
   throw new Error('رابط المشاركة ما انفتح. افتح الصفحة وانسخ رابطها من شريط العنوان، أو حط رقم الصفحة');
 }
 function pageId_(link) {
-  link = unshare_(String(link || '').trim()); if (/^\d{6,}$/.test(link)) return link;
+  link = unshare_(String(link || '').trim());
+  // رقم «الملف الشخصي» للصفحة (مثل 615…) ما يقبله Meta: نحوله لرقم الصفحة الحقيقي
+  if (/^\d{6,}$/.test(link)) return pageIdFromHtml_('profile.php?id=' + link) || link;
+  { const q = link.match(/profile\.php\?(?:.*&)?id=(\d{6,})/); if (q) return pageIdFromHtml_('profile.php?id=' + q[1]) || q[1]; }
   let m = link.match(/[?&]id=(\d{6,})/); if (m) return m[1];
   m = link.match(/facebook\.com\/(?:pg\/)?([^\/?#]+)/i); if (!m || /^(share|profile\.php|groups|people)$/i.test(m[1])) throw new Error('حط رابط الصفحة نفسها (مثل facebook.com/اسم-الصفحة) أو رقمها');
   m = link.match(/-(\d{6,})\/?$/); if (m) return m[1];
