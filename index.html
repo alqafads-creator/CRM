@@ -100,7 +100,6 @@ button,input,select{font:inherit;color:inherit}
 <a href="#home" id="n-home"><i class="nsq" style="background:#378ADD" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12H3l9-9 9 9h-2"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M10 21v-6h4v6"/></svg></i>الرئيسية</a>
 <a href="#receipt" id="n-receipt"><i class="nsq" style="background:#1D9E75" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></i>وصل قبض جديد</a>
 <a href="#clients" id="n-clients"><i class="nsq" style="background:#7F77DD" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9"/></svg></i>متابعة العملاء</a>
-<a href="#accs" id="n-accs" hidden><i class="nsq" style="background:#D85A30" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 4h3l2 2h5a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M17 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"/></svg></i>قسم الحسابات</a>
 <a href="#debts" id="n-debts"><i class="nsq" style="background:#BA7517" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="9" width="14" height="10" rx="2"/><circle cx="14" cy="14" r="2"/><path d="M17 9V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></i>مديونية العملاء</a>
 <a href="#myslip" id="n-myslip" hidden><i class="nsq" style="background:#0F6E56" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3v5h5"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6M9 17h6"/></svg></i>شريط راتبي</a>
 <a href="#att" id="n-att" hidden><i class="nsq" style="background:#D4537E" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></i>بصمة الحضور</a>
@@ -280,10 +279,6 @@ body.fsm{overflow:hidden}
 <label class="f"><span>متابعة يوم <span id="dToday"></span></span><input class="in" id="dNote" placeholder="اكتب الملاحظة"></label>
 <div class="qs" id="dQuick"></div>
 <style>
-.lkb{margin-top:14px;border-top:1px solid #e3e6ec;padding-top:12px;display:flex;flex-direction:column;gap:8px}.lkb strong{font-size:15px;display:block}.lkb .lr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}.lkb .lr b{font-weight:700}
-.lkb button.lbt{border:1px solid #d5d9e2;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.lkb input{border:1px solid #d5d9e2;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px;width:100%;box-sizing:border-box}
-.lkb .pl{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px}.lkb .pl button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;border:1px solid #e3e6ec;font-size:13.5px}.lkb .pl button:hover{background:#f3f5f9}.lkb .pl small{display:block;color:#7a8396;direction:ltr;text-align:right}
-.lkf{display:inline-flex;gap:3px;margin-inline-end:6px;vertical-align:middle}.lkf a{display:inline-flex;width:20px;height:20px;border-radius:5px;align-items:center;justify-content:center;background:#fff;border:1px solid #e3e6ec}.lkf svg{width:14px;height:14px}
 .wab{border:0;background:#25D366;color:#fff;border-radius:50%;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;margin-inline-start:6px;cursor:pointer;vertical-align:middle;font-size:12px;font-weight:800;line-height:1}.wab.wl,.wab.rm{width:auto;border-radius:999px;padding:4px 9px 4px 7px;gap:4px}
 #clOv .wab svg{display:inline-block!important;width:14px!important;height:14px!important;flex:none}
 #clOv .wab{flex:none!important;flex-direction:row!important;white-space:nowrap;justify-self:start;align-self:center;height:24px!important;max-width:max-content!important;background:#25D366!important;color:#fff!important;border:0!important;min-height:0!important;width:auto!important;padding:4px 10px 4px 8px!important;border-radius:999px!important;display:inline-flex!important;align-items:center;gap:4px;font-size:12px!important}.wab:hover{background:#1DA851}
@@ -302,52 +297,6 @@ body.fsm{overflow:hidden}
 <div class="tl" id="dTl"></div>
 </div>
 </div>
-</section>
-<section class="view" id="v-accs" hidden>
-<style>
-#v-accs .axp{display:flex;flex-direction:column;gap:14px;max-width:1100px}
-#v-accs .tw,#axOv .tw{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:auto}
-#v-accs table.acc{width:100%;border-collapse:collapse;font-size:14px}
-#v-accs table.acc th{background:var(--navy);color:#fff;padding:10px 8px;font-weight:600;text-align:right;white-space:nowrap}
-#v-accs table.acc td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:middle}
-#v-accs table.acc td:last-child{white-space:nowrap}#v-accs table.acc td:first-child{min-width:150px}
-#v-accs .mute,#axOv .mute{color:var(--mute);font-size:12px}
-#v-accs .st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
-#v-accs .st.g,#axOv .st.g{background:#E6F7EE;color:#17663F}#v-accs .st.y{background:#FFF4E0;color:#8C4A22}
-#v-accs .sc,#axOv .sc{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#v-accs .ed,#axOv .ed{font-size:12px;font-weight:700;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);white-space:nowrap;cursor:pointer;font-family:inherit}
-#v-accs .axrow,#axOv .axrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#v-accs .axg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#v-accs .axf,#axOv .axf{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);font-weight:600}
-#v-accs .axf input,#axOv .axf input,#axOv .axq{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:9px 10px;font-size:14px;font-family:inherit}
-#v-accs .btn.dng,#axOv .btn.dng{background:var(--card);color:#B42318;border:1px solid #F3C1BD}
-#v-accs .btn.sm{min-height:34px;padding:0 12px;font-size:13px}
-#axOv{position:fixed;inset:0;background:rgba(20,18,26,.55);display:grid;place-items:center;z-index:60;padding:14px}
-#axOv[hidden]{display:none}
-#axDlg{background:var(--card);color:var(--ink);border-radius:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
-#axDlg h3{margin:0;font-size:18px}
-#axOv .sumT{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px 14px;line-height:2;font-size:14.5px}
-#axOv .alert{display:block;font-size:13px;font-weight:700;padding:8px 10px;border-radius:10px;background:#FDE7E7;color:#B42318}
-#axOv .steps{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
-#axOv .ico{font-style:normal}
-#axOv .pk{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
-#axOv .pk button{all:unset;cursor:pointer;padding:9px 10px;border-radius:8px;border:1px solid var(--line);font-size:14px}
-#axOv .pk button:hover{background:var(--field)}#axOv .pk small{display:block;color:var(--mute);direction:ltr;text-align:right}
-#axOv .post{display:flex;gap:10px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px}
-#axToast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:12px;font-weight:600;z-index:70;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-@media (max-width:640px){#v-accs .axg{grid-template-columns:1fr}}
-</style>
-<div class="cl"><div class="axp">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">🗂️ قسم الحسابات</h1><p>العملاء المنتهي اشتراكهم وعندهم حساب إعلاني</p></div></div>
-<div class="panel">
-<h2>💡 اقتراحات للحذف</h2>
-<p class="hint" style="margin:0">العملاء الحمر بالمتابعة اللي إلهم حساب إعلاني، والحسابات الإعلانية اللي ما إلها أي شركة بالمتابعة. تنقرا مباشرة كل ما تفتح هذا القسم. تأكد من اسم الحساب الإعلاني قبل الحذف.</p>
-<div class="tw"><table class="acc"><thead><tr><th>العميل</th><th>الحساب الإعلاني</th><th></th></tr></thead><tbody id="axSug"><tr><td colspan="3" class="mute" style="text-align:center;padding:14px">⏳</td></tr></tbody></table></div>
-</div>
-<div class="panel" id="axDlogP" hidden><h2>📜 سجل الحذف</h2><div id="axDlog"></div></div>
-</div></div>
-<div id="axOv" hidden><div id="axDlg"></div></div>
-<div id="axToast" hidden></div>
 </section>
 <section class="view" id="v-debts" hidden>
 <style>
@@ -1351,62 +1300,7 @@ async function loadColors(){
   } catch (e) { clColorsBusy = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: 'ما كدرت أقرا الألوان: ' + (e && e.code ? errText(e) : (e && e.message) || '')})); }
 }
 let clNeedRender = false; // جدول المتابعة ينرسم بس بصفحته (حتى الرئيسية تبقى خفيفة)
-// علامات Meta والانستا يم اسم الشركة (للمدير بس): تنجاب من خادم الترويج بعد ما تبين القائمة، فما تبطّئها
-const PROMO_API = 'https://script.google.com/macros/s/AKfycbxLQNKv-3SlUFQlOnJBKmFRc0pqRxAQSZGW_z0s54ozZcfBzroX9RyZ3nuvQ4f3ty6o6Q/exec', PROMO_BM = '151179427309042';
-let LKF = null, LKF_busy = false;
-const lkN = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
-const LK_META = '<svg viewBox="0 0 24 24"><path fill="none" stroke="#0866FF" stroke-width="2.6" stroke-linecap="round" d="M3 15c0-4 2-8 4.5-8 3.5 0 6 10 9.5 10 2 0 3-2 3-4.5S18.8 7 16.5 7C13 7 10.5 17 7 17c-2.2 0-4-1-4-2z"/></svg>';
-const LK_IG = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="#D62976" stroke-width="2.2"/><circle cx="12" cy="12" r="4" fill="none" stroke="#D62976" stroke-width="2.2"/><circle cx="17.3" cy="6.7" r="1.3" fill="#D62976"/></svg>';
-function lkLoad(){
-  if (!accOK() || LKF || LKF_busy) return; LKF_busy = true;
-  fetch(PROMO_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({pin: PIN, action: 'followLinks'})})
-    .then(r => r.json()).then(j => { if (!j || !j.ok) return; let L = j.links || {}; const NZ = ['شخصي', 'مصادقه', 'مصادقة', 'اخلاءمسؤوليه', 'اخلاءمسؤووليه', 'بكسل', 'حسابشخصي'];
-      const A = (j.accounts || []).map(a => ({id: a.id, name: a.name, n: lkN(a.name), segs: String(a.name || '').split(/[\/\\|+]+/).map(lkN).filter(x => x.length >= 4 && !NZ.includes(x) && !/^حساب/.test(x))}));
-      // نفس مطابقة الخادم: أجزاء اسم الحساب ويّا اسم الشركة أو العميل، والكلمة القصيرة العامة ما تطابق اسم طويل
-      const has = (x, y) => { if (x.length < 4 || y.length < 4) return false; const [a, b] = x.length <= y.length ? [x, y] : [y, x]; return b.includes(a) && a.length / b.length >= 0.5; };
-      const score = (a, k, kc) => k.length >= 8 && a.n.includes(k) ? 4 : a.segs.some(g => has(g, k)) ? 3 : kc.length >= 8 && a.n.includes(kc) ? 2 : a.segs.some(g => has(g, kc)) ? 1 : 0;
-      LKF = {A, setL(x){ L = x || {}; }, get(c){ const k = lkN(c.co), kc = lkN(c.cl), man = L['co:' + k] || {}; let acc = man.meta || '';
-        if (!acc) { let h = null, hs = 0; A.forEach(a => { const v = score(a, k, kc); if (v > hs) { hs = v; h = a; } }); acc = h ? h.id : ''; }
-        const ig = man.ig || (acc && L['acc:' + acc] && L['acc:' + acc].ig) || ''; return {acc, ig, manual: !!man.meta}; }};
-      if ($('shT') && $('shT').rows.length) renderClients(); if (cur && $('dLk')) lkBox(cur); })
-    .catch(() => {}).finally(() => { LKF_busy = false; });
-}
-function lkIcons(c){
-  if (!LKF) return null; const {acc, ig} = LKF.get(c); if (!acc && !ig) return null;
-  const s = document.createElement('span'); s.className = 'lkf';
-  if (acc) s.insertAdjacentHTML('beforeend', `<a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${acc.replace(/^act_/, '')}&business_id=${PROMO_BM}" target="_blank" rel="noopener" title="مدير إعلانات العميل">${LK_META}</a>`);
-  if (ig) { const a = document.createElement('a'); a.href = ig; a.target = '_blank'; a.rel = 'noopener'; a.title = 'انستا العميل'; a.innerHTML = LK_IG; s.append(a); }
-  s.addEventListener('click', (e) => e.stopPropagation()); return s;
-}
-// قسم «الحساب الإعلاني والانستا» بآخر لوحة العميل (للمدير بس)
-async function lkSave(c, data, msgEl){
-  msgEl.textContent = '⏳ جاري الحفظ…';
-  try { const j = await (await fetch(PROMO_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({pin: PIN, action: 'setLink', key: 'co:' + lkN(c.co || c.cl)}, data))})).json();
-    if (!j || !j.ok) throw new Error((j && j.error) || 'ما انحفظ'); LKF.setL(j.links); renderClients(); lkBox(c, '✅ انحفظ'); }
-  catch (e) { msgEl.textContent = '⚠️ ' + (e.message || 'ما انحفظ'); }
-}
-function lkBox(c, done){
-  let bx = $('dLk'); if (!bx) { bx = document.createElement('div'); bx.id = 'dLk'; bx.className = 'lkb'; } $('dTl').after(bx); bx.textContent = '';
-  bx.insertAdjacentHTML('beforeend', '<strong>الحساب الإعلاني والانستا</strong>');
-  if (!LKF) { bx.insertAdjacentHTML('beforeend', '<div class="lr">⏳</div>'); lkLoad(); return; }
-  const g = LKF.get(c), accN = g.acc ? ((LKF.A.find(a => a.id === g.acc) || {}).name || g.acc) : '', msg = document.createElement('div'); msg.className = 'lr'; msg.style.color = '#17663F'; msg.textContent = done || '';
-  // الحساب الإعلاني
-  const r1 = document.createElement('div'); r1.className = 'lr';
-  if (g.acc) { r1.insertAdjacentHTML('beforeend', `<a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${g.acc.replace(/^act_/, '')}&business_id=${PROMO_BM}" target="_blank" rel="noopener" class="lkf" style="margin:0"><span style="display:inline-flex;width:20px;height:20px">${LK_META}</span></a>`); const b = document.createElement('b'); b.textContent = accN; r1.append(b); }
-  const pick = document.createElement('button'); pick.type = 'button'; pick.className = 'lbt'; pick.textContent = g.acc ? '🔁 تغيير' : '➕ إضافة حساب إعلاني'; r1.append(pick);
-  const pw = document.createElement('div'); pw.hidden = true; pw.style.cssText = 'display:flex;flex-direction:column;gap:6px';
-  const q = document.createElement('input'); q.placeholder = '🔍 دوّر باسم الحساب أو رقمه'; const pl = document.createElement('div'); pl.className = 'pl'; pw.append(q, pl);
-  const draw = () => { const k = lkN(q.value); pl.textContent = ''; LKF.A.filter(a => !k || a.n.includes(k) || a.id.includes(q.value.trim())).slice(0, 40).forEach(a => { const o = document.createElement('button'); o.type = 'button'; const nb = document.createElement('b'); nb.textContent = a.name; const sm = document.createElement('small'); sm.textContent = a.id; o.append(nb, sm); o.addEventListener('click', () => lkSave(c, {meta: a.id}, msg)); pl.append(o); }); if (!pl.children.length) pl.textContent = 'ما لكيت حساب بهالاسم'; };
-  q.addEventListener('input', draw); pick.addEventListener('click', () => { pw.hidden = !pw.hidden; pw.style.display = pw.hidden ? 'none' : 'flex'; if (!pw.hidden) { draw(); q.focus(); } }); pw.style.display = 'none';
-  // الانستا
-  const r2 = document.createElement('div'); r2.className = 'lr'; r2.insertAdjacentHTML('beforeend', `<span style="display:inline-flex;width:20px;height:20px">${LK_IG}</span>`);
-  const ig = document.createElement('input'); ig.dir = 'ltr'; ig.placeholder = 'https://www.instagram.com/…'; ig.value = g.ig || ''; ig.style.flex = '1'; ig.style.width = 'auto';
-  const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'lbt'; sv.textContent = 'حفظ'; sv.addEventListener('click', () => lkSave(c, {ig: ig.value.trim()}, msg));
-  r2.append(ig, sv); if (g.ig) { const op = document.createElement('a'); op.href = g.ig; op.target = '_blank'; op.rel = 'noopener'; op.textContent = 'فتح'; op.style.fontSize = '13px'; r2.append(op); }
-  bx.append(r1, pw, r2, msg);
-}
 function renderClients(){
-  lkLoad();
   if (location.hash !== '#clients') { clNeedRender = true; return; } clNeedRender = false;
   const q = $('clQ').value.trim(), st = $('clStaff').value, br = $('clBranch').value, so = $('clSort').value;
   let list = clients.filter(c => (!q || (c.co + ' ' + c.cl + ' ' + c.ph + ' ' + c.work).includes(q)) && (!st || (c.sec || c.staff) === st) && (!br || c.br === br)
@@ -1483,7 +1377,7 @@ function renderSheet(list){
       n.addEventListener('click', () => { const on = !r.classList.contains('hl'); T.querySelectorAll('tr.hl').forEach(x => x.classList.remove('hl')); if (on) r.classList.add('hl'); shSel = on ? c.row : 0; }); }
     [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff].concat(FL.idc ? [c.idc] : []).forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
-      if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); const ic = lkIcons(c); if (ic) td.prepend(ic); }
+      if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
       if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
       if (i === 3 && ROLE === 'office' && !FLIM) { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
       if (i === 3 && c.ph && waNum(c.ph)) td.append(waBtn(c.ph)); });
@@ -1676,7 +1570,6 @@ function openClient(c, pickDay){
       if (canDelPart(x.d, part, c)) { const del = document.createElement('button'); del.type = 'button'; del.className = 'npx'; del.textContent = '🗑'; del.title = 'حذف'; del.setAttribute('aria-label', 'حذف ' + part); del.addEventListener('click', () => delPart(c, x.d, part, del)); b.append(del); }
       v.append(b); });
     r.append(e, v); tl.append(r); });
-  { const o = $('dLk'); if (o) o.remove(); } if (accOK()) lkBox(c);
   $('clOv').hidden = false; setTimeout(() => $('dNote').focus(), 50);
 }
 const closeDr = () => { $('clOv').hidden = true; cur = null; };
@@ -1914,101 +1807,14 @@ async function loadYear(){
     const b = document.createElement('b'); b.className = yin - yout >= 0 ? 'pos' : 'neg'; b.textContent = 'صافي ' + sgn(yin - yout); tot.append(a, b); box.append(tot);
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
-// ---------- قسم الحسابات (صفحات العملاء وحساباتهم الإعلانية بمدير الأعمال) ----------
-// يفتح للمدير، إيلاف، قسم البرمجة، قسم الترويج، وشهد ومريم من الإداريين. البيانات تنجاب بس لمن ينفتح القسم.
-const accOK = () => ROLE === 'admin' || USERNAME === 'ايلاف' || /الترويج|البرمجة/.test(USERDEPT || '') || ['شهد', 'مريم ادارة'].includes(USERNAME);
-const AX = {ends: null, del: [], accs: null, busy: false};
-const axEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const axN = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\s\u064B-\u065F_\-–.·]/g, '').toLowerCase();
-const axAm = (act) => 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + String(act).replace(/^act_/, '') + '&business_id=' + PROMO_BM;
-const axAud = (act) => 'https://adsmanager.facebook.com/adsmanager/audiences?act=' + String(act).replace(/^act_/, '') + '&business_id=' + PROMO_BM;
-function axToast(t){ const e = $('axToast'); e.textContent = t; e.hidden = false; clearTimeout(axToast.t); axToast.t = setTimeout(() => e.hidden = true, 5000); }
-async function axApi(action, extra){
-  try {
-    const r = await fetch(PROMO_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({pin: PIN, action}, extra || {}))});
-    const j = await r.json(); if (!j.ok) { axApi.err = j.error || 'صار خطأ'; axToast('⚠️ ' + axApi.err); return null; } return j;
-  } catch (e) { axToast('⚠️ ما وصل للخادم · تأكد من الإنترنت'); return null; }
-}
-function axClose(){ $('axOv').hidden = true; }
-const axEmpty = (n, t) => `<tr><td colspan="${n}" class="mute" style="text-align:center;padding:14px">${t}</td></tr>`;
-// اقتراحات الحذف
-function axRenderSug(){
-  const s = $('axSug'); s.textContent = '';
-  if (AX.ends && !AX.ends.length) s.innerHTML = axEmpty(3, 'ماكو اقتراحات حذف');
-  (AX.ends || []).forEach(x => { const tr = document.createElement('tr');
-    tr.innerHTML = `<td><b>${axEsc(x.co)}</b>${x.orphan ? '<div class="mute" style="color:#B54708">ما إله شركة بالمتابعة</div>' : x.cl && x.cl !== x.co ? '<div class="mute">' + axEsc(x.cl) + '</div>' : ''}</td><td>${axEsc(x.accName)}<div class="mute" dir="ltr" style="text-align:right">${axEsc(x.acc)}</div></td><td><div class="sc">${x.orphan ? '' : '<button class="ed pkb" type="button">🔁 غيّر الحساب</button>'}<a class="ed" href="${axAm(x.acc)}" target="_blank" rel="noopener" style="text-decoration:none">🗂️ فتح الحساب</a><button class="btn dng sm" type="button">🗑 حذف عميل</button></div></td>`;
-    tr.querySelector('.dng').addEventListener('click', () => axRemove({acc: x.acc, co: x.accName || x.co}));
-    const pk = tr.querySelector('.pkb'); if (pk) pk.addEventListener('click', () => axPick('الحساب الإعلاني لـ ' + x.co, async (a) => { const r = await axApi('setLink', {key: x.key, meta: a.id}); if (r) { if (LKF) LKF.setL(r.links); axToast('✅ انربط ' + x.co + ' بـ ' + a.name); axLoadEnds(); } }));
-    s.append(tr); });
-  $('axDlogP').hidden = !AX.del.length;
-  $('axDlog').innerHTML = AX.del.map(d => `<div class="mute" style="border-top:1px solid var(--line);padding-top:6px">🗑 ${axEsc(d.co)} (${axEsc(d.id)}) · انحذف ${axEsc(d.at)} · بواسطة ${axEsc(d.by)}</div>`).join('');
-}
-async function axLoadEnds(){ $('axSug').innerHTML = axEmpty(3, '⏳ جاري قراءة المتابعة…'); const r = await axApi('ends'); AX.ends = r ? (r.ends || []) : []; axRenderSug(); }
-// اختيار حساب إعلاني (ويا بحث)
-async function axPick(title, cb){
-  if (!AX.accs) { const r = await axApi('accounts'); AX.accs = r ? (r.accounts || []) : []; }
-  $('axDlg').innerHTML = `<h3>${axEsc(title)}</h3><input class="axq" id="axPq" placeholder="🔍 دوّر باسم الحساب أو رقمه" autocomplete="off"><div class="pk" id="axPl"></div><div class="axrow"><button class="btn ghost" id="axPno" type="button">إلغاء</button></div>`;
-  $('axOv').hidden = false; $('axPno').onclick = axClose;
-  const draw = () => { const v = $('axPq').value.trim(), q = axN(v), L = $('axPl'); L.textContent = '';
-    AX.accs.filter(a => !q || axN(a.name).includes(q) || a.id.includes(v)).slice(0, 80).forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<b>' + axEsc(a.name) + '</b><small>' + axEsc(a.id) + '</small>'; b.onclick = () => { axClose(); cb(a); }; L.append(b); });
-    if (!L.children.length) L.innerHTML = '<div class="mute" style="padding:10px">ما لكيت حساب بهالاسم</div>'; };
-  $('axPq').oninput = draw; draw(); $('axPq').focus();
-}
-// حذف العميل: تنبيه الجماهير ← اسم الصفحة ← كتابة «حذف» ← الخطوات
-async function axRemove(c){
-  let page = null;
-  $('axDlg').innerHTML = `<h3>🗑 حذف العميل ${axEsc(c.co)}</h3><p class="mute" style="margin:0" dir="ltr">${axEsc(c.acc)}</p>
-    <div class="sumT" id="axRi">⏳ جاري فحص الحساب…</div>
-    <label class="axf">اسم صفحة العميل<div class="axrow" style="flex-wrap:nowrap"><input id="axRq" placeholder="اكتب اسم الصفحة" style="flex:1"><button class="btn ghost" id="axRs" type="button">🔍 بحث</button></div></label>
-    <div id="axRl" class="sc" style="flex-direction:column;align-items:stretch"></div>
-    <label class="axrow" style="font-size:13px"><input type="checkbox" id="axRnp"> العميل ما عنده صفحة بحساب الأعمال</label>
-    <label class="axf">للتأكيد اكتب كلمة «حذف»<input id="axRty" autocomplete="off"></label>
-    <div class="steps" id="axRst"><div data-s="1"><i class="ico">⬜</i> إيقاف الحملات النشطة</div><div data-s="2"><i class="ico">⬜</i> إخراج الحساب الإعلاني من حساب أعمال شركة قاف</div><div data-s="3"><i class="ico">⬜</i> إخراج الصفحة من حساب أعمال شركة قاف</div><div data-s="4"><i class="ico">⬜</i> إزالة أدمن الصفحة <span class="mute">(يدوي بضغطة)</span></div></div>
-    <div class="axrow" id="axRb"><button class="btn dng" id="axRgo" type="button" disabled>🗑 احذف العميل</button><button class="btn ghost" id="axRno" type="button">إلغاء</button></div>`;
-  $('axOv').hidden = false; $('axRno').onclick = axClose;
-  const mark = (n, t) => { const e = document.querySelector('#axRst [data-s="' + n + '"] .ico'); if (e) e.textContent = t; };
-  const ready = () => { $('axRgo').disabled = !($('axRaud') && $('axRaud').checked && (page || $('axRnp').checked) && $('axRty').value.trim() === 'حذف'); };
-  $('axRty').addEventListener('input', ready); $('axRnp').addEventListener('change', () => { if ($('axRnp').checked) { page = null; $('axRl').textContent = ''; } ready(); });
-  const pick = (p) => { page = p; $('axRnp').checked = false; $('axRl').innerHTML = `<div class="post"><div><b>${axEsc(p.name)}</b><div class="mute" dir="ltr">${axEsc(p.id)}</div></div><span class="st g" style="margin-inline-start:auto">✓ هاي الصفحة</span></div>`; ready(); };
-  const search = async () => { const q = $('axRq').value.trim(); if (!q) return; $('axRl').innerHTML = '<span class="mute">⏳</span>'; page = null; ready();
-    const r = await axApi('findPage', {q}); if (!r) { $('axRl').textContent = ''; return; } const L = r.pages || []; $('axRl').textContent = '';
-    if (!L.length) { $('axRl').innerHTML = '<span class="mute">ما لكيت صفحة بهالاسم بحساب الأعمال</span>'; return; }
-    if (L.length === 1) { pick(L[0]); return; }
-    L.forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ed'; b.style.textAlign = 'right'; b.textContent = p.name + ' · ' + p.id; b.onclick = () => pick(p); $('axRl').append(b); }); };
-  $('axRs').onclick = search; $('axRq').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
-  const inf = await axApi('clientInfo', {acc: c.acc}), info = inf ? inf.info : {active: 0, audiences: [], pages: []}, na = info.audiences.length;
-  $('axRi').innerHTML = `⏸ <b>الحملات النشطة:</b> ${info.active} — تتوقف تلقائياً<br>👥 <b>الجماهير المحفوظة:</b> ${na}${na ? ' <span class="mute">(' + axEsc(info.audiences.slice(0, 5).join('، ')) + (na > 5 ? '…' : '') + ')</span>' : ''}
-    <div class="alert" style="margin-top:6px">⚠️ قبل الحذف: احذف الجماهير المحفوظة بحساب العميل بنفسك. البرنامج ما يحذفها.</div>
-    <div class="axrow" style="margin-top:6px"><a class="ed" href="${axAud(c.acc)}" target="_blank" rel="noopener" style="text-decoration:none">👥 فتح جماهير الحساب</a><label style="font-size:13px;font-weight:700"><input type="checkbox" id="axRaud"> نعم، حذفت الجماهير</label></div>`;
-  $('axRaud').addEventListener('change', ready);
-  if (info.pages.length === 1) $('axRq').value = info.pages[0].name;
-  $('axRgo').onclick = async () => {
-    $('axRb').innerHTML = '<span class="mute">جاري الحذف…</span>';
-    const fail = (n) => { mark(n, '❌'); $('axRb').innerHTML = '<span class="mute">وكف الحذف هنا. الخطوات اللي قبلها صارت.</span><button class="btn ghost" id="axRno2" type="button">سد</button>'; $('axRno2').onclick = () => { axClose(); axLoadEnds(); }; };
-    mark(1, '⏳'); if (!await axApi('rmStep', {acc: c.acc, step: 'pause'})) return fail(1); mark(1, '✅');
-    mark(2, '⏳'); if (!await axApi('rmStep', {acc: c.acc, step: 'acc'})) return fail(2); mark(2, '✅');
-    if (page) { mark(3, '⏳'); if (!await axApi('rmStep', {acc: c.acc, step: 'page', page: page.id})) return fail(3); mark(3, '✅'); } else mark(3, '➖');
-    if (AX.ends) AX.ends = AX.ends.filter(x => x.acc !== c.acc);
-    AX.del.unshift({co: c.co, id: c.acc, at: new Date().toLocaleString('ar-IQ', {day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit'}), by: USERNAME}); axRenderSug();
-    if (!page) { mark(4, '➖'); $('axRb').innerHTML = '<button class="btn" id="axRdone" type="button">تم ✔</button>'; $('axRdone').onclick = () => { axClose(); axToast('🗑 انحذف العميل ' + c.co); }; return; }
-    mark(4, '👉');
-    $('axRb').innerHTML = `<a class="btn" href="https://www.facebook.com/${axEsc(page.id)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">فتح صفحة ${axEsc(page.name)}</a><button class="btn ghost" id="axRdone" type="button">شلت الأدمن ✔</button>`;
-    $('axDlg').insertAdjacentHTML('beforeend', '<p class="hint" style="margin:0">بالصفحة: «الإعدادات» ← «وصول الصفحة» ← حسابنا ← «إزالة». بعدها ارجع واضغط «شلت الأدمن».</p>');
-    $('axRdone').onclick = () => { mark(4, '✅'); setTimeout(() => { axClose(); axToast('🗑 انحذف العميل ' + c.co); }, 400); };
-  };
-}
-function accsOpen(){ if (!accOK()) return; axLoadEnds(); }
-$('axOv').addEventListener('click', (e) => { if (e.target === $('axOv')) axClose(); });
-
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att','#accs':'accs'})[location.hash] || 'home';
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att'})[location.hash] || 'home';
   const allowR = {manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
-  if (r === 'accs' && !accOK()) { location.hash = '#home'; return; }
-  if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON) && r !== 'accs') || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
+  if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON)) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
   if (r !== 'att') attStopAll();
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
   if (r === 'home' && (ROLE === 'admin' || ROLE === 'office')) { if (!clLoaded && mcp) loadClients(); else renderLapsed(); }
-  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att','accs'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if ((r === 'clients' || r === 'receipt') && clLoaded && clients.length && !clColorsReady && !clColorsBusy) loadColors();
   if (r === 'clients' && clNeedRender) setTimeout(renderClients, 0);
@@ -2021,7 +1827,6 @@ function route(){
   if (r === 'users') usersGate();
   if (r === 'myslip') loadMySlip();
   if (r === 'att') attOpen();
-  if (r === 'accs') accsOpen();
 }
 
 
@@ -2772,7 +2577,7 @@ function setUnlocked(v){
 function applyRole(){
   const adm = ROLE === 'admin';
   $('toW').style.display = isBoss() ? 'flex' : 'none'; if (isBoss()) $('toFollow').closest('label').hidden = true;
-  $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm; $('n-accs').hidden = !accOK();
+  $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
   const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
   $('n-myslip').hidden = !(allow && allow.includes('myslip') && USERNAME);
