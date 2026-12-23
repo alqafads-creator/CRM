@@ -156,6 +156,15 @@ function addFollowRow_(fs, dept, staff, vals, color) {
   return 'المتابعة ← قسم ' + name + '، سطر ' + newRow;
 }
 
+// أعمدة مبالغ الأقسام الثلاثة (D، J، P): أي مجموع بسطر المجموع (والسطر اللي تحته) ينتهي قبل سطر المجموع يتمدد لحد آخر سطر
+function fixSums_(tab, first, footRow) {
+  const amt = Object.keys(BLOCKS).map(k => tab.getRange(1, BLOCKS[k].col + 2).getA1Notation().replace(/\d+/g, ''));
+  const W = tab.getLastColumn(), end = footRow - 1;
+  tab.getRange(footRow, 1, 2, W).getFormulas().forEach((row, r) => row.forEach((f, k) => {
+    if (!f) return; const g = f.replace(/([A-Z]+)(\d+):\1(\d+)/g, (m, c, a, z) => (amt.indexOf(c) >= 0 && Number(z) >= first && Number(z) < end) ? c + a + ':' + c + end : m);
+    if (g !== f) tab.getRange(footRow + r, k + 1).setFormula(g);
+  }));
+}
 function saveReceipt_(d, role) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -206,22 +215,16 @@ function saveReceipt_(d, role) {
     const first = 3, count = tab.getMaxRows() - first + 1;
     const block = tab.getRange(first, b.col, count, 3).getDisplayValues();
     const seqs = tab.getRange(first, 1, count, 1).getDisplayValues();
-    const foot = block.findIndex(r => /المجموع/.test(r[0])); // سطر «المجموع الكلي» بأسفل التبويب
+    let foot = block.findIndex(r => /المجموع/.test(r[0])); // سطر «المجموع الكلي» بأسفل التبويب
     let i = block.findIndex((r, k) => (foot < 0 || k < foot) && r[0].trim() === '' && r[2].trim() === '');
-    if (i < 0) { // امتلى: نضيف سطر فوق المجموع، ياخذ تنسيق السطر اللي فوكه، ونمد معادلات المجموع
+    if (i < 0) { // امتلى: نضيف 20 سطر فوق المجموع بنفس تنسيق السطر اللي فوكها
       if (foot < 0) throw new Error('ما بقى سطر فارغ بالقسم');
-      const last = first + foot - 1; tab.insertRowAfter(last);
+      const ADD = 20, last = first + foot - 1; tab.insertRowsAfter(last, ADD);
       const W = tab.getMaxColumns();
-      tab.getRange(last, 1, 1, W).copyTo(tab.getRange(last + 1, 1, 1, W), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
-      for (const fRow of [last + 2, last + 3]) { // سطر المجموع والسطر اللي تحته
-      const fr = tab.getRange(fRow, 1, 1, W), fs = fr.getFormulas()[0]; let ch = false;
-      // أعمدة مبالغ الأقسام الثلاثة: أي مجموع ينتهي قبل سطر المجموع يتمدد لحد آخر سطر (حتى لو جان متأخر من قبل)
-      const amt = Object.keys(BLOCKS).map(k => tab.getRange(1, BLOCKS[k].col + 2).getA1Notation().replace(/\d+/g, ''));
-      const nf = fs.map(f => { if (!f) return f; const g = f.replace(/([A-Z]+)(\d+):\1(\d+)/g, (m, c, a, z) => (amt.indexOf(c) >= 0 && Number(z) >= first && Number(z) <= last) ? c + a + ':' + c + (last + 1) : m); if (g !== f) ch = true; return g; });
-      if (ch) nf.forEach((f, k) => { if (f && f !== fs[k]) tab.getRange(fRow, k + 1).setFormula(f); });
-      }
-      i = foot;
+      tab.getRange(last, 1, 1, W).copyTo(tab.getRange(last + 1, 1, ADD, W), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      i = foot; foot += ADD;
     }
+    if (foot >= 0) fixSums_(tab, first, first + foot); // المجاميع لازم تشمل كل الأسطر لحد سطر المجموع
     const rowNo = first + i;
     tab.getRange(rowNo, b.col, 1, 3).setValues([[d.client || d.company, date, Number(d.paidK) || 0]]);
     U.money = { id: moneyId, tab: tab.getName(), row: rowNo, col: b.col, name: String(d.client || d.company) };
