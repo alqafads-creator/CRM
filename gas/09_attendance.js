@@ -131,11 +131,12 @@ function attCalc_(u, from, to, data) {
   const live = attLive_(); const r = attRule_(u);
   const nowD = fmt_(new Date(), 'yyyy-MM-dd'), nowM = minOf_(fmt_(new Date(), 'HH:mm'));
   const lv = data.leaves.filter(x => x.name === u.name && fullLv_(x));
+  const offDays = {}; Object.keys(cfg_()).forEach(k => { const m = k.match(/^att:off:(\d{4}-\d\d-\d\d)$/); if (m) offDays[m[1]] = 1; });
   const onLeave = (d) => lv.some(x => d >= x.from && d <= (x.to || x.from));
   const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0, lateEach: [] };
   for (let d = new Date(from + 'T12:00:00'); fmt_(d, 'yyyy-MM-dd') <= to; d = new Date(d.getTime() + 864e5)) {
     const day = fmt_(d, 'yyyy-MM-dd'); if (day > nowD) break; if (!live || day < live) continue;
-    if (fmt_(d, 'u') === '5' || onLeave(day)) continue;
+    if (fmt_(d, 'u') === '5' || onLeave(day) || offDays[day]) continue; // جمعة، إجازة، أو يوم ملغي للكل (عطل بالنت/عطلة)
     const ps = data.punches.filter(x => x.day === day && x.name === u.name);
     const inn = ps.find(x => x.kind === 'دخول'), out = ps.find(x => x.kind === 'خروج');
     // زمنية موافق عليها: وقتها بدون خصم
@@ -148,6 +149,12 @@ function attCalc_(u, from, to, data) {
   return res;
 }
 const ATT_MARK = 'بصمة تلقائي';
+// مرة وحدة: إعادة مزامنة كل الشرائط بعد إلغاء يوم 12/22 (خلل بالنت)
+function attResyncOnce_() {
+  const pr = PropertiesService.getScriptProperties(); if (pr.getProperty('att_resync_1223')) return;
+  CacheService.getScriptCache().remove('qaf_cfg');
+  const r = attSyncAll_(); pr.setProperty('att_resync_1223', fmt_(new Date(), 'yyyy-MM-dd HH:mm') + ' ' + r.map(x => x.name + (x.err ? ':' + x.err : '')).join(' | ').slice(0, 8000));
+}
 function staffOf_(name, dept) {
   const list = staffList_(); let c = list.filter(x => x.n === name); if (!c.length) c = list.filter(x => x.n.indexOf(name + ' ') === 0 || x.k === name);
   if (c.length > 1) { const st = c.find(x => (dept === 'الاستوديو') === (x.dept === 'الاستوديو')); c = st ? [st] : c; }
