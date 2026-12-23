@@ -95,7 +95,7 @@ function salaries_(p) {
   const money = salaryCells_(year, month);
   return staffList_().map(s => {
     const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
-    if (money) { const r = money.k.find(x => x[0].trim() === s.k); o.money = r ? r[1] : null; }
+    if (money) { const from = Math.max(0, money.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim()))); const r = money.k.find((x, n) => n > from && x[0].trim() === s.k); o.money = r ? r[1] : null; }
     try {
       const r = slipGet_(s, month);
       if (r.none) { o.err = 'ماكو تبويب شهر ' + month + ' بملفها'; return o; }
@@ -171,7 +171,9 @@ function finishSlip_(s, tab, year, month) {
   let money = 'ماكو ملف خاص جدا لهالسنة';
   const m = salaryCells_(year, month);
   if (m) {
-    const i = m.k.findIndex(x => x[0].trim() === s.k);
+    // الرواتب تبدي من سطر «المدير» (أو أول «قسم»)؛ الصرفيات اللي فوكها ما تنلمس حتى لو الاسم يشبه
+    const from = Math.max(0, m.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim())));
+    const i = m.k.findIndex((x, n) => n > from && x[0].trim() === s.k);
     if (i >= 0) { m.tab.getRange(i + 1, 12).setValue(r.net); money = 'انكتب ' + r.net + ' يم «' + s.k + '» بشهر ' + month; }
     else money = 'ما لكيت «' + s.k + '» بقسم الرواتب بخاص جدا';
   }
