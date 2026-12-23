@@ -462,7 +462,9 @@ function saveReceipt_(d, role) {
       const W = tab.getMaxColumns();
       tab.getRange(last, 1, 1, W).copyTo(tab.getRange(last + 1, 1, 1, W), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
       const fr = tab.getRange(last + 2, 1, 1, W), fs = fr.getFormulas()[0]; let ch = false;
-      const nf = fs.map(f => { if (!f) return f; const g = f.replace(/([A-Z]+)(\d+):\1(\d+)/g, (m, c, a, z) => Number(z) === last ? c + a + ':' + c + (last + 1) : m); if (g !== f) ch = true; return g; });
+      // أعمدة مبالغ الأقسام الثلاثة: أي مجموع ينتهي قبل سطر المجموع يتمدد لحد آخر سطر (حتى لو جان متأخر من قبل)
+      const amt = Object.keys(BLOCKS).map(k => tab.getRange(1, BLOCKS[k].col + 2).getA1Notation().replace(/\d+/g, ''));
+      const nf = fs.map(f => { if (!f) return f; const g = f.replace(/([A-Z]+)(\d+):\1(\d+)/g, (m, c, a, z) => (amt.indexOf(c) >= 0 && Number(z) >= first && Number(z) <= last) ? c + a + ':' + c + (last + 1) : m); if (g !== f) ch = true; return g; });
       if (ch) nf.forEach((f, k) => { if (f && f !== fs[k]) tab.getRange(last + 2, k + 1).setFormula(f); });
       i = foot;
     }
