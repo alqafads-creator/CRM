@@ -1354,7 +1354,14 @@ function attSyncAll_() {
   if (!attLive_()) throw new Error('الخصومات بعدها ما اشتغلت (فترة تجربة).');
   const sm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const per = attPeriod_(sm.m, sm.y); const data = attData_(per.from, per.to);
   // بدون قفل عام: كل موظف ملفه منفصل، حتى ما نعطّل الوصولات والبصمات بنفس الوقت
-  return attPeople_().map(u => { try { const x = attSyncSlip_(u, sm.m, sm.y, data); return { name: u.name, ok: !!x.ok, err: x.err || '' }; } catch (e) { return { name: u.name, err: String(e.message || e) }; } });
+  const res = attPeople_().map(u => { try { const x = attSyncSlip_(u, sm.m, sm.y, data); return { name: u.name, ok: !!x.ok, err: x.err || '' }; } catch (e) { return { name: u.name, err: String(e.message || e) }; } });
+  // المديرة (ايلاف) بدون بصمة: نفس المزامنة ويا خاص جدا، بس بلا خصومات بصمة
+  const mgr = userRows_().filter(u => u.active && u.role === 'manager').map(u => u.name);
+  staffList_().filter(s => mgr.indexOf(s.n) >= 0 && s.id).forEach(s => {
+    try { const tab = slipTab_(SpreadsheetApp.openById(s.id), sm.m); if (!tab) return; finishSlip_(s, tab, sm.y, sm.m); res.push({ name: s.n, ok: true, err: '' }); }
+    catch (e) { res.push({ name: s.n, err: String(e.message || e) }); }
+  });
+  return res;
 }
 // صفحة الموظف
 function attMe_(who, role) {
