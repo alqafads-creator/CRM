@@ -132,7 +132,7 @@ function attCalc_(u, from, to, data) {
   const nowD = fmt_(new Date(), 'yyyy-MM-dd'), nowM = minOf_(fmt_(new Date(), 'HH:mm'));
   const lv = data.leaves.filter(x => x.name === u.name && fullLv_(x));
   const onLeave = (d) => lv.some(x => d >= x.from && d <= (x.to || x.from));
-  const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0 };
+  const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0, lateEach: [] };
   for (let d = new Date(from + 'T12:00:00'); fmt_(d, 'yyyy-MM-dd') <= to; d = new Date(d.getTime() + 864e5)) {
     const day = fmt_(d, 'yyyy-MM-dd'); if (day > nowD) break; if (!live || day < live) continue;
     if (fmt_(d, 'u') === '5' || onLeave(day)) continue;
@@ -142,7 +142,7 @@ function attCalc_(u, from, to, data) {
     const tm = tmsOf_(data.leaves, u.name, day), morn = tm.filter(t => t.a <= r.grace), tail = tm.some(t => t.b >= r.end - 15);
     const mornEnd = morn.reduce((a, t) => Math.max(a, t.b), 0);
     if (!inn) { if (morn.some(t => t.b >= r.end - 15)) continue; if (day < nowD || nowM > Math.max(ATT_RULE.inClose, mornEnd + 30)) { res.absent.push(day); res.absentAmt += r.absent; } continue; }
-    const la = lateAmt_(minOf_(inn.time), mornEnd ? Object.assign({}, r, { grace: Math.max(r.grace, mornEnd) }) : r); if (la) { res.late.push(day + ' ' + inn.time); res.lateAmt += la; }
+    const la = lateAmt_(minOf_(inn.time), mornEnd ? Object.assign({}, r, { grace: Math.max(r.grace, mornEnd) }) : r); if (la) { res.late.push(day + ' ' + inn.time); res.lateAmt += la; res.lateEach.push(la); }
     if (!out && !tail && (day < nowD || nowM > r.end + 120)) { res.forgot.push(day); res.forgotAmt += ATT_RULE.forgot; }
   }
   return res;
@@ -163,9 +163,11 @@ function attSyncSlip_(u, month, year, data) {
   d.forEach((x, i) => { if (String(x[5]).trim() === ATT_MARK) mine.push(i + 1); });
   const short = (a) => a.map(x => x.slice(5).replace('-', '/')).join('، ');
   const want = [];
-  if (c.lateAmt) want.push(['خصم تأخير', c.late.length, short(c.late), c.lateAmt, ATT_MARK]);
-  if (c.absentAmt) want.push(['غياب', c.absent.length, short(c.absent), c.absentAmt, ATT_MARK]);
-  if (c.forgotAmt) want.push(['خصم نسيان بصمة خروج', c.forgot.length, short(c.forgot), c.forgotAmt, ATT_MARK]);
+  // كل خصم بسطر وحده (يومه ومبلغه)
+  c.late.forEach((x, i) => want.push(['خصم تأخير', 1, short([x]), c.lateEach[i], ATT_MARK]));
+  const abs1 = c.absent.length ? c.absentAmt / c.absent.length : 0, fg1 = c.forgot.length ? c.forgotAmt / c.forgot.length : 0;
+  c.absent.forEach(x => want.push(['غياب', 1, short([x]), abs1, ATT_MARK]));
+  c.forgot.forEach(x => want.push(['خصم نسيان بصمة خروج', 1, short([x]), fg1, ATT_MARK]));
   const same = mine.length === want.length && mine.every((row, i) => { const x = d[row - 1]; return String(x[1]).trim() === want[i][0] && num_(x[4]) === want[i][3] && String(x[3]).trim() === want[i][2]; });
   if (same) return { name: u.name, ok: true, c: c };
   mine.forEach(row => tab.getRange(row, 2, 1, 5).clearContent());

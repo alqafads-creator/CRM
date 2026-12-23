@@ -98,12 +98,12 @@ function doPost(e) {
     if (a === 'codeSet') { need_(role, 'admin'); return out_({ ok: true, codes: codeSet_(p) }); }
     if (a === 'users') { need_(role, 'admin'); return out_({ ok: true, users: users_() }); }
     if (a === 'userSave') { need_(role, 'admin'); return out_({ ok: true, users: userSave_(p) }); }
-    if (a === 'followMove') { need_(role, 'admin'); return out_({ ok: true, result: followMove_(p, who.name) }); }
-    if (a === 'followDel' || a === 'followColor') { need_(role, 'admin'); return out_({ ok: true, result: followEdit_(a, p) }); }
+    if (a === 'followMove') { if (!fboss_(role, who.name)) need_(role, 'admin'); return out_({ ok: true, result: followMove_(p, who.name) }); }
+    if (a === 'followDel' || a === 'followColor') { if (!(a === 'followColor' && fboss_(role, who.name))) need_(role, 'admin'); return out_({ ok: true, result: followEdit_(a, p) }); }
     if (a === 'saveRow') {
       if (FOLLOW_LIMIT[who.name]) throw new Error('تعديل بيانات العميل مو ضمن صلاحيتچ');
       const keys = Object.keys((p && p.f) || {});
-      const ok = role === 'admin' || role === 'manager' || (role === 'office' && keys.length === 1 && keys[0] === 'ph'); // الإداريين: رقم العميل بس
+      const ok = fboss_(role, who.name) || role === 'admin' || role === 'manager' || (role === 'office' && keys.length === 1 && keys[0] === 'ph'); // الإداريين: رقم العميل بس
       if (!ok) throw new Error(role === 'office' ? 'الإداريين يعدلون رقم العميل وأعمدة التواريخ بس' : 'تعديل بيانات العميل للمديرة بس');
       return out_({ ok: true, result: saveRow_(p) });
     }
@@ -118,7 +118,7 @@ function doPost(e) {
     if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }
     if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p, role, who.name) });
-    if (a === 'delNote') return out_({ ok: true, result: delNote_(p, role, who.name) });
+    if (a === 'delNote') return out_({ ok: true, result: delNote_(p, fboss_(role, who.name) ? 'admin' : role, who.name) });
     if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
     if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
     throw new Error('طلب غير معروف');
@@ -180,7 +180,10 @@ function colors_() {
 }
 
 // إداريات بصلاحية متابعة محدودة: ro = مشاهدة بس · sec = تكتب بهالقسم بس وبخانة اليوم
-const FOLLOW_LIMIT = { 'سبا': { ro: true }, 'سلى': { sec: 'الاستوديو' } };
+const FOLLOW_LIMIT = { 'سبا': { ro: true }, 'سلى': { sec: 'الاستوديو', anyDay: true } };
+// شهد ومريم: نفس صلاحية المدير بالمتابعة، إلا حذف العميل
+const FOLLOW_BOSS = ['شهد', 'مريم ادارة'];
+const fboss_ = (role, name) => role === 'admin' || FOLLOW_BOSS.indexOf(String(name || '').trim()) >= 0;
 function secOfRow_(sh, row) {
   const first = lay_(sh).first, v = sh.getRange(first, 1, Math.max(1, row - first + 1), 5).getDisplayValues();
   for (let i = v.length - 1; i >= 0; i--) { const r = v[i]; if (!String(r[0]).trim() && !String(r[2]).trim() && String(r[4]).trim()) return String(r[4]).replace('ترويج', '').trim(); }
@@ -189,7 +192,7 @@ function secOfRow_(sh, row) {
 function followGuard_(name, sh, row, day, today) {
   const L = FOLLOW_LIMIT[name]; if (!L) return;
   if (L.ro) throw new Error('المتابعة عندچ للمشاهدة بس');
-  if (day !== today) throw new Error('تكدرين تكتبين بخانة اليوم (' + today + ') بس');
+  if (day !== today && !L.anyDay) throw new Error('تكدرين تكتبين بخانة اليوم (' + today + ') بس');
   if (L.sec && secOfRow_(sh, row) !== L.sec) throw new Error('تكدرين تكتبين بقسم ' + L.sec + ' بس');
 }
 function saveNote_(p, role, name) {
@@ -1281,7 +1284,7 @@ function attCalc_(u, from, to, data) {
   const nowD = fmt_(new Date(), 'yyyy-MM-dd'), nowM = minOf_(fmt_(new Date(), 'HH:mm'));
   const lv = data.leaves.filter(x => x.name === u.name && fullLv_(x));
   const onLeave = (d) => lv.some(x => d >= x.from && d <= (x.to || x.from));
-  const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0 };
+  const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0, lateEach: [] };
   for (let d = new Date(from + 'T12:00:00'); fmt_(d, 'yyyy-MM-dd') <= to; d = new Date(d.getTime() + 864e5)) {
     const day = fmt_(d, 'yyyy-MM-dd'); if (day > nowD) break; if (!live || day < live) continue;
     if (fmt_(d, 'u') === '5' || onLeave(day)) continue;
@@ -1291,7 +1294,7 @@ function attCalc_(u, from, to, data) {
     const tm = tmsOf_(data.leaves, u.name, day), morn = tm.filter(t => t.a <= r.grace), tail = tm.some(t => t.b >= r.end - 15);
     const mornEnd = morn.reduce((a, t) => Math.max(a, t.b), 0);
     if (!inn) { if (morn.some(t => t.b >= r.end - 15)) continue; if (day < nowD || nowM > Math.max(ATT_RULE.inClose, mornEnd + 30)) { res.absent.push(day); res.absentAmt += r.absent; } continue; }
-    const la = lateAmt_(minOf_(inn.time), mornEnd ? Object.assign({}, r, { grace: Math.max(r.grace, mornEnd) }) : r); if (la) { res.late.push(day + ' ' + inn.time); res.lateAmt += la; }
+    const la = lateAmt_(minOf_(inn.time), mornEnd ? Object.assign({}, r, { grace: Math.max(r.grace, mornEnd) }) : r); if (la) { res.late.push(day + ' ' + inn.time); res.lateAmt += la; res.lateEach.push(la); }
     if (!out && !tail && (day < nowD || nowM > r.end + 120)) { res.forgot.push(day); res.forgotAmt += ATT_RULE.forgot; }
   }
   return res;
@@ -1312,9 +1315,11 @@ function attSyncSlip_(u, month, year, data) {
   d.forEach((x, i) => { if (String(x[5]).trim() === ATT_MARK) mine.push(i + 1); });
   const short = (a) => a.map(x => x.slice(5).replace('-', '/')).join('، ');
   const want = [];
-  if (c.lateAmt) want.push(['خصم تأخير', c.late.length, short(c.late), c.lateAmt, ATT_MARK]);
-  if (c.absentAmt) want.push(['غياب', c.absent.length, short(c.absent), c.absentAmt, ATT_MARK]);
-  if (c.forgotAmt) want.push(['خصم نسيان بصمة خروج', c.forgot.length, short(c.forgot), c.forgotAmt, ATT_MARK]);
+  // كل خصم بسطر وحده (يومه ومبلغه)
+  c.late.forEach((x, i) => want.push(['خصم تأخير', 1, short([x]), c.lateEach[i], ATT_MARK]));
+  const abs1 = c.absent.length ? c.absentAmt / c.absent.length : 0, fg1 = c.forgot.length ? c.forgotAmt / c.forgot.length : 0;
+  c.absent.forEach(x => want.push(['غياب', 1, short([x]), abs1, ATT_MARK]));
+  c.forgot.forEach(x => want.push(['خصم نسيان بصمة خروج', 1, short([x]), fg1, ATT_MARK]));
   const same = mine.length === want.length && mine.every((row, i) => { const x = d[row - 1]; return String(x[1]).trim() === want[i][0] && num_(x[4]) === want[i][3] && String(x[3]).trim() === want[i][2]; });
   if (same) return { name: u.name, ok: true, c: c };
   mine.forEach(row => tab.getRange(row, 2, 1, 5).clearContent());

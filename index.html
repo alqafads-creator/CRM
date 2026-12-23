@@ -1219,7 +1219,7 @@ const promoDays = (w) => { w = String(w || ''); let m = w.match(/(\d+)\s*(يوم
 const splitNote = (v) => String(v || '').split(/\s*\\\s*/).map(x => x.trim()).filter(Boolean);
 const lastRenew = (c) => { let l = 0; (c.days || []).forEach((v, k) => { if (splitNote(v).some(x => x.startsWith('تجديد اشتراك'))) l = k + 1; }); return l; };
 function canDelPart(d, part, c){
-  if (part.startsWith('تجديد اشتراك')) return ROLE === 'admin' || ROLE === 'manager';
+  if (part.startsWith('تجديد اشتراك')) return FBOSS() || ROLE === 'manager';
   if (FLIM) return canEditDay(d, c);
   if (ROLE === 'admin' || ROLE === 'manager' || ROLE === 'office') return true;
   const t = todayD(); return ROLE === 'staff' && t.m === FM && d === t.d;
@@ -1309,9 +1309,10 @@ function renderClients(){
   if (so === 'old') list = list.slice().sort((a, b) => (a.last ? a.last.d : 0) - (b.last ? b.last.d : 0));
   renderSheet(list);
 }
+const FBOSS = () => ROLE === 'admin' || ['شهد', 'مريم ادارة'].includes(USERNAME); // شهد ومريم: لوحة المدير بالمتابعة بدون حذف العميل
 const anyDayRole = () => ROLE === 'admin' || ROLE === 'manager' || (ROLE === 'office' && !FLIM);
 function canEditDay(d, c){ const t = todayD();
-  if (FLIM) return !FLIM.ro && !!FLIM.sec && !!c && (c.sec || '') === FLIM.sec && t.m === FM && d === t.d; // سبا: مشاهدة بس · سلى: قسمها وخانة اليوم
+  if (FLIM) return !FLIM.ro && !!FLIM.sec && !!c && (c.sec || '') === FLIM.sec && (FLIM.anyDay || (t.m === FM && d === t.d)); // سبا: مشاهدة بس · سلى: أيام قسم الاستوديو
   return anyDayRole() || (ROLE === 'staff' && t.m === FM && d === t.d); }
 function editPhone(td, c){
   if (td.querySelector('input')) return;
@@ -1377,7 +1378,7 @@ function renderSheet(list){
       n.addEventListener('click', () => { const on = !r.classList.contains('hl'); T.querySelectorAll('tr.hl').forEach(x => x.classList.remove('hl')); if (on) r.classList.add('hl'); shSel = on ? c.row : 0; }); }
     [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff].concat(FL.idc ? [c.idc] : []).forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
-      if (!i) { td.className = 'c0' + (ROLE === 'office' ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office') td.addEventListener('click', () => openClient(c)); }
+      if (!i) { td.className = 'c0' + (ROLE === 'office' && !FBOSS() ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office' || FBOSS()) td.addEventListener('click', () => openClient(c)); }
       if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
       if (i === 3 && ROLE === 'office' && !FLIM) { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
       if (i === 3 && c.ph && waNum(c.ph)) td.append(waBtn(c.ph)); });
@@ -1404,9 +1405,10 @@ function renderSheet(list){
   more();
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
     : FLIM && FLIM.ro ? 'المتابعة عندچ للمشاهدة بس.'
-    : FLIM && FLIM.sec ? 'تكدرين تكتبين بقسم ' + FLIM.sec + ' بس، بعمود اليوم (' + FM + '-' + t.d + '): اضغطي على الخانة المحددة بالأحمر.'
+    : FLIM && FLIM.sec ? 'تكدرين تكتبين بأيام قسم ' + FLIM.sec + ' بس: اضغطي على الخانة.'
+    : FBOSS() ? 'تكدرين تعدلين كل الأعمدة: اضغطي على اسم الشركة حتى تفتحين لوحة العميل، أو على أي خانة يوم.'
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
-    : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (12-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
+    : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (' + FM + '-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
   $('shT').style.setProperty('--shw', $('shW').clientWidth + 'px');
   dwFix(); fz1Fix(); requestAnimationFrame(() => { dwFix(); fz1Fix(); });
   if (keep) { scrollTo(pos[0], pos[1]); W0.scrollLeft = pos[2]; W0.scrollTop = pos[3]; } // نفس المكان قبل الحفظ
@@ -1551,7 +1553,7 @@ function renderDaily(){
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
-  { const bx = $('dBoss'); const boss = ROLE === 'admin'; bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; }
+  { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; }
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
@@ -1559,7 +1561,7 @@ function openClient(c, pickDay){
   const {m, d} = todayD(); const anyDay = anyDayRole();
   const ds = $('dNoteDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option(FM + '-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = FM + '/' + ds.value; }); }
   $('dDayW').hidden = !anyDay; ds.value = (pickDay || (m === FM ? d : 1)); $('dToday').textContent = anyDay ? FM + '/' + ds.value : m + '/' + d;
-  $('dEdit').hidden = !(ROLE === 'admin' || ROLE === 'manager'); $('dEditF').hidden = true;
+  $('dEdit').hidden = !(FBOSS() || ROLE === 'manager'); $('dEditF').hidden = true;
   const ok = m === FM || anyDay; $('dSave').disabled = !ok; $('dNote').disabled = !ok;
   if (!ok) { $('dMsg').className = 'msg err'; $('dMsg').textContent = 'هذا شيت شهر ' + FM + '. ملف متابعة الشهر الجديد بعده ما انربط، كول للإدارة.'; }
   const tl = $('dTl'); tl.textContent = '';
