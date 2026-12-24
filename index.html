@@ -340,6 +340,7 @@ body.fsm{overflow:hidden}
 .sitem small{color:var(--mute)}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
+.qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
 .sform{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sform .full{grid-column:1/-1}
@@ -371,8 +372,8 @@ body.fsm{overflow:hidden}
 </form></div>
 <div class="panel" style="flex:none"><h2 style="margin:0" id="slDetH">الموظفين</h2><div id="slDet"><div class="empty">اختار موظف من الجدول حتى تشوف شريطه.</div></div></div>
 </div>
-<div class="panel" style="overflow-x:auto"><table class="stbl"><thead><tr><th>الموظف</th><th>الأساسي</th><th>زيادة</th><th>خصم</th><th>الصافي</th><th>بخاص جدا</th></tr></thead>
-<tbody id="slB"><tr><td colspan="6" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr></tbody><tfoot id="slFt"></tfoot></table></div>
+<div class="panel" style="overflow-x:auto"><table class="stbl"><thead><tr><th>الموظف</th><th>الأساسي</th><th>زيادة</th><th>خصم</th><th>الصافي</th><th>بخاص جدا</th><th>باركود كي</th></tr></thead>
+<tbody id="slB"><tr><td colspan="7" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr></tbody><tfoot id="slFt"></tfoot></table></div>
 <div class="panel" style="flex:none">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">الموظفين</h2><button class="btn" id="sfNew" type="button">+ موظف جديد</button></div>
 <form id="sfF" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end;border:1px dashed var(--line);border-radius:12px;padding:14px">
@@ -1842,13 +1843,13 @@ function salaryGate(){
   const ym = slYM(); txt($('slMl'), 'شهر ' + ym.month + ' – ' + ym.year);
   if (!$('slD').value) $('slD').value = new Date().toISOString().slice(0, 10);
   if (!SAL) loadSalaries();
-  api('staffAll').then(j => { SF = j.staff || []; renderStaff(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); }).catch(() => {});
+  api('staffAll').then(j => { SF = j.staff || []; renderStaff(); if (SAL) renderSalaries(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); }).catch(() => {});
 }
 async function loadSalaries(){
-  const b = $('slB'); b.innerHTML = '<tr><td colspan="6" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr>'; $('slFt').textContent = '';
+  const b = $('slB'); b.innerHTML = '<tr><td colspan="7" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr>'; $('slFt').textContent = '';
   ['sl-net','sl-base','sl-add','sl-ded'].forEach(id => txt($(id), '…'));
   try { SAL = (await api('salaries', slYM())).staff || []; renderSalaries(); }
-  catch (e) { b.innerHTML = ''; const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 6; td.className = 'empty'; td.textContent = errText(e); }
+  catch (e) { b.innerHTML = ''; const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.className = 'empty'; td.textContent = errText(e); }
 }
 function renderSalaries(){
   const b = $('slB'); b.textContent = ''; let tb = 0, ta = 0, td = 0, tn = 0, ok = 0;
@@ -1862,14 +1863,49 @@ function renderSalaries(){
       ok++; tb += s.base; ta += s.add; td += s.ded; if (s.hasBase) tn += s.net;
       [[s.hasBase ? sk(s.base) : '—', ''], [s.add ? sk(s.add) : '', 'pos'], [s.ded ? sk(s.ded) : '', 'neg'], [s.hasBase ? sk(s.net) : '—', ''], [s.money == null ? '—' : s.money, '']].forEach(([t, cl], i) => { const c = tr.insertCell(); c.textContent = t; if (cl) c.className = cl; if (i === 3) c.style.fontWeight = '700'; });
     }
+    const qc = tr.insertCell(); qc.append(qrCell(s));
     tr.addEventListener('click', () => { slSel = s.n; es.value = s.n; renderSalaries(); showSlip(s); });
   });
   if (keep) es.value = keep;
   const f = $('slFt'); f.textContent = ''; const tr = f.insertRow();
-  ['المجموع', sk(tb), sk(ta), sk(td), sk(tn), ''].forEach(t => { tr.insertCell().textContent = t; });
+  ['المجموع', sk(tb), sk(ta), sk(td), sk(tn), '', ''].forEach(t => { tr.insertCell().textContent = t; });
   txt($('sl-net'), fk(tn)); txt($('sl-netc'), ok + ' موظف'); txt($('sl-base'), fk(tb)); txt($('sl-add'), fk(ta)); txt($('sl-ded'), fk(td));
   const cur = SAL.find(x => x.n === slSel); if (cur) showSlip(cur);
   slHint();
+}
+// ---------- باركود كي ----------
+const QRLIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+async function qrSvg(text, cell){ await loadJs(QRLIB); const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize: cell, margin: 2}); }
+function qrCell(s){
+  const st = (SF || []).find(x => x.n === s.n); const b = document.createElement('button'); b.type = 'button'; b.className = 'qrb';
+  b.addEventListener('click', (ev) => { ev.stopPropagation(); if (st && st.qr) qrOpen(s, st); else qrPick(s.n); });
+  if (!st) { b.hidden = true; return b; }
+  if (st.qr) { b.title = 'باركود ' + s.n; b.textContent = '…'; qrSvg(st.qr, 2).then(svg => { b.innerHTML = svg; }).catch(() => { b.textContent = '📱'; }); }
+  else { b.textContent = '+'; b.title = 'ضيف باركود كي لـ' + s.n; b.classList.add('qradd'); }
+  return b;
+}
+function qrPick(name){
+  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*';
+  f.addEventListener('change', async () => { const file = f.files && f.files[0]; if (!file) return;
+    try { await loadJs(JSQR); const img = await createImageBitmap(file); const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
+      const r = window.jsQR(g.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'attemptBoth'});
+      if (!r || !r.data) throw new Error('ما لكيت باركود واضح بالصورة. جرب سكرين شوت أوضح.');
+      SF = (await api('staffQr', {name: name, qr: r.data})).staff; renderSalaries(); renderStaff(); msgSf('ok', 'انحفظ باركود ' + name + ' ✓');
+    } catch (e) { msgSf('err', errText(e)); $('sfMsg').scrollIntoView({block: 'center'}); } });
+  f.click();
+}
+async function qrOpen(s, st){
+  const ov = document.createElement('div'); ov.className = 'qrov'; const bx = document.createElement('div'); bx.className = 'qrbx';
+  const h = document.createElement('h3'); h.textContent = s.n; const q = document.createElement('div'); q.className = 'qrbig'; q.textContent = '…';
+  const amt = Math.round((s.hasBase ? s.net : 0) * 1000); const a = document.createElement('p'); a.className = 'qramt'; a.textContent = 'الصافي: ' + amt.toLocaleString('en-US') + ' دينار';
+  const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'btn'; cp.textContent = 'نسخ المبلغ';
+  cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(String(amt)); cp.textContent = 'انسخ ✓'; } catch (e) { cp.textContent = String(amt); } });
+  const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'btn ghost'; ch.textContent = 'تغيير الباركود'; ch.addEventListener('click', () => { ov.remove(); qrPick(s.n); });
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost'; x.textContent = 'إغلاق'; x.addEventListener('click', () => ov.remove());
+  const row = document.createElement('div'); row.className = 'qrrow'; row.append(cp, ch, x);
+  bx.append(h, q, a, row); ov.append(bx); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.append(ov);
+  try { q.innerHTML = await qrSvg(st.qr, 7); } catch (e) { q.textContent = errText(e); }
 }
 function alertBox(box, t){ const w = document.createElement('div'); w.className = 'swarn'; w.textContent = t; box.prepend(w); }
 function showSlip(s){

@@ -69,6 +69,7 @@ function doPost(e) {
     if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
     if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
+    if (a === 'staffQr') { need_(role, 'admin'); return out_({ ok: true, staff: staffQr_(p) }); }
     if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
@@ -1093,7 +1094,7 @@ function staffSheet_() {
 function staffAll_() {
   const c = CacheService.getScriptCache(); const hit = c.get('qaf_staff'); if (hit) return JSON.parse(hit);
   const sh = staffSheet_(); const n = sh.getLastRow() - 1;
-  const rows = n > 0 ? sh.getRange(2, 1, n, 6).getDisplayValues().filter(r => r[0].trim()).map(r => ({ n: r[0].trim(), dept: r[1].trim(), base: num_(r[2]), id: r[3].trim(), k: r[4].trim() || r[0].trim(), active: r[5].trim() !== 'بطل' })) : [];
+  const rows = n > 0 ? sh.getRange(2, 1, n, 7).getDisplayValues().filter(r => r[0].trim()).map(r => ({ n: r[0].trim(), dept: r[1].trim(), base: num_(r[2]), id: r[3].trim(), k: r[4].trim() || r[0].trim(), active: r[5].trim() !== 'بطل', qr: r[6].trim() })) : [];
   c.put('qaf_staff', JSON.stringify(rows), 300); return rows;
 }
 function staffList_() { return staffAll_().filter(x => x.active); }
@@ -1155,6 +1156,19 @@ function staffDel_(p) {
     sh.deleteRow(i + 2); CacheService.getScriptCache().remove('qaf_staff');
     out.unshift('انشال ' + name + ' من البرنامج');
     return { staff: staffAll_(), log: out };
+  } finally { lock.releaseLock(); }
+}
+// باركود كي (نص الباركود المقروء من صورة سوبر كي) بعمود G
+function staffQr_(p) {
+  const name = String(p.name || '').trim(), qr = String(p.qr || '').trim();
+  if (qr.length > 1500) throw new Error('الباركود طويل هواية');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = staffSheet_(); if (!sh.getRange(1, 7).getValue()) sh.getRange(1, 7).setValue('باركود كي');
+    const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues() : [];
+    const i = v.findIndex(r => r[0].trim() === name); if (i < 0) throw new Error('الموظف مو موجود');
+    sh.getRange(i + 2, 7).setValue("'" + qr); CacheService.getScriptCache().remove('qaf_staff');
+    return staffAll_();
   } finally { lock.releaseLock(); }
 }
 
