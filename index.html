@@ -340,6 +340,7 @@ body.fsm{overflow:hidden}
 .sitem small{color:var(--mute)}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
+.sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
 .sform{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sform .full{grid-column:1/-1}
 </style>
@@ -1923,7 +1924,19 @@ function renderStaff(){
     const t = document.createElement('button'); t.type = 'button'; t.className = 'sdel'; t.style.marginInlineStart = '6px'; t.textContent = x.active ? 'بطل' : 'رجّعه';
     t.addEventListener('click', async () => { if (x.active && !t.dataset.sure) { t.dataset.sure = 1; t.classList.add('sure'); t.textContent = 'متأكد؟'; return; } t.disabled = true;
       try { SF = (await api('staffSave', {name: x.n, onlyStatus: true, active: !x.active})).staff; renderStaff(); SAL = null; msgSf('ok', x.active ? 'انشال ' + x.n + ' من الرواتب. ملفه يبقى محفوظ.' : 'رجع ' + x.n + ' للرواتب.'); } catch (er) { t.disabled = false; msgSf('err', errText(er)); } });
-    c.append(e, t); });
+    const d = document.createElement('button'); d.type = 'button'; d.className = 'sdel sdx'; d.style.marginInlineStart = '6px'; d.textContent = 'حذف';
+    d.addEventListener('click', () => { const box = document.createElement('div'); box.className = 'sdbox';
+      const q = document.createElement('p'); q.textContent = 'حذف ' + x.n + ' (راتبه ' + x.base + '): ينشال من البرنامج، ملف شريطه يروح للسلة، وسطر راتبه ينمسح من خاص جدا للشهر الحالي. اكتب اسمه حتى تأكد:';
+      const inp = document.createElement('input'); inp.className = 'in'; inp.placeholder = x.n;
+      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'sdel sdx'; ok.textContent = 'احذف نهائياً'; ok.disabled = true;
+      const no = document.createElement('button'); no.type = 'button'; no.className = 'sdel'; no.style.marginInlineStart = '6px'; no.textContent = 'إلغاء';
+      inp.addEventListener('input', () => { ok.disabled = inp.value.trim() !== x.n; });
+      no.addEventListener('click', () => { box.remove(); d.hidden = false; });
+      ok.addEventListener('click', async () => { ok.disabled = true; no.disabled = true;
+        try { const r = (await api('staffDel', {name: x.n, confirm: inp.value.trim()})).result; SF = r.staff; renderStaff(); SAL = null; msgSf('ok', r.log.join(' • ')); }
+        catch (er) { ok.disabled = false; no.disabled = false; msgSf('err', errText(er)); } });
+      box.append(q, inp, ok, no); d.hidden = true; c.append(box); inp.focus(); });
+    c.append(e, t, d); });
 }
 async function usersGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }

@@ -69,6 +69,7 @@ function doPost(e) {
     if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
     if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
+    if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
@@ -1125,6 +1126,37 @@ function salaryNames_() {
   return out;
 }
 
+// حذف موظف نهائياً: من قائمة الموظفين + ملف شريطه للسلة + سطر راتبه بخاص جدا (الشهر الحالي بس)
+function staffDel_(p) {
+  const name = String(p.name || '').trim(); if (!name) throw new Error('اختار الموظف');
+  if (String(p.confirm || '').trim() !== name) throw new Error('اكتب اسم الموظف بالضبط حتى ينحذف');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = staffSheet_(); CacheService.getScriptCache().remove('qaf_staff');
+    const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues() : [];
+    const i = v.findIndex(r => r[0].trim() === name); if (i < 0) throw new Error('الموظف مو موجود');
+    const id = v[i][3].trim(), k = v[i][4].trim() || name;
+    const out = [];
+    // 1) خاص جدا: الشهر الحالي، قسم الرواتب بس (من سطر «المدير» ونازل)
+    try {
+      const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const m = salaryCells_(fm.y, fm.m);
+      if (!m) out.push('خاص جدا: ما لكيت تبويب الشهر');
+      else {
+        const from = Math.max(0, m.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim())));
+        const j = m.k.findIndex((x, n) => n > from && x[0].trim() === k);
+        if (j < 0) out.push('خاص جدا: ما لكيت سطر «' + k + '»');
+        else { m.tab.getRange(j + 1, 11, 1, 2).clearContent(); out.push('خاص جدا: انمسح سطر «' + k + '» (' + m.k[j][1] + ')'); }
+      }
+    } catch (e) { out.push('خاص جدا: ' + (e.message || e)); }
+    // 2) ملف الشريط للسلة (يرجع خلال 30 يوم)
+    if (id) { try { DriveApp.getFileById(id).setTrashed(true); out.push('ملف الشريط: انرمى بالسلة (يرجع خلال 30 يوم)'); }
+      catch (e) { out.push('ملف الشريط: ما انحذف (يمكن مو ملك حساب خاص جدا) – احذفه يدوي'); } }
+    // 3) قائمة الموظفين
+    sh.deleteRow(i + 2); CacheService.getScriptCache().remove('qaf_staff');
+    out.unshift('انشال ' + name + ' من البرنامج');
+    return { staff: staffAll_(), log: out };
+  } finally { lock.releaseLock(); }
+}
 
 // ================= رموز المجموعات الثلاث (يغيرها المالك من التطبيق) =================
 function codes_() {
