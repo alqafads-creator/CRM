@@ -258,10 +258,10 @@ body.fsm{overflow:hidden}
 <div class="kv" id="dKv"></div>
 <button class="btn ghost" id="dEdit" type="button" hidden>✎ تعديل بيانات العميل</button>
 <div id="dBoss" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px">
-<span style="font-size:13px;color:var(--mute)">لون السطر:</span>
+<span id="dClr" style="display:contents"><span style="font-size:13px;color:var(--mute)">لون السطر:</span>
 <button type="button" class="rc" data-c="white" title="أبيض" aria-label="لون أبيض" style="background:#fff"></button>
 <button type="button" class="rc" data-c="yellow" title="أصفر" aria-label="لون أصفر" style="background:#ffff00"></button>
-<button type="button" class="rc" data-c="red" title="أحمر" aria-label="لون أحمر" style="background:#ff0000"></button>
+<button type="button" class="rc" data-c="red" title="أحمر" aria-label="لون أحمر" style="background:#ff0000"></button></span>
 <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">نقل لموظفة<select class="in" id="dMvTo" style="min-height:34px;padding:4px 8px"></select></label><button type="button" id="dMv" class="btn ghost">نقل</button>
 <button type="button" id="dDel" class="btn ghost" style="margin-inline-start:auto;color:#C62828;border-color:#C62828">🗑 حذف العميل</button>
 <style>#dBoss .rc{width:30px;height:30px;border-radius:8px;border:2px solid #222;cursor:pointer;padding:0;min-height:0}#dBoss .rc:hover{transform:scale(1.1)}</style>
@@ -1408,7 +1408,7 @@ function renderSheet(list){
   const rule = ROLE === 'admin' ? 'تكدر تعدل كل الأعمدة: اضغط على اسم الشركة حتى تعدل بيانات العميل، أو على أي خانة يوم حتى تكتب متابعة.'
     : FLIM && FLIM.ro ? 'المتابعة عندچ للمشاهدة بس.'
     : FLIM && FLIM.sec ? 'تكدرين تكتبين بأيام قسم ' + FLIM.sec + ' بس: اضغطي على الخانة.'
-    : FBOSS() ? 'تكدرين تعدلين كل الأعمدة: اضغطي على اسم الشركة حتى تفتحين لوحة العميل، أو على أي خانة يوم.'
+    : FBOSS() ? 'اضغطي على اسم الشركة حتى تفتحين لوحة العميل (نقل لموظفة والملاحظات)، أو على أي خانة يوم.'
     : ROLE === 'office' ? 'تكدر تكتب بكل أعمدة التواريخ، وتعدل رقم العميل: اضغط على الخانة.'
     : ROLE === 'staff' ? 'تكدر تكتب بعمود اليوم (' + FM + '-' + t.d + ') بس: اضغط على الخانة المحددة بالأحمر.' : '';
   $('shT').style.setProperty('--shw', $('shW').clientWidth + 'px');
@@ -1555,7 +1555,7 @@ function renderDaily(){
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
-  { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; }
+  { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; $('dClr').hidden = ROLE !== 'admin'; $('dClr').style.display = ROLE === 'admin' ? 'contents' : 'none'; }
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
@@ -1563,7 +1563,7 @@ function openClient(c, pickDay){
   const {m, d} = todayD(); const anyDay = anyDayRole();
   const ds = $('dNoteDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option(FM + '-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = FM + '/' + ds.value; }); }
   $('dDayW').hidden = !anyDay; ds.value = (pickDay || (m === FM ? d : 1)); $('dToday').textContent = anyDay ? FM + '/' + ds.value : m + '/' + d;
-  $('dEdit').hidden = !(FBOSS() || ROLE === 'manager'); $('dEditF').hidden = true;
+  $('dEdit').hidden = !(ROLE === 'admin' || ROLE === 'manager'); $('dEditF').hidden = true;
   const ok = m === FM || anyDay; $('dSave').disabled = !ok; $('dNote').disabled = !ok;
   if (!ok) { $('dMsg').className = 'msg err'; $('dMsg').textContent = 'هذا شيت شهر ' + FM + '. ملف متابعة الشهر الجديد بعده ما انربط، كول للإدارة.'; }
   const tl = $('dTl'); tl.textContent = '';
