@@ -201,6 +201,7 @@ function salaryDel_(p) {
     const it = r.items.find(x => x.row === Number(p.row));
     if (!it || it.type !== String(p.type || '').trim() || it.amount !== num_(p.amount)) throw new Error('الشريط تغيّر من فتحته. حدّث الصفحة وجرب مرة ثانية. ما انحذف شي.');
     tab.getRange(it.row, 2, 1, 5).clearContent();
+    try { attExcuse_(s, it, year, month); } catch (e) {}
     return finishSlip_(s, tab, year, month);
   } finally { lock.releaseLock(); }
 }

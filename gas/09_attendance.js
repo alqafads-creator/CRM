@@ -169,12 +169,12 @@ function attSyncSlip_(u, month, year, data) {
   const mine = []; const d = tab.getRange(1, 1, r.totRow, 6).getDisplayValues();
   d.forEach((x, i) => { if (String(x[5]).trim() === ATT_MARK) mine.push(i + 1); });
   const short = (a) => a.map(x => x.slice(5).replace('-', '/')).join('، ');
-  const want = [];
+  const want = []; const cf = cfg_(); const skip = (kind, day) => !!cf['att:skip:' + s.n + ':' + day + ':' + kind]; // خصم انحذف يدوي من البرنامج = معفي، ما يرجع
   // كل خصم بسطر وحده (يومه ومبلغه)
-  c.late.forEach((x, i) => want.push(['خصم تأخير', 1, short([x]), c.lateEach[i], ATT_MARK]));
+  c.late.forEach((x, i) => { if (!skip('late', x)) want.push(['خصم تأخير', 1, short([x]), c.lateEach[i], ATT_MARK]); });
   const abs1 = c.absent.length ? c.absentAmt / c.absent.length : 0, fg1 = c.forgot.length ? c.forgotAmt / c.forgot.length : 0;
-  c.absent.forEach(x => want.push(['غياب', 1, short([x]), abs1, ATT_MARK]));
-  c.forgot.forEach(x => want.push(['خصم نسيان بصمة خروج', 1, short([x]), fg1, ATT_MARK]));
+  c.absent.forEach(x => { if (!skip('absent', x)) want.push(['غياب', 1, short([x]), abs1, ATT_MARK]); });
+  c.forgot.forEach(x => { if (!skip('forgot', x)) want.push(['خصم نسيان بصمة خروج', 1, short([x]), fg1, ATT_MARK]); });
   const same = mine.length === want.length && mine.every((row, i) => { const x = d[row - 1]; return String(x[1]).trim() === want[i][0] && num_(x[4]) === want[i][3] && String(x[3]).trim() === want[i][2]; });
   if (same) return { name: u.name, ok: true, c: c };
   mine.forEach(row => tab.getRange(row, 2, 1, 5).clearContent());
@@ -260,3 +260,13 @@ function attBoard_() {
     pending: data.leaves.filter(x => x.status === 'بانتظار'), recent: data.leaves.filter(x => x.status !== 'بانتظار').slice(-15).reverse() };
 }
 
+
+// حذف خصم بصمة من البرنامج: نسجله «معفي» حتى المزامنة التلقائية ما ترجعه
+const ATT_KIND_ = { 'خصم تأخير': 'late', 'غياب': 'absent', 'خصم نسيان بصمة خروج': 'forgot' };
+function attExcuse_(s, it, year, month) {
+  if (String(it.reason || '').trim() !== ATT_MARK) return;
+  const kind = ATT_KIND_[String(it.type || '').trim()]; const m = String(it.date || '').match(/(\d{1,2})\/(\d{1,2})/); if (!kind || !m) return;
+  const mm = Number(m[1]), y = mm > month ? year - 1 : year; // فترة الشهر تبدي من الشهر اللي قبله
+  const day = y + '-' + ('0' + mm).slice(-2) + '-' + ('0' + Number(m[2])).slice(-2);
+  cfgSet_('att:skip:' + s.n + ':' + day + ':' + kind, 'انحذف من البرنامج ' + fmt_(new Date(), 'yyyy-MM-dd HH:mm') + ' بواسطة ' + ((typeof USER_ !== 'undefined' && USER_ && USER_.name) || 'الإدارة'));
+}
