@@ -179,7 +179,7 @@ function attSyncSlip_(u, month, year, data) {
   if (same) return { name: u.name, ok: true, c: c };
   mine.forEach(row => tab.getRange(row, 2, 1, 5).clearContent());
   SpreadsheetApp.flush();
-  for (const w of want) { r = readSlip_(tab, s.base); if (!r.free) return { name: u.name, err: 'الشريط مليان' }; tab.getRange(r.free, 2, 1, 5).setValues([w]); SpreadsheetApp.flush(); }
+  for (const w of want) { r = readSlip_(tab, s.base); if (!r.free) r = slipGrow_(tab, s); if (!r.free) return { name: u.name, err: 'الشريط مليان' }; tab.getRange(r.free, 2, 1, 5).setValues([w]); SpreadsheetApp.flush(); }
   finishSlip_(s, tab, year, month);
   return { name: u.name, ok: true, c: c };
 }

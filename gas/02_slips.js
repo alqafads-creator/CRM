@@ -40,10 +40,20 @@ function slipTab_(ss, month, create) {
   } catch (e) {}
   return t;
 }
+// الشريط امتلى: نضيف 5 أسطر فارغة قبل «المجموع الكلي للراتب» بنفس تنسيق آخر سطر، ونكمل الترقيم بعمود «ت»
+function slipGrow_(tab, s) {
+  const r = readSlip_(tab, s.base); if (r.free) return r;
+  const ADD = 5, last = r.totRow - 1; tab.insertRowsAfter(last, ADD);
+  const W = Math.max(6, tab.getLastColumn());
+  tab.getRange(last, 1, 1, W).copyTo(tab.getRange(last + 1, 1, ADD, W), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+  const n0 = Number(String(tab.getRange(last, 1).getDisplayValue()).replace(/\D/g, '')) || 0;
+  if (n0) tab.getRange(last + 1, 1, ADD, 1).setValues(Array.from({ length: ADD }, (_, k) => [n0 + k + 1]));
+  SpreadsheetApp.flush(); return readSlip_(tab, s.base);
+}
 function uniqueTab_(ss, name) { let n = name, k = 2; while (ss.getSheetByName(n)) n = name + ' (' + (k++) + ')'; return n; }
 function readSlip_(tab, cfgBase) {
-  const v = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 40), 6).getValues();
-  const d = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 40), 6).getDisplayValues();
+  const v = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 150), 6).getValues();
+  const d = tab.getRange(1, 1, Math.min(tab.getMaxRows(), 150), 6).getDisplayValues();
   let head = -1, tot = -1, adj = -1, net = -1;
   d.forEach((r, i) => {
     const b = String(r[1]).trim();
@@ -126,6 +136,7 @@ function salaryAdd_(p) {
         return finishSlip_(s, tab, year, month);
       }
     }
+    if (!r.free) r = slipGrow_(tab, s);
     if (!r.free) throw new Error('شريط ' + s.n + ' مليان، ماكو سطر فارغ. ما انحفظ شي.');
     tab.getRange(r.free, 2, 1, 5).setValues([[canon || type, p.count || 1, canon ? fmt_(new Date(), 'M/d') : String(p.date || ''), amount, String(p.reason || '')]]);
     return finishSlip_(s, tab, year, month);
