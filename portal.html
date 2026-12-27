@@ -84,7 +84,7 @@ function render(d){
   STAFF = !!d.staff; $('staff').hidden = !STAFF; $('stx').textContent = d.red ? '🔴 الرابط متوقف للعميل (سطره أحمر بالمتابعة)' : 'معاينة الموظفة · هيچ يشوفها العميل'; $('co').textContent = d.co || 'عميل قاف';
   const sv = $('svc'); sv.textContent = '';
   if (!d.services.length) sv.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو خدمة فعالة هسة.'}));
-  d.services.forEach(s => { const c = document.createElement('div'); c.className = 'card';
+  d.services.flatMap(s => { const ps = String(s.work || '').split(/\s*\+\s*/).map(x => x.trim()).filter(Boolean); return (ps.length ? ps : ['خدمة']).map(w => Object.assign({}, s, {work: w})); }).forEach(s => { const c = document.createElement('div'); c.className = 'card';
     const b = document.createElement('b'); b.textContent = s.work || 'خدمة'; c.append(b);
     const ul = document.createElement('ul'); ul.className = 'st';
     const steps = (s.steps || []).slice(); if (s.end && !steps.some(x => x.k === 'end')) steps.push({t: '⏳ ينتهي الاشتراك', d: s.end, wait: true});
