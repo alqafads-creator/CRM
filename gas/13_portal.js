@@ -35,6 +35,10 @@ function portalGetOrMake_(ph, co) {
 const PORTAL_STEPS = [['أول يوم ترويج', '🚀 أول يوم ترويج', 'first'], ['تم تسليم الحساب', '✅ تم الاستلام', 'got'], ['تم التجديد', '🔄 تجدد اشتراكك', 'renew'], ['انتهاء اشتراك', 'انتهى الاشتراك', 'end']];
 const PORTAL_RED = ['#ff0000'];
 function portalServices_(k) {
+  const C = CacheService.getScriptCache(), ck = 'psv_' + k; const hit = C.get(ck); if (hit) return JSON.parse(hit); // دقيقتين: التحديث المتكرر ما يضغط على الخادم
+  const res = portalServices0_(k); try { C.put(ck, JSON.stringify(res), 120); } catch (e) {} return res;
+}
+function portalServices0_(k) {
   const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB); if (!sh) return { list: [], staff: [], red: false };
   const last = sh.getLastRow(), rows = sh.getRange(1, 1, last, Math.min(sh.getLastColumn(), 45)).getDisplayValues();
   const bgs = sh.getRange(1, 1, last, 1).getBackgrounds(); const fm = followInfo_().m;
@@ -82,6 +86,8 @@ function portalNeed_(p, who) {
 function portalPublic_(req) {
   const p = req.params || {}; const t = String(p.t || '').replace(/[^a-f0-9]/gi, '').slice(0, 40); if (!t) throw new Error('الرابط ناقص');
   const cache = CacheService.getScriptCache(), fk = 'pf_' + t;
+  const rk = 'pr_' + t + '_' + Math.floor(Date.now() / 60000), rn = Number(cache.get(rk) || 0); // حد: 30 طلب بالدقيقة لكل رابط
+  if (rn >= 30) throw new Error('طلبات كثيرة. انتظر دقيقة.'); cache.put(rk, String(rn + 1), 90);
   let staff = null;
   if (req.pin) { try { const w = auth_(req.pin); if (w.role !== 'slip') staff = w; } catch (e) {} }
   const o = portalFind_('t', t); if (!o) throw new Error('الرابط مو صحيح. اطلب رابط جديد من قاف.');
