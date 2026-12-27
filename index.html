@@ -256,6 +256,7 @@ body.fsm{overflow:hidden}
 <div class="dr" role="dialog" aria-modal="true" aria-labelledby="dName">
 <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><h2 id="dName"></h2><button class="btn ghost" id="dClose" type="button" aria-label="إغلاق">✕</button></div>
 <div class="kv" id="dKv"></div>
+<div id="dPt" class="pt"></div>
 <button class="btn ghost" id="dEdit" type="button" hidden>✎ تعديل بيانات العميل</button>
 <div id="dBoss" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px">
 <span id="dClr" style="display:contents"><span style="font-size:13px;color:var(--mute)">لون السطر:</span>
@@ -340,6 +341,7 @@ body.fsm{overflow:hidden}
 .sitem small{color:var(--mute)}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
+.ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 140px;min-height:38px}
 .qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
@@ -1380,7 +1382,7 @@ function renderSheet(list){
       n.addEventListener('click', () => { const on = !r.classList.contains('hl'); T.querySelectorAll('tr.hl').forEach(x => x.classList.remove('hl')); if (on) r.classList.add('hl'); shSel = on ? c.row : 0; }); }
     [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff].concat(FL.idc ? [c.idc] : []).forEach((v, i) => {
       const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
-      if (!i) { td.className = 'c0' + (ROLE === 'office' && !FBOSS() ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office' || FBOSS()) td.addEventListener('click', () => openClient(c)); }
+      if (!i) { td.className = 'c0' + (ROLE === 'office' && !FBOSS() ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office' || FBOSS()) td.addEventListener('click', () => openClient(c)); if (c.ph) td.prepend(ptBtn(c)); }
       if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
       if (i === 3 && ROLE === 'office' && !FLIM) { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
       if (i === 3 && c.ph && waNum(c.ph)) td.append(waBtn(c.ph)); });
@@ -1560,6 +1562,7 @@ function openClient(c, pickDay){
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
     .forEach(([k, v]) => { if (!v) return; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('div'); b.textContent = v; if (k === 'الرقم') { b.dir = 'ltr'; b.style.textAlign = 'right'; if (waNum(c.ph)) b.append(' ', waBtn(c.ph, null, '💬 دردشة')); } kv.append(a, b); });
+  ptLoad(c);
   const {m, d} = todayD(); const anyDay = anyDayRole();
   const ds = $('dNoteDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option(FM + '-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = FM + '/' + ds.value; }); }
   $('dDayW').hidden = !anyDay; ds.value = (pickDay || (m === FM ? d : 1)); $('dToday').textContent = anyDay ? FM + '/' + ds.value : m + '/' + d;
@@ -1906,6 +1909,49 @@ async function qrOpen(s, st){
   const row = document.createElement('div'); row.className = 'qrrow'; row.append(cp, ch, x);
   bx.append(h, q, a, row); ov.append(bx); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.append(ov);
   try { q.innerHTML = await qrSvg(st.qr, 7); } catch (e) { q.textContent = errText(e); }
+}
+// ---------- بوابة العميل ----------
+const ptErr = (e) => { if (!$('clOv').hidden) { $('dMsg').className = 'msg err'; $('dMsg').textContent = errText(e); } else window.alert(errText(e)); };
+async function ptOpen(c){
+  const w = window.open('', '_blank'); if (w) { try { w.document.title = 'قاف'; w.document.body.textContent = 'جاري الفتح…'; } catch (_) {} }
+  try { const j = await api('portalLink', {ph: c.ph, co: c.co || c.cl}); const u = new URL('portal.html?t=' + j.t, location.href).href; if (w) w.location = u; else location.href = u; }
+  catch (e) { if (w) w.close(); ptErr(e); }
+}
+function ptBtn(c){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'ptb'; b.textContent = '🔗'; b.title = 'صفحة العميل ونسخ رابطه'; b.setAttribute('aria-label', 'فتح صفحة العميل ' + (c.co || c.cl));
+  b.addEventListener('click', (e) => { e.stopPropagation(); ptOpen(c); }); return b;
+}
+const PT_ANS = {yes: ['يريدها', '#3B6D11'], no: ['رفضها', '#A32D2D'], '': ['ما رد', '']};
+async function ptLoad(c){
+  const box = $('dPt'); box.textContent = ''; if (!c.ph) return;
+  const h = document.createElement('strong'); h.textContent = 'بوابة العميل'; const op = document.createElement('button'); op.type = 'button'; op.className = 'btn ghost'; op.textContent = '🔗 فتح صفحته ونسخ الرابط'; op.addEventListener('click', () => ptOpen(c));
+  const hd = document.createElement('div'); hd.className = 'pth'; hd.append(h, op); box.append(hd);
+  const body = document.createElement('div'); body.className = 'empty'; body.textContent = 'جاري التحميل…'; box.append(body);
+  let d; try { d = await api('portalGet', {ph: c.ph}); } catch (e) { body.textContent = errText(e); return; }
+  if (cur !== c) return; body.remove(); ptDraw(c, d);
+}
+function ptDraw(c, d){
+  const box = $('dPt'); [...box.children].slice(1).forEach(x => x.remove());
+  const t1 = document.createElement('div'); t1.className = 'ptt'; t1.textContent = 'النواقص'; box.append(t1);
+  if (!d.needs.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ما انضاف نقص بعد.'}));
+  d.needs.forEach(n => { const r = document.createElement('div'); r.className = 'ptr';
+    const a = document.createElement('span'); a.textContent = n.t; const s = document.createElement('small'); s.textContent = n.by + ' · ' + n.at; a.append(s);
+    const [lb, col] = PT_ANS[n.ans || '']; const st = document.createElement('b'); st.textContent = lb; if (col) st.style.color = col;
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'npx'; x.textContent = '🗑'; x.setAttribute('aria-label', 'حذف ' + n.t);
+    x.addEventListener('click', async () => { try { ptDraw(c, Object.assign(d, await api('portalNeed', {ph: c.ph, co: c.co || c.cl, op: 'del', id: n.id}))); } catch (e) { ptErr(e); } });
+    r.append(a, st, x); box.append(r); });
+  const f = document.createElement('div'); f.className = 'ptf';
+  const sel = document.createElement('select'); sel.className = 'in'; sel.setAttribute('aria-label', 'النقص'); sel.append(new Option('+ أضف نقص…', ''));
+  (d.presets || []).filter(k => !d.needs.some(n => n.t === k)).forEach(k => sel.append(new Option(k, k))); sel.append(new Option('شي ثاني (اكتبه)', '__o'));
+  const tx = document.createElement('input'); tx.className = 'in'; tx.placeholder = 'ملاحظة للعميل (اختياري)'; tx.maxLength = 200; tx.setAttribute('aria-label', 'ملاحظة للعميل');
+  const ad = document.createElement('button'); ad.type = 'button'; ad.className = 'btn'; ad.textContent = 'إضافة';
+  ad.addEventListener('click', async () => { let t = sel.value; if (!t) return sel.focus(); if (t === '__o') { t = (tx.value || '').trim(); if (!t) { tx.placeholder = 'اكتب النقص هنا'; return tx.focus(); } }
+    ad.disabled = true; try { ptDraw(c, Object.assign(d, await api('portalNeed', {ph: c.ph, co: c.co || c.cl, op: 'add', t, note: sel.value === '__o' ? '' : tx.value.trim()}))); } catch (e) { ptErr(e); ad.disabled = false; } });
+  f.append(sel, tx, ad); box.append(f);
+  const t2 = document.createElement('div'); t2.className = 'ptt'; t2.textContent = 'أهدافه'; box.append(t2);
+  if (!d.goals.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'العميل ما كتب أهداف بعد.'}));
+  const MON = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+  d.goals.slice().sort((a, b) => a.d < b.d ? -1 : 1).forEach(g => { const r = document.createElement('div'); r.className = 'ptr'; const a = document.createElement('span'); a.textContent = g.g; const [y, m] = g.d.split('-').map(Number); const w = document.createElement('b'); w.textContent = (MON[m - 1] || '') + ' ' + y; w.style.color = '#854F0B'; r.append(a, w); box.append(r); });
 }
 function alertBox(box, t){ const w = document.createElement('div'); w.className = 'swarn'; w.textContent = t; box.prepend(w); }
 function showSlip(s){

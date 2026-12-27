@@ -50,12 +50,13 @@ function doPost(e) {
     PERF_ = { a: String(req.action || ''), t: Date.now() };
     if (req.action === 'pushSeen') { const q = req.params || {}; pushSeen_(String(q.dev || ''), String(q.id || '')); return out_({ ok: true }); }
     if (req.action === 'pushPull') { const dv = String((req.params || {}).dev || ''); const it = pushPull_(dv); return out_({ ok: true, items: it, last: it.length ? null : pushLast_(dv) }); } // من service worker (بدون رمز، بمفتاح الجهاز)
+    if (req.action === 'portal') return out_(Object.assign({ ok: true }, portalPublic_(req))); // بوابة العميل: رابطه + آخر 4 أرقام (بدون رمز)
     const who = auth_(req.pin); const role = who.role; USER_ = who;
     const a = req.action, p = req.params || {};
     // الموظف: المتابعة وشريطه بس
     const PUSH_ACTS = ['pushKey', 'pushSub', 'pushOff', 'pushTest', 'pushFlush']; // إشعارات التلفون لكل الموظفين
     if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
-    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
+    if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'portalLink', 'portalGet', 'portalNeed', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, flim: FOLLOW_LIMIT[who.name] || null, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
@@ -69,6 +70,9 @@ function doPost(e) {
     if (a === 'rollPreview') { need_(role, 'admin'); return out_({ ok: true, roll: rollPlan_(false) }); }
     if (a === 'rollDo') { need_(role, 'admin'); const L = LockService.getScriptLock(); L.waitLock(30000); try { return out_({ ok: true, roll: rollPlan_(true) }); } finally { L.releaseLock(); } }
     if (a === 'staffAll') { need_(role, 'admin'); return out_({ ok: true, staff: staffAll_(), names: salaryNames_() }); }
+    if (a === 'portalLink') return out_(Object.assign({ ok: true }, portalLink_(p)));
+    if (a === 'portalGet') return out_(Object.assign({ ok: true }, portalGet_(p)));
+    if (a === 'portalNeed') return out_(Object.assign({ ok: true }, portalNeed_(p, who)));
     if (a === 'staffQr') { need_(role, 'admin'); return out_({ ok: true, staff: staffQr_(p) }); }
     if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }

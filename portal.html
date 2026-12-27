@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>قاف · صفحتك</title>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;600;700&display=swap">
+<style>
+:root{--ink:#2D3740;--gold:#E5A213;--bg:#F6F4EE;--card:#fff;--line:#E2DED3;--mute:#5A6772}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;font-size:16px;line-height:1.6}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.lg{width:40px;height:40px;border-radius:20px;background:var(--gold);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex:none}
+h1{margin:0;font-size:22px;font-weight:700}
+h2{margin:22px 0 8px;font-size:17px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.muted{color:var(--mute);font-size:14px}
+.bar{height:6px;border-radius:3px;background:#EDE9DF;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);border-radius:3px}
+.btn{min-height:44px;border-radius:22px;border:1px solid #D9D4C7;background:#fff;color:var(--ink);font:inherit;font-weight:600;padding:0 16px;cursor:pointer}
+.btn.pri{background:var(--gold);border-color:var(--gold)}.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn[aria-pressed="true"].yes{background:var(--gold);border-color:var(--gold)}.btn[aria-pressed="true"].no{background:#5A6772;border-color:#5A6772;color:#fff}
+.row{display:flex;gap:8px}.row>.btn{flex:1}
+.in{width:100%;min-height:46px;border-radius:12px;border:1px solid #D9D4C7;background:#fff;font:inherit;padding:6px 12px;color:var(--ink)}
+.goal{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.goal b{font-weight:600}.when{color:#854F0B;font-size:14px;white-space:nowrap}
+.x{width:36px;height:36px;border-radius:18px;border:1px solid var(--line);background:#fff;color:var(--mute);font:inherit;cursor:pointer;flex:none}
+.msg{min-height:22px;font-size:14px;color:#A32D2D;margin:6px 0}
+.login{min-height:calc(100vh - 40px);display:flex;flex-direction:column;justify-content:center;gap:14px}
+.pin{font-size:30px;letter-spacing:14px;text-align:center;direction:ltr;max-width:240px;margin:0 auto}
+.staff{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.staff .btn{min-height:38px;background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.empty{color:var(--mute);font-size:14px;padding:6px 2px}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<div id="staff" class="staff" hidden><span style="flex:1">معاينة الموظفة · هيچ يشوفها العميل</span><button type="button" class="btn" id="copy">نسخ الرابط</button></div>
+<main class="wrap">
+<section id="login" class="login" hidden>
+<div class="top"><div class="lg" aria-hidden="true">ق</div><strong>قاف</strong></div>
+<h1>هلا بيك</h1>
+<p class="muted" style="margin:0">هذا رابطك الخاص. حتى نتأكد إنك صاحب الحساب، اكتب آخر 4 أرقام من موبايلك.</p>
+<label for="pin" class="muted">آخر 4 أرقام</label>
+<input id="pin" class="in pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="lmsg">
+<div class="msg" id="lmsg" aria-live="polite"></div>
+<button type="button" class="btn pri" id="go">دخول</button>
+</section>
+<section id="app" hidden>
+<div class="top"><div class="lg" aria-hidden="true">ق</div><div><div class="muted">أهلاً</div><h1 id="co"></h1></div></div>
+<h2>خدماتي</h2><div id="svc"></div>
+<h2>شنو ينقص مشروعك</h2><p class="muted" style="margin:-4px 0 8px">اختار اللي تريده، وفريق قاف يتواصل وياك.</p><div id="needs"></div><div class="msg" id="amsg" aria-live="polite"></div>
+<h2>أهدافي</h2><p class="muted" style="margin:-4px 0 8px">اكتب شنو تريد توصله ومتى، حتى نخطط حملاتك عليه.</p><div id="goals"></div>
+<div class="card">
+<label for="gT" class="muted">هدف جديد</label><input id="gT" class="in" maxlength="120" placeholder="مثلاً: افتتاح فرع ثاني">
+<label for="gD" class="muted" style="display:block;margin-top:8px">الشهر</label><input id="gD" class="in" type="month">
+<div class="msg" id="gmsg" aria-live="polite"></div>
+<button type="button" class="btn pri" id="gAdd" style="width:100%">+ أضف هدف</button>
+</div>
+</section>
+<p id="load" class="empty" style="text-align:center;margin-top:40vh">جاري التحميل…</p>
+</main>
+<script src="config.js"></script>
+<script>
+const $ = (i) => document.getElementById(i);
+const API = (window.QAF_CONFIG || {}).api || '';
+const T = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-f0-9]/gi, '');
+const MON = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const monTxt = (d) => { const [y, m] = String(d).split('-').map(Number); return m ? MON[m - 1] + ' ' + y : d; };
+let SPIN = ''; try { SPIN = sessionStorage.getItem('qafpin') || ''; if (!SPIN && window.opener && window.opener.location.origin === location.origin) SPIN = window.opener.sessionStorage.getItem('qafpin') || ''; } catch (_) {}
+let P4 = ''; try { P4 = sessionStorage.getItem('qafp4_' + T) || ''; } catch (_) {}
+let STAFF = false;
+async function call(op, extra){
+  const r = await fetch(API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action: 'portal', pin: SPIN, params: Object.assign({t: T, pin4: P4, op}, extra || {})})});
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'خطأ'); return j;
+}
+function show(id){ ['login', 'app', 'load'].forEach(x => { $(x).hidden = x !== id; }); }
+function render(d){
+  STAFF = !!d.staff; $('staff').hidden = !STAFF; $('co').textContent = d.co || 'عميل قاف';
+  const sv = $('svc'); sv.textContent = '';
+  if (!d.services.length) sv.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو خدمة فعالة هسة.'}));
+  d.services.forEach(s => { const c = document.createElement('div'); c.className = 'card';
+    const b = document.createElement('b'); b.textContent = s.work || 'خدمة'; c.append(b);
+    const m = document.createElement('div'); m.className = 'muted'; m.textContent = [s.start ? 'بدأت ' + s.start : '', s.end ? 'تنتهي ' + s.end : ''].filter(Boolean).join(' · '); if (m.textContent) c.append(m);
+    sv.append(c); });
+  const nd = $('needs'); nd.textContent = '';
+  if (!d.needs.length) nd.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'فريق قاف راح يضيفلك اقتراحات هنا قريباً.'}));
+  d.needs.forEach(n => { const c = document.createElement('div'); c.className = 'card';
+    const b = document.createElement('b'); b.textContent = n.t; const p = document.createElement('div'); p.className = 'muted'; p.textContent = n.note || ''; p.style.marginBottom = '8px';
+    const row = document.createElement('div'); row.className = 'row';
+    [['yes', '✓ أريدها'], ['no', '✗ ما أحتاجها']].forEach(([k, txt]) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ' + k; x.textContent = txt; x.setAttribute('aria-pressed', String(n.ans === k));
+      x.addEventListener('click', () => act('ans', {id: n.id, ans: n.ans === k ? '' : k}, n.ans === k ? '' : (k === 'yes' ? 'وصل طلبك لفريق قاف، راح يتواصلون وياك ✓' : 'تمام، انحفظ.'))); row.append(x); });
+    c.append(b, p, row); nd.append(c); });
+  const gl = $('goals'); gl.textContent = '';
+  if (!d.goals.length) gl.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ما كتبت أهداف بعد.'}));
+  d.goals.slice().sort((a, b) => a.d < b.d ? -1 : 1).forEach(g => { const c = document.createElement('div'); c.className = 'card goal';
+    const t = document.createElement('b'); t.textContent = g.g; const w = document.createElement('span'); w.className = 'when'; w.textContent = monTxt(g.d);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'حذف الهدف ' + g.g);
+    x.addEventListener('click', () => act('goalDel', {id: g.id}));
+    const l = document.createElement('div'); l.style.flex = '1'; l.append(t); c.append(l, w, x); gl.append(c); });
+  show('app');
+}
+async function act(op, extra, okMsg){
+  $('amsg').textContent = ''; $('amsg').style.color = '';
+  if (STAFF) { $('amsg').textContent = 'هاي معاينة. العميل هو اللي يختار ويكتب أهدافه.'; $('amsg').scrollIntoView({block: 'center'}); return; }
+  try { const d = await call(op, extra); render(d); if (okMsg) { $('amsg').style.color = '#3B6D11'; $('amsg').textContent = okMsg; } }
+  catch (e) { $('amsg').textContent = e.message; }
+}
+$('go').addEventListener('click', async () => {
+  const v = $('pin').value.replace(/\D/g, ''); $('lmsg').textContent = '';
+  if (v.length !== 4) { $('lmsg').textContent = 'اكتب 4 أرقام'; return; }
+  P4 = v; $('go').disabled = true;
+  try { const d = await call('view'); try { sessionStorage.setItem('qafp4_' + T, v); } catch (_) {} render(d); }
+  catch (e) { P4 = ''; $('lmsg').textContent = e.message; } finally { $('go').disabled = false; }
+});
+$('pin').addEventListener('input', () => { $('lmsg').textContent = ''; });
+$('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('go').click(); });
+$('gAdd').addEventListener('click', async () => {
+  const g = $('gT').value.trim(), d = $('gD').value; $('gmsg').textContent = '';
+  if (!g) { $('gmsg').textContent = 'اكتب الهدف'; return; } if (!d) { $('gmsg').textContent = 'اختار الشهر'; return; }
+  if (STAFF) { $('gmsg').textContent = 'هاي معاينة. العميل هو اللي يكتب أهدافه.'; return; }
+  try { render(await call('goalAdd', {g, d})); $('gT').value = ''; $('gD').value = ''; } catch (e) { $('gmsg').textContent = e.message; }
+});
+$('copy').addEventListener('click', async () => { const u = location.origin + location.pathname + '?t=' + T;
+  try { await navigator.clipboard.writeText(u); $('copy').textContent = 'انسخ ✓'; } catch (_) { prompt('انسخ الرابط:', u); } setTimeout(() => { $('copy').textContent = 'نسخ الرابط'; }, 2500); });
+(async () => {
+  if (!T || !API) { show('login'); $('lmsg').textContent = 'الرابط ناقص. اطلب رابط جديد من قاف.'; $('go').disabled = true; return; }
+  if (SPIN || P4) { try { render(await call('view')); return; } catch (e) { if (P4) { P4 = ''; try { sessionStorage.removeItem('qafp4_' + T); } catch (_) {} } } }
+  show('login'); $('pin').focus();
+})();
+</script>
+</body>
+</html>
