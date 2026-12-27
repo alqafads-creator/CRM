@@ -256,7 +256,6 @@ body.fsm{overflow:hidden}
 <div class="dr" role="dialog" aria-modal="true" aria-labelledby="dName">
 <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><h2 id="dName"></h2><button class="btn ghost" id="dClose" type="button" aria-label="إغلاق">✕</button></div>
 <div class="kv" id="dKv"></div>
-<div id="dPt" class="pt"></div>
 <button class="btn ghost" id="dEdit" type="button" hidden>✎ تعديل بيانات العميل</button>
 <div id="dBoss" hidden style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px dashed var(--line);border-radius:12px">
 <span id="dClr" style="display:contents"><span style="font-size:13px;color:var(--mute)">لون السطر:</span>
@@ -296,6 +295,8 @@ body.fsm{overflow:hidden}
 <div class="msg" id="dMsg" role="status"></div>
 </div>
 <div class="tl" id="dTl"></div>
+<button type="button" class="btn ghost ptg" id="dPtT" aria-expanded="false" aria-controls="dPt">بوابة العميل ▾</button>
+<div id="dPt" class="pt" hidden></div>
 </div>
 </div>
 </section>
@@ -341,7 +342,7 @@ body.fsm{overflow:hidden}
 .sitem small{color:var(--mute)}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
-.ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 140px;min-height:38px}
+.ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 160px;min-height:38px}.ptg{width:100%;margin-top:12px}
 .qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
@@ -1562,7 +1563,7 @@ function openClient(c, pickDay){
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
     .forEach(([k, v]) => { if (!v) return; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('div'); b.textContent = v; if (k === 'الرقم') { b.dir = 'ltr'; b.style.textAlign = 'right'; if (waNum(c.ph)) b.append(' ', waBtn(c.ph, null, '💬 دردشة')); } kv.append(a, b); });
-  ptLoad(c);
+  $('dPt').hidden = true; $('dPt').textContent = ''; $('dPtT').setAttribute('aria-expanded', 'false'); $('dPtT').textContent = 'بوابة العميل ▾'; $('dPtT').hidden = !c.ph;
   const {m, d} = todayD(); const anyDay = anyDayRole();
   const ds = $('dNoteDay'); if (!ds.options.length) { for (let i = 1; i <= 31; i++) ds.append(new Option(FM + '-' + i, i)); ds.addEventListener('input', () => { $('dToday').textContent = FM + '/' + ds.value; }); }
   $('dDayW').hidden = !anyDay; ds.value = (pickDay || (m === FM ? d : 1)); $('dToday').textContent = anyDay ? FM + '/' + ds.value : m + '/' + d;
@@ -1922,10 +1923,11 @@ function ptBtn(c){
   b.addEventListener('click', (e) => { e.stopPropagation(); ptOpen(c); }); return b;
 }
 const PT_ANS = {yes: ['يريدها', '#3B6D11'], no: ['رفضها', '#A32D2D'], '': ['ما رد', '']};
+$('dPtT').addEventListener('click', () => { const open = $('dPt').hidden; $('dPt').hidden = !open; $('dPtT').setAttribute('aria-expanded', String(open)); $('dPtT').textContent = open ? 'بوابة العميل ▴' : 'بوابة العميل ▾'; if (open && cur) { ptLoad(cur); setTimeout(() => $('dPt').scrollIntoView({block: 'nearest', behavior: 'smooth'}), 50); } });
 async function ptLoad(c){
   const box = $('dPt'); box.textContent = ''; if (!c.ph) return;
   const h = document.createElement('strong'); h.textContent = 'بوابة العميل'; const op = document.createElement('button'); op.type = 'button'; op.className = 'btn ghost'; op.textContent = '🔗 فتح صفحته ونسخ الرابط'; op.addEventListener('click', () => ptOpen(c));
-  const hd = document.createElement('div'); hd.className = 'pth'; hd.append(h, op); box.append(hd);
+  const hd = document.createElement('div'); hd.className = 'pth'; hd.append(op); box.append(hd);
   const body = document.createElement('div'); body.className = 'empty'; body.textContent = 'جاري التحميل…'; box.append(body);
   let d; try { d = await api('portalGet', {ph: c.ph}); } catch (e) { body.textContent = errText(e); return; }
   if (cur !== c) return; body.remove(); if (d.red) { const rd = document.createElement('div'); rd.className = 'ptt'; rd.style.color = '#A32D2D'; rd.textContent = '🔴 الرابط متوقف (السطر أحمر)'; rd.dataset.keep = '1'; $('dPt').firstChild.after(rd); } ptDraw(c, d);
@@ -1941,13 +1943,12 @@ function ptDraw(c, d){
     x.addEventListener('click', async () => { try { ptDraw(c, Object.assign(d, await api('portalNeed', {ph: c.ph, co: c.co || c.cl, op: 'del', id: n.id}))); } catch (e) { ptErr(e); } });
     r.append(a, st, x); box.append(r); });
   const f = document.createElement('div'); f.className = 'ptf';
-  const sel = document.createElement('select'); sel.className = 'in'; sel.setAttribute('aria-label', 'النقص'); sel.append(new Option('+ أضف نقص…', ''));
-  (d.presets || []).filter(k => !d.needs.some(n => n.t === k)).forEach(k => sel.append(new Option(k, k))); sel.append(new Option('شي ثاني (اكتبه)', '__o'));
-  const tx = document.createElement('input'); tx.className = 'in'; tx.placeholder = 'ملاحظة للعميل (اختياري)'; tx.maxLength = 200; tx.setAttribute('aria-label', 'ملاحظة للعميل');
+  const nt = document.createElement('input'); nt.className = 'in'; nt.placeholder = 'النقص (مثلاً: حساب أعمال)'; nt.maxLength = 60; nt.setAttribute('aria-label', 'النقص');
+  const tx = document.createElement('input'); tx.className = 'in'; tx.placeholder = 'الشرح للعميل (اختياري)'; tx.maxLength = 200; tx.setAttribute('aria-label', 'الشرح للعميل');
   const ad = document.createElement('button'); ad.type = 'button'; ad.className = 'btn'; ad.textContent = 'إضافة';
-  ad.addEventListener('click', async () => { let t = sel.value; if (!t) return sel.focus(); if (t === '__o') { t = (tx.value || '').trim(); if (!t) { tx.placeholder = 'اكتب النقص هنا'; return tx.focus(); } }
-    ad.disabled = true; try { ptDraw(c, Object.assign(d, await api('portalNeed', {ph: c.ph, co: c.co || c.cl, op: 'add', t, note: sel.value === '__o' ? '' : tx.value.trim()}))); } catch (e) { ptErr(e); ad.disabled = false; } });
-  f.append(sel, tx, ad); box.append(f);
+  ad.addEventListener('click', async () => { const t = nt.value.trim(); if (!t) { nt.placeholder = 'اكتب النقص أول'; return nt.focus(); }
+    ad.disabled = true; try { ptDraw(c, Object.assign(d, await api('portalNeed', {ph: c.ph, co: c.co || c.cl, op: 'add', t, note: tx.value.trim()}))); } catch (e) { ptErr(e); ad.disabled = false; } });
+  f.append(nt, tx, ad); box.append(f);
   const t2 = document.createElement('div'); t2.className = 'ptt'; t2.textContent = 'أهدافه'; box.append(t2);
   if (!d.goals.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'العميل ما كتب أهداف بعد.'}));
   const MON = ['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];

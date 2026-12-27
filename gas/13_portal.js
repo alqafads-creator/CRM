@@ -69,10 +69,10 @@ function portalNeed_(p, who) {
     if (p.op === 'del') { o.needs = o.needs.filter(x => x.id !== String(p.id)); }
     else {
       const t = String(p.t || '').trim().slice(0, 60), note = String(p.note || '').trim().slice(0, 200);
-      if (!t) throw new Error('اختار النقص');
+      if (!t) throw new Error('اكتب النقص');
       if (o.needs.some(x => x.t === t)) throw new Error('هذا النقص مضاف قبل');
       if (o.needs.length >= 15) throw new Error('كافي نواقص لهذا العميل');
-      o.needs.push({ id: String(Date.now()), t: t, note: note || PORTAL_NEEDS[t] || '', by: who.name || 'الإدارة', at: fmt_(new Date(), 'yyyy-MM-dd'), ans: '', ansAt: '' });
+      o.needs.push({ id: String(Date.now()), t: t, note: note, by: who.name || 'الإدارة', at: fmt_(new Date(), 'yyyy-MM-dd'), ans: '', ansAt: '' });
     }
     portalSave_(o); return { needs: o.needs, goals: o.goals, t: o.t };
   } finally { lock.releaseLock(); }
