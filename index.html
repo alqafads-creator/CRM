@@ -1928,10 +1928,10 @@ async function ptLoad(c){
   const hd = document.createElement('div'); hd.className = 'pth'; hd.append(h, op); box.append(hd);
   const body = document.createElement('div'); body.className = 'empty'; body.textContent = 'جاري التحميل…'; box.append(body);
   let d; try { d = await api('portalGet', {ph: c.ph}); } catch (e) { body.textContent = errText(e); return; }
-  if (cur !== c) return; body.remove(); ptDraw(c, d);
+  if (cur !== c) return; body.remove(); if (d.red) { const rd = document.createElement('div'); rd.className = 'ptt'; rd.style.color = '#A32D2D'; rd.textContent = '🔴 الرابط متوقف (السطر أحمر)'; rd.dataset.keep = '1'; $('dPt').firstChild.after(rd); } ptDraw(c, d);
 }
 function ptDraw(c, d){
-  const box = $('dPt'); [...box.children].slice(1).forEach(x => x.remove());
+  const box = $('dPt'); [...box.children].slice(1).filter(x => !x.dataset.keep).forEach(x => x.remove());
   const t1 = document.createElement('div'); t1.className = 'ptt'; t1.textContent = 'النواقص'; box.append(t1);
   if (!d.needs.length) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ما انضاف نقص بعد.'}));
   d.needs.forEach(n => { const r = document.createElement('div'); r.className = 'ptr';

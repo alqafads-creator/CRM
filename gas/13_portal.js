@@ -31,28 +31,36 @@ function portalGetOrMake_(ph, co) {
   return { row: sh.getLastRow(), t: t, ph: k, co: co || '', needs: [], goals: [] };
 }
 
-// خدمات العميل من شيت المتابعة (نفس قراءة الواجهة)
+// خدمات العميل من شيت المتابعة (نفس قراءة الواجهة) + مراحلها من ملاحظات الأيام + هل سطره أحمر
+const PORTAL_STEPS = [['أول يوم ترويج', '🚀 أول يوم ترويج', 'first'], ['تم تسليم الحساب', '✅ تم الاستلام', 'got'], ['تم التجديد', '🔄 تجدد اشتراكك', 'renew'], ['انتهاء اشتراك', 'انتهى الاشتراك', 'end']];
+const PORTAL_RED = ['#ff0000'];
 function portalServices_(k) {
-  const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB); if (!sh) return { list: [], staff: [] };
-  const rows = sh.getRange(1, 1, sh.getLastRow(), Math.min(sh.getLastColumn(), 45)).getDisplayValues();
+  const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB); if (!sh) return { list: [], staff: [], red: false };
+  const last = sh.getLastRow(), rows = sh.getRange(1, 1, last, Math.min(sh.getLastColumn(), 45)).getDisplayValues();
+  const bgs = sh.getRange(1, 1, last, 1).getBackgrounds(); const fm = followInfo_().m;
   let hi = rows.findIndex((r, i) => i < 8 && String(r[0]).trim() === 'اسم الشركة'); if (hi < 0) hi = 3;
   let di = rows[hi].findIndex(x => /^\d{1,2}\s*-\s*\d{1,2}$/.test(String(x).trim())); if (di < 0) di = 8;
-  const exp = di + 31; let sec = ''; const list = [], staff = [];
+  const exp = di + 31; let sec = ''; const list = [], staff = []; let n = 0, reds = 0;
   rows.forEach((r, i) => {
     if (i <= hi) return;
     if (!String(r[0]).trim() && !String(r[2]).trim() && String(r[4]).trim()) { sec = String(r[4]).replace('ترويج', '').trim(); return; }
     if (phKey_(r[3]) !== k) return;
-    list.push({ co: String(r[0]).trim(), work: String(r[4]).trim(), start: String(r[5]).trim(), end: String(r[exp] || '').trim() });
+    n++; if (PORTAL_RED.indexOf(String(bgs[i][0]).toLowerCase()) >= 0) reds++;
+    const steps = [];
+    for (let d = 1; d <= 31; d++) { const v = String(r[di - 1 + d] || ''); if (!v.trim()) continue;
+      PORTAL_STEPS.forEach(([key, t, kk]) => { if (v.indexOf(key) >= 0) steps.push({ t: t, d: fm + '/' + d, k: kk }); }); }
+    list.push({ co: String(r[0]).trim(), work: String(r[4]).trim(), start: String(r[5]).trim(), end: String(r[exp] || '').trim(), steps: steps });
     const s = String(r[6]).trim() || sec; if (s && staff.indexOf(s) < 0) staff.push(s);
   });
-  return { list: list, staff: staff };
+  return { list: list, staff: staff, red: n > 0 && reds === n };
 }
 
 // ---- للموظفين (بعد تسجيل الدخول) ----
 function portalLink_(p) { const o = portalGetOrMake_(p.ph, String(p.co || '').trim()); return { t: o.t }; }
 function portalGet_(p) {
   const o = portalFind_('ph', phKey_(p.ph));
-  return { t: o ? o.t : '', needs: o ? o.needs : [], goals: o ? o.goals : [], presets: Object.keys(PORTAL_NEEDS) };
+  let red = false; try { red = portalServices_(phKey_(p.ph)).red; } catch (e) {}
+  return { t: o ? o.t : '', needs: o ? o.needs : [], goals: o ? o.goals : [], presets: Object.keys(PORTAL_NEEDS), red: red };
 }
 function portalNeed_(p, who) {
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
@@ -83,6 +91,8 @@ function portalPublic_(req) {
     if (String(p.pin4 || '').replace(/\D/g, '') !== o.ph.slice(-4)) { cache.put(fk, String(fails + 1), 3600); throw new Error('الأرقام غلط. اكتب آخر 4 أرقام من موبايلك.'); }
     cache.remove(fk);
   }
+  let SV = portalServices_(o.ph);
+  if (SV.red && !staff) throw new Error('الرابط متوقف حالياً. تواصل ويا قاف.');
   const op = String(p.op || 'view');
   if (op !== 'view') {
     const lock = LockService.getScriptLock(); lock.waitLock(15000);
@@ -93,7 +103,7 @@ function portalPublic_(req) {
         const ans = p.ans === 'yes' ? 'yes' : p.ans === 'no' ? 'no' : ''; const was = n.ans; n.ans = ans; n.ansAt = fmt_(new Date(), 'yyyy-MM-dd');
         portalSave_(x); o.needs = x.needs;
         if (ans === 'yes' && was !== 'yes' && !staff) {
-          const sv = portalServices_(x.ph); const txt = '🙋 ' + (x.co || 'عميل') + ' يريد خدمة: ' + n.t + ' (من بوابة العميل)';
+          const sv = SV; const txt = '🙋 ' + (x.co || 'عميل') + ' يريد خدمة: ' + n.t + ' (من بوابة العميل)';
           sv.staff.concat(PORTAL_BOSS).filter((v, i, a) => a.indexOf(v) === i).forEach(nm => notify_('name:' + nm, txt, '#clients', 'portal-' + t + '-' + n.id + '-' + n.ansAt + '-' + nm));
         }
       } else if (op === 'goalAdd') {
@@ -106,7 +116,7 @@ function portalPublic_(req) {
       } else throw new Error('طلب غير معروف');
     } finally { lock.releaseLock(); }
   }
-  const sv = portalServices_(o.ph);
-  return { co: o.co || (sv.list[0] && sv.list[0].co) || '', services: sv.list.map(s => ({ work: s.work, start: s.start, end: s.end })),
+  const sv = SV;
+  return { co: o.co || (sv.list[0] && sv.list[0].co) || '', red: sv.red, services: sv.list.map(s => ({ work: s.work, start: s.start, end: s.end, steps: s.steps })),
     needs: o.needs.map(n => ({ id: n.id, t: n.t, note: n.note, ans: n.ans })), goals: o.goals, staff: !!staff };
 }

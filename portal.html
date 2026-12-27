@@ -15,9 +15,9 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;font-size:16px;line-height:1.6}
 .wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.lg{width:40px;height:40px;border-radius:20px;background:var(--gold);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex:none}
+.brand{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 0 16px}.lgb{width:38px;height:38px;object-fit:contain}.bn{font-weight:700;font-size:15px;line-height:1.3}.be{font-size:12px;letter-spacing:3px;color:var(--gold);font-weight:700;direction:ltr;text-align:right}.lgi{width:44px;height:44px;object-fit:contain;flex:none}.hd{display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:20px;padding:16px;margin-bottom:6px}.hd h1{color:#fff}.hm{color:var(--gold);font-size:14px}.lg{width:40px;height:40px;border-radius:20px;background:var(--gold);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex:none}
 h1{margin:0;font-size:22px;font-weight:700}
-h2{margin:22px 0 8px;font-size:17px;font-weight:700}
+h2{margin:22px 0 8px;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}h2{margin-top:28px}.sn{width:26px;height:26px;border-radius:13px;background:var(--gold);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex:none}.st{list-style:none;margin:10px 0 0;padding:0 14px 0 0;border-right:2px solid #EDE9DF}.st li{position:relative;padding:3px 0;font-size:14px;display:flex;justify-content:space-between;gap:8px}.st li::before{content:'';position:absolute;right:-21px;top:11px;width:12px;height:12px;border-radius:6px;background:var(--gold)}.st li.wait::before{background:#fff;border:2px solid #D9D4C7;width:8px;height:8px}.st li span:last-child{color:var(--mute);white-space:nowrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 .muted{color:var(--mute);font-size:14px}
 .bar{height:6px;border-radius:3px;background:#EDE9DF;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);border-radius:3px}
@@ -30,7 +30,7 @@ h2{margin:22px 0 8px;font-size:17px;font-weight:700}
 .goal b{font-weight:600}.when{color:#854F0B;font-size:14px;white-space:nowrap}
 .x{width:36px;height:36px;border-radius:18px;border:1px solid var(--line);background:#fff;color:var(--mute);font:inherit;cursor:pointer;flex:none}
 .msg{min-height:22px;font-size:14px;color:#A32D2D;margin:6px 0}
-.login{min-height:calc(100vh - 40px);display:flex;flex-direction:column;justify-content:center;gap:14px}
+.login .brand{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 0 16px}.lgb{width:38px;height:38px;object-fit:contain}.bn{font-weight:700;font-size:15px;line-height:1.3}.be{font-size:12px;letter-spacing:3px;color:var(--gold);font-weight:700;direction:ltr;text-align:right}.lgi{width:72px;height:72px}.login{min-height:calc(100vh - 140px);display:flex;flex-direction:column;justify-content:center;gap:14px}
 .pin{font-size:30px;letter-spacing:14px;text-align:center;direction:ltr;max-width:240px;margin:0 auto}
 .staff{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
 .staff .btn{min-height:38px;background:var(--gold);border-color:var(--gold);color:var(--ink)}
@@ -39,10 +39,11 @@ h2{margin:22px 0 8px;font-size:17px;font-weight:700}
 </style>
 </head>
 <body>
-<div id="staff" class="staff" hidden><span style="flex:1">معاينة الموظفة · هيچ يشوفها العميل</span><button type="button" class="btn" id="copy">نسخ الرابط</button></div>
+<div id="staff" class="staff" hidden><span style="flex:1" id="stx">معاينة الموظفة · هيچ يشوفها العميل</span><button type="button" class="btn" id="copy">نسخ الرابط</button></div>
 <main class="wrap">
+<div class="brand"><img src="logo.png" alt="" class="lgb"><div><div class="bn">قاف للدعاية والإعلان والتسويق الإلكتروني</div><div class="be">QAF ADS</div></div></div>
 <section id="login" class="login" hidden>
-<div class="top"><div class="lg" aria-hidden="true">ق</div><strong>قاف</strong></div>
+
 <h1>هلا بيك</h1>
 <p class="muted" style="margin:0">هذا رابطك الخاص. حتى نتأكد إنك صاحب الحساب، اكتب آخر 4 أرقام من موبايلك.</p>
 <label for="pin" class="muted">آخر 4 أرقام</label>
@@ -51,10 +52,10 @@ h2{margin:22px 0 8px;font-size:17px;font-weight:700}
 <button type="button" class="btn pri" id="go">دخول</button>
 </section>
 <section id="app" hidden>
-<div class="top"><div class="lg" aria-hidden="true">ق</div><div><div class="muted">أهلاً</div><h1 id="co"></h1></div></div>
-<h2>خدماتي</h2><div id="svc"></div>
-<h2>شنو ينقص مشروعك</h2><p class="muted" style="margin:-4px 0 8px">اختار اللي تريده، وفريق قاف يتواصل وياك.</p><div id="needs"></div><div class="msg" id="amsg" aria-live="polite"></div>
-<h2>أهدافي</h2><p class="muted" style="margin:-4px 0 8px">اكتب شنو تريد توصله ومتى، حتى نخطط حملاتك عليه.</p><div id="goals"></div>
+<header class="hd"><div><div class="hm">أهلاً</div><h1 id="co"></h1></div></header>
+<h2><span class="sn">1</span>متابعة العمل مع قاف</h2><div id="svc"></div>
+<h2><span class="sn">2</span>اقتراحات تطوير المشروع</h2><p class="muted" style="margin:-4px 0 8px">اختار اللي تريده، وفريق قاف يتواصل وياك.</p><div id="needs"></div><div class="msg" id="amsg" aria-live="polite"></div>
+<h2><span class="sn">3</span>أهداف مشروعي</h2><p class="muted" style="margin:-4px 0 8px">اكتب شنو تريد توصله ومتى، حتى نخطط حملاتك عليه.</p><div id="goals"></div>
 <div class="card">
 <label for="gT" class="muted">هدف جديد</label><input id="gT" class="in" maxlength="120" placeholder="مثلاً: افتتاح فرع ثاني">
 <label for="gD" class="muted" style="display:block;margin-top:8px">الشهر</label><input id="gD" class="in" type="month">
@@ -80,12 +81,16 @@ async function call(op, extra){
 }
 function show(id){ ['login', 'app', 'load'].forEach(x => { $(x).hidden = x !== id; }); }
 function render(d){
-  STAFF = !!d.staff; $('staff').hidden = !STAFF; $('co').textContent = d.co || 'عميل قاف';
+  STAFF = !!d.staff; $('staff').hidden = !STAFF; $('stx').textContent = d.red ? '🔴 الرابط متوقف للعميل (سطره أحمر بالمتابعة)' : 'معاينة الموظفة · هيچ يشوفها العميل'; $('co').textContent = d.co || 'عميل قاف';
   const sv = $('svc'); sv.textContent = '';
   if (!d.services.length) sv.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو خدمة فعالة هسة.'}));
   d.services.forEach(s => { const c = document.createElement('div'); c.className = 'card';
     const b = document.createElement('b'); b.textContent = s.work || 'خدمة'; c.append(b);
-    const m = document.createElement('div'); m.className = 'muted'; m.textContent = [s.start ? 'بدأت ' + s.start : '', s.end ? 'تنتهي ' + s.end : ''].filter(Boolean).join(' · '); if (m.textContent) c.append(m);
+    const ul = document.createElement('ul'); ul.className = 'st';
+    const steps = (s.steps || []).slice(); if (s.end && !steps.some(x => x.k === 'end')) steps.push({t: '⏳ ينتهي الاشتراك', d: s.end, wait: true});
+    if (!steps.length) steps.push({t: 'قيد التجهيز', d: '', wait: true});
+    steps.forEach(x => { const li = document.createElement('li'); if (x.wait) li.className = 'wait'; const a = document.createElement('span'); a.textContent = x.t; const b = document.createElement('span'); b.textContent = x.d || ''; li.append(a, b); ul.append(li); });
+    c.append(ul);
     sv.append(c); });
   const nd = $('needs'); nd.textContent = '';
   if (!d.needs.length) nd.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'فريق قاف راح يضيفلك اقتراحات هنا قريباً.'}));
