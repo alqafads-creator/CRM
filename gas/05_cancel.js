@@ -36,7 +36,10 @@ function cancelReceipt_(p) {
       const v = ds.getRange(1, 1, ds.getLastRow(), 5).getDisplayValues();
       v.forEach((x, k) => { if (String(x[4]).indexOf('وصل ' + no + ' ·') === 0) { ds.getRange(k + 1, 1, 1, 5).clearContent().setBackground(null); out.push('المديونية ← انمسح سطر ' + (k + 1)); } });
     }
-    if (U && U.pay) U.pay.forEach(x => { const cur = ds.getRange(x.row, 1, 1, 4).getDisplayValues()[0];
+    if (U && U.pay) U.pay.filter(x => x.del && x.vals).sort((a, b) => a.row - b.row).forEach(x => { // سطر انحذف لأن انسدد: يرجع بمكانه
+      if (x.row > ds.getMaxRows()) ds.insertRowAfter(ds.getMaxRows()); else ds.insertRowBefore(x.row); ds.getRange(x.row, 1, 1, x.vals.length).setValues([x.vals]); if (x.bgs) ds.getRange(x.row, 1, 1, x.bgs.length).setBackgrounds([x.bgs]);
+      ds.getRange(x.row, 4).setValue(x.prev); out.push('المديونية ← رجع سطر ' + x.row + ' (' + x.co + ')'); });
+    if (U && U.pay) U.pay.filter(x => !x.del).forEach(x => { const cur = ds.getRange(x.row, 1, 1, 4).getDisplayValues()[0];
       if (cur[0].trim() === x.co && cur[2].trim() === x.cl) { ds.getRange(x.row, 4).setValue(x.prev); ds.getRange(x.row, 1, 1, 5).setBackground(x.prevBg); out.push('المديونية ← رجع مبلغ سطر ' + x.row + ' إلى ' + x.prev); } });
     // 3) المتابعة
     if (U && (U.followUpd || U.payFollow || (U.followNew && U.followNew.length))) {

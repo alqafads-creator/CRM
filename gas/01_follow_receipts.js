@@ -359,7 +359,7 @@ function archiveClient_(id) {
 function payDebt_(d, U) {
   if (U) U.pay = [];
   const out = [], ds = SpreadsheetApp.openById(DEBT_ID).getSheetByName(DEBT_TAB);
-  let left = Math.round(Number(d.paid) || 0), remainAll = 0;
+  let left = Math.round(Number(d.paid) || 0), remainAll = 0; const dels = [];
   d.pay.rows.forEach(r => {
     const row = Number(r.row);
     const cur = ds.getRange(row, 1, 1, 4).getDisplayValues()[0];
@@ -369,15 +369,21 @@ function payDebt_(d, U) {
     const pay = Math.min(left, owed); left -= pay;
     const rem = owed - pay; remainAll += rem;
     if (rem <= 0) {
-      ds.getRange(row, 4).setValue('0');
-      ds.getRange(row, 1, 1, 5).setBackground(COLOR_EXPIRED);
-      out.push('المديونية ← سطر ' + row + ' تصفّر');
+      dels.push(row); // سدد كامل: السطر ينحذف بالكامل (بعد اللوب، من الأسفل للأعلى)
+      out.push('المديونية ← سطر ' + row + ' انسدد وانحذف');
     } else if (pay > 0) {
       ds.getRange(row, 4).setValue(rem.toLocaleString('en-US').replace(/,/g, '.'));
       ds.getRange(row, 1, 1, 5).setBackground(COLOR_OWE);
       out.push('المديونية ← سطر ' + row + ' بقى عليه ' + rem.toLocaleString('en-US') + ' د.ع');
     }
   });
+  if (dels.length) {
+    const W = Math.max(5, ds.getLastColumn());
+    dels.sort((a, b) => b - a).forEach(row => {
+      if (U) { const x = U.pay.find(y => y.row === row); if (x) { x.del = true; x.vals = ds.getRange(row, 1, 1, W).getValues()[0].map(v => v instanceof Date ? v.toISOString() : v); x.bgs = ds.getRange(row, 1, 1, W).getBackgrounds()[0]; } }
+      ds.deleteRow(row);
+    });
+  }
   if (d.followRow) {
     const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     if (U) U.payFollow = { row: Number(d.followRow), co: String(d.followCo || ''), ph: String(d.followPh || ''), prevBg: fs.getRange(Number(d.followRow), 1).getBackground() };
