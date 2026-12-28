@@ -1428,6 +1428,14 @@ function attSyncSlip_(u, month, year, data) {
   const abs1 = c.absent.length ? c.absentAmt / c.absent.length : 0, fg1 = c.forgot.length ? c.forgotAmt / c.forgot.length : 0;
   c.absent.forEach(x => { if (!skip('absent', x)) want.push(['غياب', 1, short([x]), abs1, ATT_MARK]); });
   c.forgot.forEach(x => { if (!skip('forgot', x)) want.push(['خصم نسيان بصمة خروج', 1, short([x]), fg1, ATT_MARK]); });
+  // أي خصم بصمة انكتب مرة وبعدين انحذف (من البرنامج أو من الشيت مباشرة) = معفي، ما نرجعه أبداً
+  const P = PropertiesService.getScriptProperties(), pk = 'attw_' + s.id + '_' + year + '_' + month;
+  const keyOf = (t, dt) => String(t).trim() + '|' + String(dt).trim();
+  const have = mine.map(row => keyOf(d[row - 1][1], d[row - 1][3]));
+  let written = []; try { written = JSON.parse(P.getProperty(pk) || 'null'); } catch (e) {} if (!Array.isArray(written)) written = have.slice();
+  for (let i = want.length - 1; i >= 0; i--) { const k = keyOf(want[i][0], want[i][2]); if (written.indexOf(k) >= 0 && have.indexOf(k) < 0) want.splice(i, 1); }
+  want.forEach(w => { const k = keyOf(w[0], w[2]); if (written.indexOf(k) < 0) written.push(k); });
+  try { P.setProperty(pk, JSON.stringify(written)); } catch (e) {}
   const same = mine.length === want.length && mine.every((row, i) => { const x = d[row - 1]; return String(x[1]).trim() === want[i][0] && num_(x[4]) === want[i][3] && String(x[3]).trim() === want[i][2]; });
   if (same) return { name: u.name, ok: true, c: c };
   mine.forEach(row => tab.getRange(row, 2, 1, 5).clearContent());
