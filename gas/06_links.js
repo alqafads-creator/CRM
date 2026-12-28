@@ -49,3 +49,11 @@ function setLink_(p) {
   return linksList_();
 }
 
+
+// ملف متابعة شهر معيّن (للمدير، لاختيار الشهر من الرئيسية) – مشاهدة بس بالواجهة
+function followFor_(p) {
+  const y = Number(p.y), m = Number(p.m); if (!y || !m) throw new Error('اختار الشهر');
+  const key = y + '-' + ('0' + m).slice(-2), id = cfg_()['follow:' + key]; if (!id) return { key: key, id: '' };
+  let gid = null; try { const t = SpreadsheetApp.openById(id).getSheetByName(FOLLOW_TAB); gid = t ? t.getSheetId() : null; } catch (e) {}
+  return { key: key, id: id, gid: gid };
+}

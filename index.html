@@ -144,7 +144,7 @@ button,input,select{font:inherit;color:inherit}
 <div id="homeBody" hidden style="display:contents">
 <div class="hhead">
 <div><h1 id="hello">هلا</h1><p id="hQuote" style="margin:4px 0 8px;font-size:17px;font-weight:600;color:var(--brown,#B0602E)"></p><p id="hsub">إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع</p></div>
-<div class="acts"><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
+<div class="acts"><span id="hVw" hidden style="display:contents"><label class="f" style="min-width:110px">السنة<select class="in" id="hY"></select></label><label class="f" style="min-width:150px">الشهر<select class="in" id="hM"></select></label></span><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
 </div>
 <div class="kpis">
 <div class="kpi main"><span>مجموع مبيعات الشهر</span><b id="k-all">…</b><small id="k-allc"></small></div>
@@ -343,6 +343,7 @@ body.fsm{overflow:hidden}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
 .ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 160px;min-height:38px}.ptg{width:100%;margin-top:12px}
+.viewbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#FEF3C7;color:#713F12;font-weight:700;font-size:14px}.viewbar .btn{min-height:36px}.viewbar.pulse{outline:3px solid #F59E0B}
 .slwarn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#FEF3C7;color:#713F12;font-size:14px;font-weight:600}.slm{display:block;margin-top:4px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}.msm{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.msm select{min-height:40px;width:auto}
 .qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
@@ -1318,11 +1319,11 @@ function renderClients(){
 }
 const FBOSS = () => ROLE === 'admin' || ['شهد', 'مريم ادارة'].includes(USERNAME); // شهد ومريم: لوحة المدير بالمتابعة بدون حذف العميل
 const anyDayRole = () => ROLE === 'admin' || ROLE === 'manager' || (ROLE === 'office' && !FLIM);
-function canEditDay(d, c){ const t = todayD();
+function canEditDay(d, c){ const t = todayD(); if (ROF) return false;
   if (FLIM) return !FLIM.ro && !!FLIM.sec && !!c && (c.sec || '') === FLIM.sec && (FLIM.anyDay || (t.m === FM && d === t.d)); // سبا: مشاهدة بس · سلى: أيام قسم الاستوديو
   return anyDayRole() || (ROLE === 'staff' && t.m === FM && d === t.d); }
 function editPhone(td, c){
-  if (td.querySelector('input')) return;
+  if (ROF || td.querySelector('input')) return;
   const old = c.ph; const inp = document.createElement('input'); inp.className = 'in'; inp.dir = 'ltr'; inp.inputMode = 'tel'; inp.value = old ? '0' + old.replace(/^0/, '') : '';
   inp.style.cssText = 'min-height:30px;padding:2px 6px;width:130px;font-size:13px'; td.textContent = ''; td.append(inp); inp.focus(); inp.select();
   let done = false;
@@ -1560,6 +1561,7 @@ function renderDaily(){
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
+  if (ROF) { viewNote('متابعة شهر ' + FM + ' – ' + FY + ' مشاهدة بس. ارجع للشهر الحالي حتى تعدل.'); return; }
   { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; $('dClr').hidden = ROLE !== 'admin'; $('dClr').style.display = ROLE === 'admin' ? 'contents' : 'none'; }
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
@@ -1696,7 +1698,7 @@ async function monthData(t, y){
 }
 const sgn = (n) => (n < 0 ? '−' : '') + fk(Math.abs(n));
 async function bgFillMonths(){ const ts = await monthTabs(BGY), sel = $('bgM'); sel.textContent = ''; ts.forEach(x => sel.append(new Option(x.t, x.t)));
-  const cur = (BGY === periodYear() && ts.find(x => x.m === periodMonth())) || ts[ts.length - 1]; if (cur) sel.value = cur.t; }
+  const cur = (VIEW && VIEW.y === BGY && ts.find(x => x.m === VIEW.m)) || (BGY === periodYear() && ts.find(x => x.m === periodMonth())) || ts[ts.length - 1]; if (cur) sel.value = cur.t; }
 async function budgetGate(){
   const on = unlocked && !!mcp; $('bgLock').hidden = unlocked; $('bgBody').hidden = !on; $('bgMw').hidden = !on;
   if (!on || location.hash !== '#budget') return;
@@ -2678,9 +2680,43 @@ function renderWelcome(){
 }
 
 // ---------- الدخول والصلاحيات ----------
+// ---------- اختيار الشهر من الرئيسية (للمدير): كل البرنامج يطلع لهذا الشهر ----------
+let VIEW = null, ROF = false; const FOLLOW0 = {};
+const viewNote = (t) => { const b = $('viewBar'); if (!b) return; b.querySelector('span').textContent = t; b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 900); };
+function viewBarUp(){
+  let b = $('viewBar'); if (!b) { b = document.createElement('div'); b.id = 'viewBar'; b.className = 'viewbar'; b.setAttribute('role', 'status');
+    const sp = document.createElement('span'); const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn ghost'; bt.textContent = 'رجوع للشهر الحالي';
+    bt.addEventListener('click', () => setView(periodYear(), periodMonth())); b.append(sp, bt); $('v-home').before(b); }
+  b.hidden = !VIEW; if (VIEW) b.querySelector('span').textContent = '⚠️ انت تشوف شهر ' + VIEW.m + ' – ' + VIEW.y + (ROF ? ' (المتابعة مشاهدة بس)' : VIEW.noFollow ? ' (متابعة هذا الشهر مو مربوطة، تطلع المتابعة الحالية)' : '');
+}
+async function setView(y, m){
+  const cur = {y: periodYear(), m: periodMonth()}; const now = (y === cur.y && m === cur.m);
+  if (!FOLLOW0.id) Object.assign(FOLLOW0, {id: FOLLOW.id, sheetId: FOLLOW.sheetId, FM, FY});
+  VIEW = now ? null : {y, m};
+  MONEY.y = y; MONEY.tab = 'شهر ' + m;
+  BGY = y; if ($('bgY').options.length) $('bgY').value = String(y); $('bgM').textContent = ''; bgYearDone = false;
+  SLM = now ? null : {year: y, month: m}; SAL = null; slSel = '';
+  // المتابعة: ملف الشهر المختار إذا مربوط، مشاهدة بس
+  ROF = false; let f = null;
+  if (!now) { try { f = (await api('followFor', {y, m})).follow; } catch (_) {} }
+  if (f && f.id && f.id !== FOLLOW0.id) { FOLLOW.id = f.id; FOLLOW.sheetId = f.gid || FOLLOW0.sheetId; FM = m; FY = y; ROF = true; }
+  else { FOLLOW.id = FOLLOW0.id; FOLLOW.sheetId = FOLLOW0.sheetId; FM = FOLLOW0.FM; FY = FOLLOW0.FY; if (VIEW) VIEW.noFollow = !f || !f.id; }
+  document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
+  FROWS = null; clLoaded = false; clColorsReady = false; clients = [];
+  txt($('hsub'), VIEW ? 'إحصائيات شهر ' + m + ' – ' + y + ' من شيت خاص جدا – المبالغ بالألف د.ع' : 'إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع');
+  viewBarUp(); await hViewFill(); loadHome(); route();
+}
+async function hViewFill(){
+  if (ROLE !== 'admin') { $('hVw').hidden = true; return; } $('hVw').hidden = false;
+  const y = MONEY.y; await monthTabs(y).catch(() => []);
+  const ys = $('hY'); ys.textContent = ''; bgYears.forEach(v => ys.append(new Option(String(v), String(v)))); ys.value = String(y);
+  const ms = $('hM'); ms.textContent = ''; (tabs[y] || []).forEach(x => ms.append(new Option(x.t, String(x.m)))); ms.value = String(Number(MONEY.tab.replace(/\D/g, '')));
+}
+$('hY').addEventListener('input', async () => { const y = Number($('hY').value); const ts = await monthTabs(y); const c = (y === periodYear() && ts.find(x => x.m === periodMonth())) || ts[ts.length - 1]; if (c) setView(y, c.m); });
+$('hM').addEventListener('input', () => setView(Number($('hY').value), Number($('hM').value)));
 function setUnlocked(v){
   unlocked = v; setTimeout(budgetGate, 0); $('lock').hidden = true; $('homeBody').hidden = !v; $('chpin').hidden = true; $('relock').hidden = true;
-  if (v) loadHome();
+  if (v) { loadHome(); hViewFill(); }
 }
 function applyRole(){
   const adm = ROLE === 'admin';

@@ -77,6 +77,7 @@ function doPost(e) {
     if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_() && !p.month) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who, p) }); }
+    if (a === 'followFor') { need_(role, 'admin'); return out_({ ok: true, follow: followFor_(p) }); }
     if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
     if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
@@ -1125,6 +1126,14 @@ function setLink_(p) {
   return linksList_();
 }
 
+
+// ملف متابعة شهر معيّن (للمدير، لاختيار الشهر من الرئيسية) – مشاهدة بس بالواجهة
+function followFor_(p) {
+  const y = Number(p.y), m = Number(p.m); if (!y || !m) throw new Error('اختار الشهر');
+  const key = y + '-' + ('0' + m).slice(-2), id = cfg_()['follow:' + key]; if (!id) return { key: key, id: '' };
+  let gid = null; try { const t = SpreadsheetApp.openById(id).getSheetByName(FOLLOW_TAB); gid = t ? t.getSheetId() : null; } catch (e) {}
+  return { key: key, id: id, gid: gid };
+}
 
 // ================= سجل الموظفين (يديره المالك من صفحة الرموز والملفات) =================
 const STAFF_TAB = 'الموظفين';
