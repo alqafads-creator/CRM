@@ -77,6 +77,7 @@ function doPost(e) {
     if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_() && !p.month) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who, p) }); }
+    if (a === 'salaryPaid') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, salaryPaid_(p, who))); }
     if (a === 'followFor') { need_(role, 'admin'); return out_({ ok: true, follow: followFor_(p) }); }
     if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });

@@ -77,6 +77,7 @@ function doPost(e) {
     if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_() && !p.month) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who, p) }); }
+    if (a === 'salaryPaid') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, salaryPaid_(p, who))); }
     if (a === 'followFor') { need_(role, 'admin'); return out_({ ok: true, follow: followFor_(p) }); }
     if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
@@ -747,9 +748,9 @@ function salaryCells_(year, month) {
 }
 function salaries_(p) {
   const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const year = Number(p.year) || fm.y, month = Number(p.month) || fm.m;
-  const money = salaryCells_(year, month);
+  const money = salaryCells_(year, month); const paid = paidMap_(year, month);
   return staffList_().map(s => {
-    const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
+    const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit', paid: paid[s.n] || null };
     try { o.months = slipMonths_(s); } catch (e) {}
     if (money) { const from = Math.max(0, money.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim()))); const r = money.k.find((x, n) => n > from && x[0].trim() === s.k); o.money = r ? r[1] : null; }
     try {
@@ -880,6 +881,29 @@ function slipMonth_(p) {
   const s = staffList_().find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
   const r = slipView_(s, p.year, p.month);
   return Object.assign({ n: s.n, months: slipMonths_(s), url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' + (r.gid != null ? '#gid=' + r.gid : '') }, r);
+}
+
+// ---- تسليم الرواتب (تبويب مخفي): ما يغير أي رقم، بس يسجل التسليم ويبعث إشعار للموظف ----
+const paidSheet_ = () => hidden_('تسليم الرواتب', ['الشهر', 'الموظف', 'المبلغ', 'التاريخ', 'بواسطة']);
+const ymKey_ = (y, m) => y + '-' + ('0' + m).slice(-2);
+function paidMap_(y, m) {
+  const sh = paidSheet_(), n = sh.getLastRow() - 1, out = {}; if (n < 1) return out; const k = ymKey_(y, m);
+  sh.getRange(2, 1, n, 5).getDisplayValues().forEach(r => { if (r[0] === k) out[r[1]] = { amt: num_(r[2]), at: r[3], by: r[4] }; });
+  return out;
+}
+function salaryPaid_(p, who) {
+  const s = staffList_().find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const y = Number(p.year) || fm.y, m = Number(p.month) || fm.m, k = ymKey_(y, m);
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const sh = paidSheet_(), n = sh.getLastRow() - 1; const v = n > 0 ? sh.getRange(2, 1, n, 2).getDisplayValues() : [];
+    const i = v.findIndex(r => r[0] === k && r[1] === s.n);
+    if (p.undo) { if (i >= 0) sh.deleteRow(i + 2); return { paid: null }; }
+    const amt = Number(p.amount) || 0, at = fmt_(new Date(), 'yyyy-MM-dd HH:mm'), by = (who && who.name) || 'الإدارة';
+    if (i >= 0) sh.getRange(i + 2, 3, 1, 3).setValues([[amt, at, by]]); else sh.appendRow(["'" + k, s.n, amt, at, by]);
+    try { notify_('name:' + s.n, '✅ تم استلام راتب شهر ' + m + ' – المبلغ ' + amt.toLocaleString('en-US') + ' ألف', '#myslip', 'paid-' + k + '-' + s.n + '-' + at); } catch (e) {}
+    return { paid: { amt: amt, at: at, by: by } };
+  } finally { lock.releaseLock(); }
 }
 
 // ================= سجل الوصولات + جرد الوصولات (للإدارة) =================

@@ -345,6 +345,7 @@ body.fsm{overflow:hidden}
 .ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 160px;min-height:38px}.ptg{width:100%;margin-top:12px}
 .viewbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#FEF3C7;color:#713F12;font-weight:700;font-size:14px}.viewbar .btn{min-height:36px}.viewbar.pulse{outline:3px solid #F59E0B}
 .slwarn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#FEF3C7;color:#713F12;font-size:14px;font-weight:600}.slm{display:block;margin-top:4px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}.msm{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.msm select{min-height:40px;width:auto}
+.paidb{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#17663F}.paidb.chg{color:#854F0B}.qrhint{min-height:20px;margin:8px 0 0;font-size:13px;color:#555}
 .qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
@@ -1874,6 +1875,8 @@ function renderSalaries(){
       [[s.hasBase ? sk(s.base) : '—', ''], [s.add ? sk(s.add) : '', 'pos'], [s.ded ? sk(s.ded) : '', 'neg'], [s.hasBase ? sk(s.net) : '—', ''], [s.money == null ? '—' : s.money, '']].forEach(([t, cl], i) => { const c = tr.insertCell(); c.textContent = t; if (cl) c.className = cl; if (i === 3) c.style.fontWeight = '700'; });
     }
     const qc = tr.insertCell(); qc.append(qrCell(s));
+    if (s.paid) { const pb = document.createElement('small'); const changed = Math.round(s.hasBase ? s.net : 0) !== Math.round(s.paid.amt);
+      pb.className = 'paidb' + (changed ? ' chg' : ''); pb.textContent = changed ? '⚠️ تغير المبلغ بعد التسليم (' + s.paid.amt + ')' : '✓ تم الإيداع · ' + String(s.paid.at).slice(5, 10).replace('-', '/'); qc.append(pb); }
     tr.addEventListener('click', () => { slSel = s.n; es.value = s.n; renderSalaries(); showSlip(s); });
   });
   if (keep) es.value = keep;
@@ -1909,12 +1912,19 @@ async function qrOpen(s, st){
   const ov = document.createElement('div'); ov.className = 'qrov'; const bx = document.createElement('div'); bx.className = 'qrbx';
   const h = document.createElement('h3'); h.textContent = s.n; const q = document.createElement('div'); q.className = 'qrbig'; q.textContent = '…';
   const amt = Math.round((s.hasBase ? s.net : 0) * 1000); const a = document.createElement('p'); a.className = 'qramt'; a.textContent = 'الصافي: ' + amt.toLocaleString('en-US') + ' دينار';
-  const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'btn'; cp.textContent = 'نسخ المبلغ';
-  cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(String(amt)); cp.textContent = 'انسخ ✓'; } catch (e) { cp.textContent = String(amt); } });
+  const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'btn'; cp.textContent = 'إرسال المبلغ';
+  const hint = document.createElement('p'); hint.className = 'qrhint'; hint.setAttribute('aria-live', 'polite');
+  cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(String(amt)); cp.textContent = 'انسخ ✓'; hint.textContent = 'الصق المبلغ بسوبر كي بعد السكان.'; } catch (e) { cp.textContent = String(amt); hint.textContent = 'انسخ الرقم يدوياً والصقه بسوبر كي.'; } });
+  const pay = document.createElement('button'); pay.type = 'button'; pay.className = 'btn';
+  const payUp = () => { pay.textContent = s.paid ? '↩ تراجع عن التسليم' : '✓ تم تسليم الراتب'; pay.classList.toggle('ghost', !!s.paid); };
+  payUp();
+  pay.addEventListener('click', async () => { pay.disabled = true;
+    try { const r = await api('salaryPaid', Object.assign(slCur(), {emp: s.n, amount: Math.round(s.hasBase ? s.net : 0), undo: !!s.paid})); s.paid = r.paid; payUp(); renderSalaries(); hint.textContent = s.paid ? 'انسجل التسليم وانبعث إشعار للموظف ✓' : 'انشالت علامة التسليم.'; }
+    catch (e) { hint.textContent = errText(e); } finally { pay.disabled = false; } });
   const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'btn ghost'; ch.textContent = 'تغيير الباركود'; ch.addEventListener('click', () => { ov.remove(); qrPick(s.n); });
   const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost'; x.textContent = 'إغلاق'; x.addEventListener('click', () => ov.remove());
-  const row = document.createElement('div'); row.className = 'qrrow'; row.append(cp, ch, x);
-  bx.append(h, q, a, row); ov.append(bx); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.append(ov);
+  const row = document.createElement('div'); row.className = 'qrrow'; row.append(cp, pay, ch, x);
+  bx.append(h, q, a, row, hint); ov.append(bx); ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); }); document.body.append(ov);
   try { q.innerHTML = await qrSvg(st.qr, 7); } catch (e) { q.textContent = errText(e); }
 }
 // ---------- بوابة العميل ----------
