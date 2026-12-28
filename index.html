@@ -352,8 +352,7 @@ body.fsm{overflow:hidden}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">أشرطة الرواتب</h1><p>من ملفات شرائط الموظفين – المبالغ بالألف د.ع</p></div>
-<div class="kpi" style="padding:10px 16px;min-width:0"><label for="slMs" style="font-size:13px;color:var(--mute)">الشهر</label><select id="slMs" class="in" style="font-size:18px;font-weight:700;min-height:40px;margin-top:4px"></select></div></div>
-<div id="slWarn" class="slwarn" role="status" hidden></div>
+<div class="kpi" style="padding:10px 16px;min-width:0"><span>الشهر</span><b id="slMl" style="font-size:20px">…</b></div></div>
 <div class="kpis">
 <div class="kpi main"><span>صافي الرواتب</span><b id="sl-net">…</b><small id="sl-netc"></small></div>
 <div class="kpi"><span>الرواتب الأساسية</span><b id="sl-base">…</b></div>
@@ -637,7 +636,7 @@ body.fsm{overflow:hidden}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">ميزانية الشركة</h1><p>من شيت «خاص جدا 2026» – المبالغ بالألف د.ع</p></div>
-<span id="bgMw" hidden style="display:contents"><label class="f" style="min-width:110px">السنة<select class="in" id="bgY"></select></label><label class="f" style="min-width:150px">الشهر<select class="in" id="bgM"></select></label></span></div>
+<span id="bgMw" hidden><select id="bgY" aria-hidden="true" tabindex="-1"></select><select id="bgM" aria-hidden="true" tabindex="-1"></select></span><div class="kpi" style="padding:10px 16px;min-width:0"><span>الشهر</span><b id="bgMl" style="font-size:20px">…</b></div></div>
 <a class="big" style="margin:0 auto;min-height:170px" href="https://docs.google.com/spreadsheets/d/1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY/edit?gid=1262354331" target="_blank" rel="noopener">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-6"></path></svg>
 <b>الانتقال إلى الميزانية</b><small>يفتح شيت «خاص جدا» بـ Google Sheets</small></a>
@@ -1700,7 +1699,7 @@ const sgn = (n) => (n < 0 ? '−' : '') + fk(Math.abs(n));
 async function bgFillMonths(){ const ts = await monthTabs(BGY), sel = $('bgM'); sel.textContent = ''; ts.forEach(x => sel.append(new Option(x.t, x.t)));
   const cur = (VIEW && VIEW.y === BGY && ts.find(x => x.m === VIEW.m)) || (BGY === periodYear() && ts.find(x => x.m === periodMonth())) || ts[ts.length - 1]; if (cur) sel.value = cur.t; }
 async function budgetGate(){
-  const on = unlocked && !!mcp; $('bgLock').hidden = unlocked; $('bgBody').hidden = !on; $('bgMw').hidden = !on;
+  const on = unlocked && !!mcp; $('bgLock').hidden = unlocked; $('bgBody').hidden = !on; $('bgMw').hidden = true;
   if (!on || location.hash !== '#budget') return;
   try {
     if (!(await monthTabs(2026)) || !bgYears.includes(BGY)) BGY = 2026;
@@ -1711,7 +1710,7 @@ async function budgetGate(){
   } catch (e) { txt($('bgYear'), ''); $('bgYear').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 async function renderBudget(){
-  const t = $('bgM').value; ['bg-in', 'bg-out', 'bg-net'].forEach(id => txt($(id), '…'));
+  const t = $('bgM').value; txt($('bgMl'), t + ' – ' + BGY); ['bg-in', 'bg-out', 'bg-net'].forEach(id => txt($(id), '…'));
   try {
     const d = await monthData(t);
     txt($('bg-in'), fk(d.tin)); txt($('bg-inS'), 'زيونة + منصور + تحويلات');
@@ -1849,11 +1848,9 @@ function slYM(){ const d = new Date(); let y = d.getFullYear(), m = d.getMonth()
 let SLM = null; // الشهر المختار بصفحة الرواتب (المدير يتحكم بيه بالكامل)
 const slCur = () => SLM || slYM();
 function slSeq(){ const c = slYM(), out = []; let y = 2026, m = 12; while (y < c.year || (y === c.year && m <= c.month)) { out.push({y, m}); m++; if (m > 12) { m = 1; y++; } } return out; }
-$('slMs').addEventListener('change', () => { const [y, m] = $('slMs').value.split('-').map(Number); const c = slYM(); SLM = (y === c.year && m === c.month) ? null : {year: y, month: m}; slSel = null; slWarnUp(); loadSalaries(); $('slDetH').textContent = 'الموظفين'; $('slDet').innerHTML = '<div class="empty">اختار موظف من الجدول حتى تشوف شريطه.</div>'; });
-function slWarnUp(){ const w = $('slWarn'), c = slCur(); w.hidden = !SLM; w.textContent = SLM ? '⚠️ انت تعدل على شهر ' + c.month + ' – ' + c.year + '، مو الشهر الحالي. أي خصم أو زيادة أو حذف ينكتب بشريط هالشهر وبخاص جدا مالته.' : ''; }
 function salaryGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  { const sel = $('slMs'), c = slCur(); sel.textContent = ''; slSeq().reverse().forEach(x => { const o = new Option('شهر ' + x.m + ' – ' + x.y + (x.y === slYM().year && x.m === slYM().month ? ' (الحالي)' : ''), x.y + '-' + x.m); if (x.y === c.year && x.m === c.month) o.selected = true; sel.append(o); }); slWarnUp(); }
+  { const c = slCur(); txt($('slMl'), 'شهر ' + c.month + ' – ' + c.year + (SLM ? '' : ' (الحالي)')); }
   if (!$('slD').value) $('slD').value = new Date().toISOString().slice(0, 10);
   if (!SAL) loadSalaries();
   api('staffAll').then(j => { SF = j.staff || []; renderStaff(); if (SAL) renderSalaries(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); }).catch(() => {});
