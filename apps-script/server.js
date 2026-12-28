@@ -76,7 +76,8 @@ function doPost(e) {
     if (a === 'staffQr') { need_(role, 'admin'); return out_({ ok: true, staff: staffQr_(p) }); }
     if (a === 'staffDel') { need_(role, 'admin'); return out_({ ok: true, result: staffDel_(p) }); }
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
-    if (a === 'mySlip') { if (attLive_()) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who) }); }
+    if (a === 'mySlip') { if (attLive_() && !p.month) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who, p) }); }
+    if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
     if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
     if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
@@ -748,6 +749,7 @@ function salaries_(p) {
   const money = salaryCells_(year, month);
   return staffList_().map(s => {
     const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
+    try { o.months = slipMonths_(s); } catch (e) {}
     if (money) { const from = Math.max(0, money.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim()))); const r = money.k.find((x, n) => n > from && x[0].trim() === s.k); o.money = r ? r[1] : null; }
     try {
       const r = slipGet_(s, month);
@@ -849,6 +851,35 @@ function salaryDel_(p) {
   } finally { lock.releaseLock(); }
 }
 
+
+// ---- أشهر الموظف (من شهر 12/2026 لحد الشهر الحالي، بس الأشهر اللي إله بيها شريط) ----
+const SLIP_START = { y: 2026, m: 12 };
+function slipSeq_() {
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const out = []; let y = SLIP_START.y, m = SLIP_START.m;
+  while (y < fm.y || (y === fm.y && m <= fm.m)) { out.push({ y: y, m: m }); m++; if (m > 12) { m = 1; y++; } if (out.length > 36) break; }
+  return out;
+}
+function slipMonths_(s) {
+  const seq = slipSeq_(), cur = seq[seq.length - 1], ck = 'qaf_slipm_' + s.id + '_' + cur.y + cur.m;
+  const C = CacheService.getScriptCache(), hit = C.get(ck); if (hit) return JSON.parse(hit);
+  let have = {}; try { SpreadsheetApp.openById(s.id).getSheets().forEach(t => { have[tabMonth_(t.getName())] = 1; }); } catch (e) {}
+  const out = seq.filter((x, i) => i === seq.length - 1 || have[x.m]); // الشهر الحالي دائماً (ينسوى أول ما ينفتح)
+  C.put(ck, JSON.stringify(out), 21600); return out;
+}
+// شريط شهر معيّن (الحالي: نفس القديم، اللي فات: مشاهدة بس وما ينسوى تبويب)
+function slipView_(s, year, month) {
+  const seq = slipSeq_(), cur = seq[seq.length - 1];
+  year = Number(year) || cur.y; month = Number(month) || cur.m;
+  if (!seq.some(x => x.y === year && x.m === month)) throw new Error('هذا الشهر مو متاح');
+  if (year === cur.y && month === cur.m) return Object.assign({ y: year, m: month, past: false }, slipGet_(s, month));
+  const tab = slipTab_(SpreadsheetApp.openById(s.id), month, false); if (!tab) return { y: year, m: month, past: true, none: true };
+  return Object.assign({ y: year, m: month, past: true }, slipInfo_(tab, readSlip_(tab, 0)));
+}
+function slipMonth_(p) {
+  const s = staffList_().find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
+  const r = slipView_(s, p.year, p.month);
+  return Object.assign({ n: s.n, months: slipMonths_(s), url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' + (r.gid != null ? '#gid=' + r.gid : '') }, r);
+}
 
 // ================= سجل الوصولات + جرد الوصولات (للإدارة) =================
 const LOG_TAB = 'سجل الوصولات';
@@ -1210,13 +1241,12 @@ function codeSet_(p) {
 
 
 // شريط راتب صاحب الرمز (مشاهدة بس) – الاسم من الرمز نفسه، مو من الطلب
-function mySlip_(who) {
+function mySlip_(who, p) {
   const name = who && who.name; if (!name) throw new Error('هذا الرمز مشترك وما بيه اسم. اطلب رمز شخصي من الإدارة حتى تشوف شريطك.');
   const s = staffOf_(name, who.dept); if (!s) throw new Error('ما لكيت شريط راتب باسم ' + name + '. كول للإدارة.');
-  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const month = fm.m, year = fm.y;
-  const tab = slipTab_(SpreadsheetApp.openById(s.id), month); if (!tab) throw new Error('شريط شهر ' + month + ' بعده ما انسوى.');
-  const r = readSlip_(tab, s.base);
-  return { name: s.n, dept: s.dept, month: month, year: year, base: r.base, add: r.add, ded: r.ded, net: r.net,
+  p = p || {}; const r = slipView_(s, p.year, p.month);
+  if (r.none) throw new Error('شريط شهر ' + r.m + ' بعده ما انسوى.');
+  return { name: s.n, dept: s.dept, month: r.m, year: r.y, past: r.past, months: slipMonths_(s), base: r.base, add: r.add, ded: r.ded, net: r.net,
     items: r.items.map(x => ({ type: x.type, count: x.count, date: x.date, amount: x.amount, reason: x.reason, ded: x.ded })) };
 }
 

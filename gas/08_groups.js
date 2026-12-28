@@ -20,13 +20,12 @@ function codeSet_(p) {
 
 
 // شريط راتب صاحب الرمز (مشاهدة بس) – الاسم من الرمز نفسه، مو من الطلب
-function mySlip_(who) {
+function mySlip_(who, p) {
   const name = who && who.name; if (!name) throw new Error('هذا الرمز مشترك وما بيه اسم. اطلب رمز شخصي من الإدارة حتى تشوف شريطك.');
   const s = staffOf_(name, who.dept); if (!s) throw new Error('ما لكيت شريط راتب باسم ' + name + '. كول للإدارة.');
-  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const month = fm.m, year = fm.y;
-  const tab = slipTab_(SpreadsheetApp.openById(s.id), month); if (!tab) throw new Error('شريط شهر ' + month + ' بعده ما انسوى.');
-  const r = readSlip_(tab, s.base);
-  return { name: s.n, dept: s.dept, month: month, year: year, base: r.base, add: r.add, ded: r.ded, net: r.net,
+  p = p || {}; const r = slipView_(s, p.year, p.month);
+  if (r.none) throw new Error('شريط شهر ' + r.m + ' بعده ما انسوى.');
+  return { name: s.n, dept: s.dept, month: r.m, year: r.y, past: r.past, months: slipMonths_(s), base: r.base, add: r.add, ded: r.ded, net: r.net,
     items: r.items.map(x => ({ type: x.type, count: x.count, date: x.date, amount: x.amount, reason: x.reason, ded: x.ded })) };
 }
 

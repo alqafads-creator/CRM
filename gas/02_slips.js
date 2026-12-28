@@ -105,6 +105,7 @@ function salaries_(p) {
   const money = salaryCells_(year, month);
   return staffList_().map(s => {
     const o = { n: s.n, dept: s.dept, k: s.k, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' };
+    try { o.months = slipMonths_(s); } catch (e) {}
     if (money) { const from = Math.max(0, money.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim()))); const r = money.k.find((x, n) => n > from && x[0].trim() === s.k); o.money = r ? r[1] : null; }
     try {
       const r = slipGet_(s, month);
@@ -206,3 +207,32 @@ function salaryDel_(p) {
   } finally { lock.releaseLock(); }
 }
 
+
+// ---- أشهر الموظف (من شهر 12/2026 لحد الشهر الحالي، بس الأشهر اللي إله بيها شريط) ----
+const SLIP_START = { y: 2026, m: 12 };
+function slipSeq_() {
+  const fm = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd')); const out = []; let y = SLIP_START.y, m = SLIP_START.m;
+  while (y < fm.y || (y === fm.y && m <= fm.m)) { out.push({ y: y, m: m }); m++; if (m > 12) { m = 1; y++; } if (out.length > 36) break; }
+  return out;
+}
+function slipMonths_(s) {
+  const seq = slipSeq_(), cur = seq[seq.length - 1], ck = 'qaf_slipm_' + s.id + '_' + cur.y + cur.m;
+  const C = CacheService.getScriptCache(), hit = C.get(ck); if (hit) return JSON.parse(hit);
+  let have = {}; try { SpreadsheetApp.openById(s.id).getSheets().forEach(t => { have[tabMonth_(t.getName())] = 1; }); } catch (e) {}
+  const out = seq.filter((x, i) => i === seq.length - 1 || have[x.m]); // الشهر الحالي دائماً (ينسوى أول ما ينفتح)
+  C.put(ck, JSON.stringify(out), 21600); return out;
+}
+// شريط شهر معيّن (الحالي: نفس القديم، اللي فات: مشاهدة بس وما ينسوى تبويب)
+function slipView_(s, year, month) {
+  const seq = slipSeq_(), cur = seq[seq.length - 1];
+  year = Number(year) || cur.y; month = Number(month) || cur.m;
+  if (!seq.some(x => x.y === year && x.m === month)) throw new Error('هذا الشهر مو متاح');
+  if (year === cur.y && month === cur.m) return Object.assign({ y: year, m: month, past: false }, slipGet_(s, month));
+  const tab = slipTab_(SpreadsheetApp.openById(s.id), month, false); if (!tab) return { y: year, m: month, past: true, none: true };
+  return Object.assign({ y: year, m: month, past: true }, slipInfo_(tab, readSlip_(tab, 0)));
+}
+function slipMonth_(p) {
+  const s = staffList_().find(x => x.n === p.emp); if (!s) throw new Error('الموظف غير معروف');
+  const r = slipView_(s, p.year, p.month);
+  return Object.assign({ n: s.n, months: slipMonths_(s), url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' + (r.gid != null ? '#gid=' + r.gid : '') }, r);
+}

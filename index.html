@@ -343,6 +343,7 @@ body.fsm{overflow:hidden}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
 .ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 160px;min-height:38px}.ptg{width:100%;margin-top:12px}
+.slm{display:block;margin-top:4px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}.msm{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.msm select{min-height:40px;width:auto}
 .qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
@@ -529,7 +530,7 @@ body.fsm{overflow:hidden}
 </section>
 <section class="view" id="v-myslip" hidden>
 <div class="cl">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">شريط راتبي</h1><p id="msSub">الشهر الحالي – مشاهدة بس</p></div></div>
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">شريط راتبي</h1><p id="msSub">الشهر الحالي – مشاهدة بس</p></div><label class="msm">الشهر <select id="msM" class="in" aria-label="اختار الشهر"></select></label></div>
 <style>
 .msTop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.msTop b.nm{display:block;font-size:19px}.msTop small{display:block;color:var(--mute);font-size:13px}
 .msNetB{text-align:end}.msNetB b{font-size:34px;line-height:1.1;direction:ltr;unicode-bidi:isolate}
@@ -1862,6 +1863,15 @@ function renderSalaries(){
     es.append(new Option(s.n + ' – ' + s.dept, s.n));
     const tr = b.insertRow(); if (s.n === slSel) tr.className = 'sel';
     const c0 = tr.insertCell(); c0.textContent = s.n; const sm = document.createElement('small'); sm.textContent = s.dept; c0.append(sm);
+    if (s.months && s.months.length > 1) { const ms = document.createElement('select'); ms.className = 'slm'; ms.setAttribute('aria-label', 'شهر شريط ' + s.n); const ym = slYM(); ymOpts(ms, s.months, ym.year, ym.month);
+      ms.addEventListener('click', (e) => e.stopPropagation());
+      ms.addEventListener('change', async (e) => { e.stopPropagation(); slSel = s.n; es.value = s.n; [...b.rows].forEach(x => x.classList.toggle('sel', x === tr)); const [y, m] = ms.value.split('-').map(Number);
+        if (y === ym.year && m === ym.month) return showSlip(s);
+        txt($('slDetH'), 'شريط ' + s.n + ' – شهر ' + m); $('slDet').innerHTML = '<div class="empty">جاري التحميل…</div>';
+        try { const r = (await api('slipMonth', {emp: s.n, year: y, month: m})).slip;
+          if (r.none) { $('slDet').textContent = ''; $('slDet').append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو شريط لشهر ' + m + '.'})); return; }
+          showSlip(Object.assign({n: s.n}, r), true); } catch (er) { $('slDet').textContent = ''; alertBox($('slDet'), errText(er)); } });
+      c0.append(ms); }
     if (s.err) { const c = tr.insertCell(); c.colSpan = 5; c.className = 'swarn'; c.textContent = s.err; }
     else {
       ok++; tb += s.base; ta += s.add; td += s.ded; if (s.hasBase) tn += s.net;
@@ -1955,8 +1965,8 @@ function ptDraw(c, d){
   d.goals.slice().sort((a, b) => a.d < b.d ? -1 : 1).forEach(g => { const r = document.createElement('div'); r.className = 'ptr'; const a = document.createElement('span'); a.textContent = g.g; const [y, m] = g.d.split('-').map(Number); const w = document.createElement('b'); w.textContent = (MON[m - 1] || '') + ' ' + y; w.style.color = '#854F0B'; r.append(a, w); box.append(r); });
 }
 function alertBox(box, t){ const w = document.createElement('div'); w.className = 'swarn'; w.textContent = t; box.prepend(w); }
-function showSlip(s){
-  txt($('slDetH'), 'شريط ' + s.n); const box = $('slDet'); box.textContent = '';
+function showSlip(s, ro){
+  txt($('slDetH'), 'شريط ' + s.n + (ro ? ' – شهر ' + s.m + ' ' + s.y + ' (مشاهدة بس)' : '')); const box = $('slDet'); box.textContent = '';
   if (s.err) { box.append(Object.assign(document.createElement('div'), {className: 'swarn', textContent: s.err})); return; }
   const row = (a, b, cl) => { const d = document.createElement('div'); d.className = 'sitem'; const x = document.createElement('span'); x.textContent = a; const y = document.createElement('b'); y.textContent = b; if (cl) y.className = cl; d.append(x, y); box.append(d); return d; };
   row('الراتب الأساسي', s.hasBase ? sk(s.base) : 'مو مكتوب بالشريط');
@@ -1964,6 +1974,7 @@ function showSlip(s){
   s.items.forEach(it => {
     const d = row(it.type + (it.count && it.count !== '1' && it.count !== '1٫00' ? ' × ' + it.count : ''), sk(it.amount), it.ded ? 'neg' : 'pos');
     const note = [it.date, it.reason].filter(Boolean).join(' · '); if (note) { const sm = document.createElement('small'); sm.textContent = ' ' + note; d.firstChild.append(sm); }
+    if (ro) return;
     const del = document.createElement('button'); del.type = 'button'; del.className = 'sdel'; del.textContent = 'حذف'; del.setAttribute('aria-label', 'حذف ' + it.type + ' ' + sk(it.amount));
     del.addEventListener('click', async () => {
       if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'متأكد؟'; del.classList.add('sure'); setTimeout(() => { if (del.isConnected && del.dataset.sure) { delete del.dataset.sure; del.textContent = 'حذف'; del.classList.remove('sure'); } }, 4000); return; }
@@ -2123,10 +2134,12 @@ $('dEditF').addEventListener('submit', async (ev) => { ev.preventDefault(); cons
 
 
 // ---------- شريط راتبي (للموظف) ----------
-async function loadMySlip(){
+const ymOpts = (sel, months, y, m) => { sel.textContent = ''; (months || [{y, m}]).forEach(x => { const o = new Option('شهر ' + x.m + ' – ' + x.y, x.y + '-' + x.m); if (x.y === y && x.m === m) o.selected = true; sel.append(o); }); };
+$('msM').addEventListener('change', () => { const [y, m] = $('msM').value.split('-').map(Number); loadMySlip({year: y, month: m}); });
+async function loadMySlip(ym){
   const box = $('msList'); box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-  try { const r = (await api('mySlip')).slip; box.textContent = '';
-    txt($('msSub'), r.name + ' – ' + r.dept + ' – شهر ' + r.month + ' ' + r.year + ' – مشاهدة بس');
+  try { const r = (await api('mySlip', ym || {})).slip; box.textContent = ''; ymOpts($('msM'), r.months, r.year, r.month);
+    txt($('msSub'), r.name + ' – ' + r.dept + ' – شهر ' + r.month + ' ' + r.year + (r.past ? ' (شهر فات)' : '') + ' – مشاهدة بس');
     txt($('msNet'), sk(r.net)); txt($('msBase'), sk(r.base)); txt($('msAdd'), r.add ? '+' + sk(r.add) : '0'); txt($('msDed'), r.ded ? '−' + sk(r.ded) : '0');
     txt($('msName'), r.name || ''); txt($('msDept'), [r.dept, 'شهر ' + r.month].filter(Boolean).join(' · '));
     { const bar = $('msBar'); bar.textContent = ''; const v = [[Number(r.base) || 0, '#7A7A7A'], [Number(r.add) || 0, '#1D9E75'], [Number(r.ded) || 0, '#E24B4A']], t = v.reduce((x, y) => x + y[0], 0);
