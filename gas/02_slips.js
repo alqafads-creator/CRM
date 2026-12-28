@@ -108,7 +108,7 @@ function salaries_(p) {
     try { o.months = slipMonths_(s); } catch (e) {}
     if (money) { const from = Math.max(0, money.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim()))); const r = money.k.find((x, n) => n > from && x[0].trim() === s.k); o.money = r ? r[1] : null; }
     try {
-      const r = slipGet_(s, month);
+      const r = slipGet_(s, month, (year === fm.y && month === fm.m) ? undefined : false); // الشهر اللي فات: مشاهدته ما تسوي تبويب
       if (r.none) { o.err = 'ماكو تبويب شهر ' + month + ' بملفها'; return o; }
       o.tab = r.tab; o.url += '#gid=' + r.gid;
       o.base = r.base; o.hasBase = r.hasBase; o.add = r.add; o.ded = r.ded; o.net = r.net; o.items = r.items;

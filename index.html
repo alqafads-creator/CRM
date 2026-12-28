@@ -343,7 +343,7 @@ body.fsm{overflow:hidden}
 .swarn{font-size:13px;color:#B42318}
 .sitem{align-items:center}.sitem b{margin-inline-start:auto}
 .ptb{border:0;background:transparent;cursor:pointer;font-size:12px;padding:0 2px;margin-inline-end:4px;opacity:.75;line-height:1}.ptb:hover{opacity:1}.pt{margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px}.pth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ptt{font-size:13px;color:var(--mute);margin:10px 0 4px}.ptr{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.ptr span{flex:1}.ptr small{display:block;font-size:11px;color:var(--mute)}.ptr b{font-size:13px;white-space:nowrap}.ptf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ptf .in{flex:1 1 160px;min-height:38px}.ptg{width:100%;margin-top:12px}
-.slm{display:block;margin-top:4px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}.msm{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.msm select{min-height:40px;width:auto}
+.slwarn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#FEF3C7;color:#713F12;font-size:14px;font-weight:600}.slm{display:block;margin-top:4px;font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}.msm{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}.msm select{min-height:40px;width:auto}
 .qrb{width:44px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.qrb svg{width:100%;height:100%}.qradd{font-size:22px;color:var(--mute);background:transparent}.qrov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.qrbx{background:#fff;color:#111;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center}.qrbx h3{margin:0 0 10px}.qrbig svg{width:100%;height:auto;max-width:300px}.qramt{font-size:20px;font-weight:700;margin:10px 0}.qrrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .sdx{color:#B42318;border-color:#F1B5AE}.sdx:disabled{opacity:.45;cursor:not-allowed}.sdbox{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:340px}.sdbox p{margin:0;font-size:13px;color:#B42318;width:100%}.sdbox .in{flex:1;min-width:120px}
 .sdel{min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;cursor:pointer}.sdel:hover{border-color:#B42318;color:#B42318}.sdel.sure{background:#B42318;border-color:#B42318;color:#fff}
@@ -351,7 +351,8 @@ body.fsm{overflow:hidden}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">أشرطة الرواتب</h1><p>من ملفات شرائط الموظفين – المبالغ بالألف د.ع</p></div>
-<div class="kpi" style="padding:10px 16px;min-width:0"><span>الشهر الحالي</span><b id="slMl" style="font-size:20px">…</b></div></div>
+<div class="kpi" style="padding:10px 16px;min-width:0"><label for="slMs" style="font-size:13px;color:var(--mute)">الشهر</label><select id="slMs" class="in" style="font-size:18px;font-weight:700;min-height:40px;margin-top:4px"></select></div></div>
+<div id="slWarn" class="slwarn" role="status" hidden></div>
 <div class="kpis">
 <div class="kpi main"><span>صافي الرواتب</span><b id="sl-net">…</b><small id="sl-netc"></small></div>
 <div class="kpi"><span>الرواتب الأساسية</span><b id="sl-base">…</b></div>
@@ -1843,9 +1844,14 @@ function route(){
 let SAL = null, slSel = '';
 const sk = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
 function slYM(){ const d = new Date(); let y = d.getFullYear(), m = d.getMonth() + 1; if (d.getDate() >= 28) { m++; if (m > 12) { m = 1; y++; } } return {year: y, month: m}; } // الشهر المالي من 28 إلى 27
+let SLM = null; // الشهر المختار بصفحة الرواتب (المدير يتحكم بيه بالكامل)
+const slCur = () => SLM || slYM();
+function slSeq(){ const c = slYM(), out = []; let y = 2026, m = 12; while (y < c.year || (y === c.year && m <= c.month)) { out.push({y, m}); m++; if (m > 12) { m = 1; y++; } } return out; }
+$('slMs').addEventListener('change', () => { const [y, m] = $('slMs').value.split('-').map(Number); const c = slYM(); SLM = (y === c.year && m === c.month) ? null : {year: y, month: m}; slSel = null; slWarnUp(); loadSalaries(); $('slDetH').textContent = 'الموظفين'; $('slDet').innerHTML = '<div class="empty">اختار موظف من الجدول حتى تشوف شريطه.</div>'; });
+function slWarnUp(){ const w = $('slWarn'), c = slCur(); w.hidden = !SLM; w.textContent = SLM ? '⚠️ انت تعدل على شهر ' + c.month + ' – ' + c.year + '، مو الشهر الحالي. أي خصم أو زيادة أو حذف ينكتب بشريط هالشهر وبخاص جدا مالته.' : ''; }
 function salaryGate(){
   if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; }
-  const ym = slYM(); txt($('slMl'), 'شهر ' + ym.month + ' – ' + ym.year);
+  { const sel = $('slMs'), c = slCur(); sel.textContent = ''; slSeq().reverse().forEach(x => { const o = new Option('شهر ' + x.m + ' – ' + x.y + (x.y === slYM().year && x.m === slYM().month ? ' (الحالي)' : ''), x.y + '-' + x.m); if (x.y === c.year && x.m === c.month) o.selected = true; sel.append(o); }); slWarnUp(); }
   if (!$('slD').value) $('slD').value = new Date().toISOString().slice(0, 10);
   if (!SAL) loadSalaries();
   api('staffAll').then(j => { SF = j.staff || []; renderStaff(); if (SAL) renderSalaries(); const dl = $('sfKs'); dl.textContent = ''; (j.names || []).forEach(n => dl.append(new Option(n))); }).catch(() => {});
@@ -1853,7 +1859,7 @@ function salaryGate(){
 async function loadSalaries(){
   const b = $('slB'); b.innerHTML = '<tr><td colspan="7" class="empty">جاري التحميل… (يقرا كل الملفات، ياخذ ثواني)</td></tr>'; $('slFt').textContent = '';
   ['sl-net','sl-base','sl-add','sl-ded'].forEach(id => txt($(id), '…'));
-  try { SAL = (await api('salaries', slYM())).staff || []; renderSalaries(); }
+  try { SAL = (await api('salaries', slCur())).staff || []; renderSalaries(); }
   catch (e) { b.innerHTML = ''; const tr = b.insertRow(); const td = tr.insertCell(); td.colSpan = 7; td.className = 'empty'; td.textContent = errText(e); }
 }
 function renderSalaries(){
@@ -1863,15 +1869,6 @@ function renderSalaries(){
     es.append(new Option(s.n + ' – ' + s.dept, s.n));
     const tr = b.insertRow(); if (s.n === slSel) tr.className = 'sel';
     const c0 = tr.insertCell(); c0.textContent = s.n; const sm = document.createElement('small'); sm.textContent = s.dept; c0.append(sm);
-    if (s.months && s.months.length > 1) { const ms = document.createElement('select'); ms.className = 'slm'; ms.setAttribute('aria-label', 'شهر شريط ' + s.n); const ym = slYM(); ymOpts(ms, s.months, ym.year, ym.month);
-      ms.addEventListener('click', (e) => e.stopPropagation());
-      ms.addEventListener('change', async (e) => { e.stopPropagation(); slSel = s.n; es.value = s.n; [...b.rows].forEach(x => x.classList.toggle('sel', x === tr)); const [y, m] = ms.value.split('-').map(Number);
-        if (y === ym.year && m === ym.month) return showSlip(s);
-        txt($('slDetH'), 'شريط ' + s.n + ' – شهر ' + m); $('slDet').innerHTML = '<div class="empty">جاري التحميل…</div>';
-        try { const r = (await api('slipMonth', {emp: s.n, year: y, month: m})).slip;
-          if (r.none) { $('slDet').textContent = ''; $('slDet').append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو شريط لشهر ' + m + '.'})); return; }
-          showSlip(Object.assign({n: s.n}, r), true); } catch (er) { $('slDet').textContent = ''; alertBox($('slDet'), errText(er)); } });
-      c0.append(ms); }
     if (s.err) { const c = tr.insertCell(); c.colSpan = 5; c.className = 'swarn'; c.textContent = s.err; }
     else {
       ok++; tb += s.base; ta += s.add; td += s.ded; if (s.hasBase) tn += s.net;
@@ -1979,7 +1976,7 @@ function showSlip(s, ro){
     del.addEventListener('click', async () => {
       if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'متأكد؟'; del.classList.add('sure'); setTimeout(() => { if (del.isConnected && del.dataset.sure) { delete del.dataset.sure; del.textContent = 'حذف'; del.classList.remove('sure'); } }, 4000); return; }
       del.disabled = true; del.textContent = '…';
-      try { const r = (await api('salaryDel', Object.assign(slYM(), {emp: s.n, row: it.row, type: it.type, amount: it.amount}))).result; $('slMsg').className = 'pos'; $('slMsg').textContent = 'انحذف ✓ الصافي الجديد ' + sk(r.net) + ' – ' + r.money; slSel = s.n; loadSalaries(); }
+      try { const r = (await api('salaryDel', Object.assign(slCur(), {emp: s.n, row: it.row, type: it.type, amount: it.amount}))).result; $('slMsg').className = 'pos'; $('slMsg').textContent = 'انحذف ✓ الصافي الجديد ' + sk(r.net) + ' – ' + r.money; slSel = s.n; loadSalaries(); }
       catch (e) { del.disabled = false; del.textContent = 'حذف'; delete del.dataset.sure; del.classList.remove('sure'); alertBox(box, errText(e)); }
     });
     d.lastChild.after(del);
@@ -1996,7 +1993,7 @@ $('slF').addEventListener('submit', async (ev) => {
   ev.preventDefault(); const btn = $('slSave'), msg = $('slMsg'); btn.disabled = true; msg.className = ''; msg.textContent = 'جاري الحفظ…';
   const dt = $('slD').value; const md = dt ? Number(dt.slice(5, 7)) + '/' + Number(dt.slice(8, 10)) : '';
   try {
-    const r = (await api('salaryAdd', Object.assign(slYM(), {emp: $('slE').value, type: $('slT').value, count: $('slC').value || 1, amount: $('slA').value, date: md, reason: $('slR').value.trim()}))).result;
+    const r = (await api('salaryAdd', Object.assign(slCur(), {emp: $('slE').value, type: $('slT').value, count: $('slC').value || 1, amount: $('slA').value, date: md, reason: $('slR').value.trim()}))).result;
     msg.className = 'pos'; msg.textContent = 'انحفظ ✓ الصافي الجديد ' + sk(r.net) + ' – ' + r.money;
     $('slA').value = ''; $('slR').value = ''; $('slC').value = 1; slSel = $('slE').value; loadSalaries();
   } catch (e) { msg.className = 'neg'; msg.textContent = errText(e); }
