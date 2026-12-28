@@ -87,6 +87,7 @@ function doPost(e) {
       const log = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues().filter(r => !/ملغي|فحص/.test(String(r[14])) && num_(r[11]) > 0).map(r => ({ br: String(r[3]).trim(), day: String(r[2]).trim(), k: Math.round(num_(r[11]) / 100) / 10 })) : [];
       return out_({ ok: true, log: log }); }
     if (a === 'expMonth') { need_(role, 'admin'); const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : ''; if (!ym) throw new Error('شهر غلط'); let mt = null; try { mt = moneyTabYm_(ym); } catch (e) {} return out_({ ok: true, exp: expList_(mt, ym, cashAt_()).all }); }
+    if (a === 'expDel') { need_(role, 'admin'); return out_(expDel_(p)); }
     if (a === 'expAdd') { need_(role, 'admin'); expAdd_(p, who.name); return out_({ ok: true }); }
     if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
     if (a === 'notifSend') { need_(role, 'admin'); return out_({ ok: true, sent: notifSend_(p) }); }
@@ -827,11 +828,13 @@ function finishSlip_(s, tab, year, month) {
   tab.getRange(r.netRow, 4).setValue(r.net);
   slipPut_(s, month, slipInfo_(tab, r)); // النسخة الجاهزة تتحدث فوراً
   let money = 'ماكو ملف خاص جدا لهالسنة';
-  const m = salaryCells_(year, month);
+  let m = salaryCells_(year, month);
+  if (m && !m.k.some(x => /^(المدير|قسم\s)/.test(String(x[0]).trim()))) { try { salaryPrep_(year, month); m = salaryCells_(year, month); } catch (e) {} } // شهر جديد: نجهز قسم الرواتب وحده
   if (m) {
     // الرواتب تبدي من سطر «المدير» (أو أول «قسم»)؛ الصرفيات اللي فوكها ما تنلمس حتى لو الاسم يشبه
     const from = Math.max(0, m.k.findIndex(x => /^(المدير|قسم\s)/.test(x[0].trim())));
-    const i = m.k.findIndex((x, n) => n > from && x[0].trim() === s.k);
+    let i = m.k.findIndex((x, n) => n > from && x[0].trim() === s.k);
+    if (i < 0 && from > 0) { try { i = salaryAddName_(m, from, s); } catch (e) { i = -1; } } // موظف مو موجود: نضيفه بقسمه
     if (i >= 0) { m.tab.getRange(i + 1, 12).setValue(r.net); money = 'انكتب ' + r.net + ' يم «' + s.k + '» بشهر ' + month; }
     else money = 'ما لكيت «' + s.k + '» بقسم الرواتب بخاص جدا';
   }
@@ -904,6 +907,41 @@ function salaryPaid_(p, who) {
     try { notify_('name:' + s.n, '✅ تم استلام راتب شهر ' + m + ' – المبلغ ' + amt.toLocaleString('en-US') + ' ألف', '#myslip', 'paid-' + k + '-' + s.n + '-' + at); } catch (e) {}
     return { paid: { amt: amt, at: at, by: by } };
   } finally { lock.releaseLock(); }
+}
+
+// ---- تجهيز قسم الرواتب بتبويب الشهر بخاص جدا (حتى محد يحتاج يفتح الشيت) ----
+function moneyTabOf_(y, m) { const id = moneyIdFor_(y); if (!id) return null; return SpreadsheetApp.openById(id).getSheets().find(t => t.getName().replace(/\s/g, '') === 'شهر' + m) || null; }
+function salaryBlock_(tab) {
+  const k = tab.getRange(1, 11, tab.getMaxRows(), 1).getDisplayValues().map(r => String(r[0]).trim());
+  const a = k.findIndex(x => /^(المدير|قسم\s)/.test(x)); if (a < 0) return null;
+  let z = k.findIndex((x, i) => i > a && /المجموع/.test(x)); if (z < 0) z = k.length;
+  let e = a; for (let i = a; i < z; i++) if (k[i]) e = i;
+  return { a: a, e: e, z: z };
+}
+function salaryPrep_(y, m) {
+  const tab = moneyTabOf_(y, m); if (!tab) throw new Error('ما لكيت تبويب شهر ' + m);
+  if (salaryBlock_(tab)) return 'موجود';
+  let py = y, pm = m - 1; if (pm < 1) { pm = 12; py--; }
+  const src = moneyTabOf_(py, pm); const b = src && salaryBlock_(src); if (!b) throw new Error('ماكو قسم رواتب بالشهر اللي قبله');
+  const n = b.e - b.a + 1, r0 = b.a + 1;
+  const tk = tab.getRange(r0, 11, n, 2).getDisplayValues(); if (tk.some(r => String(r[0]).trim() || String(r[1]).trim())) throw new Error('الخانات بقسم الرواتب مو فارغة، ما نسخت شي');
+  const sr = src.getRange(r0, 11, n, 2), tr = tab.getRange(r0, 11, n, 2);
+  tr.setValues(sr.getDisplayValues().map(r => [r[0], ''])); // الأسماء بس، الرواتب تنكتب من الشرائط
+  try { tr.setBackgrounds(sr.getBackgrounds()); tr.setFontWeights(sr.getFontWeights()); tr.setFontColors(sr.getFontColors()); tr.setHorizontalAlignments(sr.getHorizontalAlignments()); } catch (e) {}
+  return 'انسخ ' + n + ' سطر من شهر ' + pm;
+}
+function salaryAddName_(m, from, s) {
+  const k = m.k.map(r => String(r[0]).trim()); let z = k.findIndex((x, i) => i > from && /المجموع/.test(x)); if (z < 0) z = k.length;
+  const dep = String(s.dept || '').replace(/^ال/, ''); let h = k.findIndex((x, i) => i >= from && i < z && /^قسم\s/.test(x) && dep && x.indexOf(dep) >= 0);
+  let i = -1;
+  if (h >= 0) { for (let j = h + 1; j < z && !/^(قسم\s|المدير)/.test(k[j]); j++) if (!k[j] && !String(m.k[j][1]).trim()) { i = j; break; } }
+  if (i < 0) { let last = from; for (let j = from; j < z; j++) if (k[j]) last = j; if (last + 1 < z && !String(m.k[last + 1][1]).trim()) i = last + 1; }
+  if (i < 0) return -1;
+  m.tab.getRange(i + 1, 11).setValue(s.k); m.k[i][0] = s.k; return i;
+}
+function salaryPrepDaily_() {
+  const pr = PropertiesService.getScriptProperties(), day = fmt_(new Date(), 'yyyy-MM-dd'); if (pr.getProperty('sal_prep') === day) return;
+  pr.setProperty('sal_prep', day); const fm = slipMonthOf_(day); try { salaryPrep_(fm.y, fm.m); } catch (e) {}
 }
 
 // ================= سجل الوصولات + جرد الوصولات (للإدارة) =================
@@ -1695,7 +1733,7 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { slipMergeOnce_(); } catch (e) {} try { attResyncOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { salaryPrepDaily_(); } catch (e) {} try { slipMergeOnce_(); } catch (e) {} try { attResyncOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 25 * 60000; // المؤقت كل ١٠ دقايق
 // ---- نسخة احتياطية كل جمعة: خاص جدا (هالسنة + الجاية) + المتابعة + ادارة المهام ← مجلد «نسخ قاف الاحتياطية» بـ Drive. نخلي آخر 8 جمع ----
 const BK_DIR = 'نسخ قاف الاحتياطية';
@@ -2059,6 +2097,22 @@ function followEdit_(a, p) {
     sh.getRange(row, 1, 1, cols_(sh)).setBackground(col).setFontColor(null).setFontWeight(null);
     try { sh.getRange(row, 1).setNote(''); } catch (e) {}
     return { color: col };
+  } finally { lock.releaseLock(); }
+}
+
+// حذف صرفية من البرنامج: تنمسح من تبويب الشهر بخاص جدا ومن سجل الصرفيات
+function expDel_(p) {
+  const ym = String(p.ym || ''), type = String(p.type || ''), desc = String(p.desc || '').trim(), k = Number(p.k);
+  if (!/^\d{4}-\d{2}$/.test(ym) || !EXP_COL[type] || !desc) throw new Error('صرفية غير معروفة');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const mt = moneyTabYm_(ym), col = EXP_COL[type]; const b = mt.tab.getRange(3, col, Math.max(1, mt.tab.getMaxRows() - 2), 2).getDisplayValues();
+    let i = -1; for (let j = 0; j < b.length; j++) { if (/المجموع/.test(b[j][0])) break; if (String(b[j][0]).trim() === desc && Math.abs(num_(b[j][1]) - k) < 0.01) { i = j; break; } }
+    if (i < 0) throw new Error('ما لكيت هاي الصرفية بخاص جدا. حدّث الصفحة.');
+    const row = 3 + i; mt.tab.getRange(row, col, 1, 2).clearContent();
+    const sh = expSheet_(), n = sh.getLastRow() - 1;
+    if (n > 0) { const v = sh.getRange(2, 1, n, 11).getValues(); for (let j = v.length - 1; j >= 0; j--) if (String(v[j][6]) === mt.id && String(v[j][7]) === mt.tab.getName() && Number(v[j][8]) === row && String(v[j][2]) === type) sh.deleteRow(j + 2); }
+    HS_ = null; return { ok: true };
   } finally { lock.releaseLock(); }
 }
 

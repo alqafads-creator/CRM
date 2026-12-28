@@ -1786,14 +1786,18 @@ async function expTable(t, d){
   let log = []; try { log = (await api('expMonth', {ym})).exp || []; } catch (_) {}
   const rows = d.ex1.map(x => ({type: 'قاصة', l: x.l, a: x.a})).concat(d.ex2.filter(x => !x.s).map(x => ({type: 'اونلاين', l: x.l, a: x.a})));
   const tb = $('bgExT'); tb.textContent = ''; txt($('bgExH'), 'صرفيات ' + t);
-  const h = tb.insertRow(); ['ت', 'الصرفية', 'النوع', 'التاريخ', 'المبلغ'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
-  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 5; td.textContent = 'ماكو صرفيات بهالشهر'; }
+  const h = tb.insertRow(); ['ت', 'الصرفية', 'النوع', 'التاريخ', 'المبلغ', ''].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
+  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 6; td.textContent = 'ماكو صرفيات بهالشهر'; }
   rows.forEach(x => { const j = log.findIndex(e => e.type === x.type && e.desc.trim() === x.l && Math.abs(e.k - x.a) < 0.01); x.e = j >= 0 ? log.splice(j, 1)[0] : null; x.dd = x.e && x.e.src === 'برنامج' ? x.e.day : ''; });
   rows.forEach((x, i) => { x.i = i; });
   rows.sort((p, q) => (p.dd || '0').localeCompare(q.dd || '0') || p.i - q.i).forEach((x, i) => {
     const e = x.e; const tr = tb.insertRow(); tr.insertCell().textContent = i + 1; tr.insertCell().textContent = x.l; tr.insertCell().textContent = x.type === 'قاصة' ? 'قاصة زيونة' : 'اونلاين';
     const dd = tr.insertCell(); if (e && e.src === 'برنامج') { const [, mm, dy] = e.day.split('-').map(Number); dd.textContent = mm + '/' + dy; } else dd.textContent = '✋'; dd.title = e && e.src === 'برنامج' ? 'انسجلت من البرنامج' : 'مكتوبة باليد';
     tr.insertCell().textContent = fk(x.a);
+    const dc = tr.insertCell(); const del = document.createElement('button'); del.type = 'button'; del.className = 'sdel'; del.textContent = 'حذف'; del.setAttribute('aria-label', 'حذف صرفية ' + x.l);
+    del.addEventListener('click', async () => { if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = 'متأكد؟'; setTimeout(() => { del.dataset.sure = ''; del.textContent = 'حذف'; }, 4000); return; }
+      del.disabled = true; try { await api('expDel', {ym, type: x.type, desc: x.l, k: x.a}); delete bgCache[BGY + '|' + t]; bgYearDone = false; renderBudget(); } catch (er) { del.disabled = false; del.textContent = 'حذف'; alertBox($('bgExS'), errText(er)); } });
+    dc.append(del);
   });
   const c = rows.filter(x => x.type === 'قاصة').reduce((a, x) => a + x.a, 0), o = rows.filter(x => x.type === 'اونلاين').reduce((a, x) => a + x.a, 0);
   const S = $('bgExS'); S.textContent = ''; [['قاصة زيونة', c], ['اونلاين', o], ['المجموع الكلي', c + o]].forEach(([n, v]) => { const b = document.createElement('div'); const sp = document.createElement('span'); sp.textContent = n; const bb = document.createElement('b'); bb.textContent = fk(v); b.append(sp, bb); S.append(b); });

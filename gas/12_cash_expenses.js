@@ -180,3 +180,19 @@ function followEdit_(a, p) {
     return { color: col };
   } finally { lock.releaseLock(); }
 }
+
+// حذف صرفية من البرنامج: تنمسح من تبويب الشهر بخاص جدا ومن سجل الصرفيات
+function expDel_(p) {
+  const ym = String(p.ym || ''), type = String(p.type || ''), desc = String(p.desc || '').trim(), k = Number(p.k);
+  if (!/^\d{4}-\d{2}$/.test(ym) || !EXP_COL[type] || !desc) throw new Error('صرفية غير معروفة');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const mt = moneyTabYm_(ym), col = EXP_COL[type]; const b = mt.tab.getRange(3, col, Math.max(1, mt.tab.getMaxRows() - 2), 2).getDisplayValues();
+    let i = -1; for (let j = 0; j < b.length; j++) { if (/المجموع/.test(b[j][0])) break; if (String(b[j][0]).trim() === desc && Math.abs(num_(b[j][1]) - k) < 0.01) { i = j; break; } }
+    if (i < 0) throw new Error('ما لكيت هاي الصرفية بخاص جدا. حدّث الصفحة.');
+    const row = 3 + i; mt.tab.getRange(row, col, 1, 2).clearContent();
+    const sh = expSheet_(), n = sh.getLastRow() - 1;
+    if (n > 0) { const v = sh.getRange(2, 1, n, 11).getValues(); for (let j = v.length - 1; j >= 0; j--) if (String(v[j][6]) === mt.id && String(v[j][7]) === mt.tab.getName() && Number(v[j][8]) === row && String(v[j][2]) === type) sh.deleteRow(j + 2); }
+    HS_ = null; return { ok: true };
+  } finally { lock.releaseLock(); }
+}

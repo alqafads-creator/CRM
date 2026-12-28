@@ -87,6 +87,7 @@ function doPost(e) {
       const log = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues().filter(r => !/ملغي|فحص/.test(String(r[14])) && num_(r[11]) > 0).map(r => ({ br: String(r[3]).trim(), day: String(r[2]).trim(), k: Math.round(num_(r[11]) / 100) / 10 })) : [];
       return out_({ ok: true, log: log }); }
     if (a === 'expMonth') { need_(role, 'admin'); const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : ''; if (!ym) throw new Error('شهر غلط'); let mt = null; try { mt = moneyTabYm_(ym); } catch (e) {} return out_({ ok: true, exp: expList_(mt, ym, cashAt_()).all }); }
+    if (a === 'expDel') { need_(role, 'admin'); return out_(expDel_(p)); }
     if (a === 'expAdd') { need_(role, 'admin'); expAdd_(p, who.name); return out_({ ok: true }); }
     if (a === 'notifSeen') { notifSeen_(p, who); return out_({ ok: true }); }
     if (a === 'notifSend') { need_(role, 'admin'); return out_({ ok: true, sent: notifSend_(p) }); }
