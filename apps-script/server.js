@@ -677,6 +677,27 @@ function payDebt_(d, U) {
   return out;
 }
 
+// ---------- ادارة المهام: أي سطر مبلغه صفر ينحذف بالكامل (يشتغل وحده بالخلفية) ----------
+// السطر ينحفظ قبل الحذف بتبويب مخفي «سطور مسددة محذوفة» حتى يرجع إذا انحذف بالغلط
+function debtZeroClean_(force) {
+  const c = CacheService.getScriptCache(); if (!force && c.get('qaf_debt0')) return 0; c.put('qaf_debt0', '1', 900);
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return 0;
+  try {
+    const ss = SpreadsheetApp.openById(DEBT_ID), ds = ss.getSheetByName(DEBT_TAB); if (!ds) return 0;
+    const last = ds.getLastRow(); if (last < 3) return 0;
+    const vals = ds.getRange(1, 1, last, 5).getDisplayValues(), zero = /^0+([.,]0+)*\s*\$?$/;
+    const rows = [];
+    vals.forEach((r, k) => { if (k >= 2 && zero.test(String(r[3]).trim()) && (r[0].trim() || r[2].trim())) rows.push(k + 1); });
+    if (!rows.length) return 0;
+    let lg = ss.getSheetByName('سطور مسددة محذوفة');
+    if (!lg) { lg = ss.insertSheet('سطور مسددة محذوفة'); lg.appendRow(['وقت الحذف', 'سطر', 'اسم الشركة', 'الفرع', 'اسم العميل', 'المبلغ', 'ملاحظة']); lg.hideSheet(); }
+    const now = fmt_(new Date(), 'yyyy-MM-dd HH:mm');
+    lg.getRange(lg.getLastRow() + 1, 1, rows.length, 7).setValues(rows.map(n => [now, n].concat(vals[n - 1])));
+    rows.sort((a, b) => b - a).forEach(n => ds.deleteRow(n));
+    return rows.length;
+  } finally { lock.releaseLock(); }
+}
+
 // ================= أشرطة الرواتب (للإدارة بس) =================
 // كل موظف: ملف شريطه + اسمه بقسم الرواتب بخاص جدا (العمود K)
 const STAFF = [
@@ -1802,7 +1823,7 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { salaryPrepDaily_(); } catch (e) {} try { slipMergeOnce_(); } catch (e) {} try { attResyncOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { salaryPrepDaily_(); } catch (e) {} try { debtZeroClean_(); } catch (e) {} try { slipMergeOnce_(); } catch (e) {} try { attResyncOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 25 * 60000; // المؤقت كل ١٠ دقايق
 // ---- نسخة احتياطية كل جمعة: خاص جدا (هالسنة + الجاية) + المتابعة + ادارة المهام ← مجلد «نسخ قاف الاحتياطية» بـ Drive. نخلي آخر 8 جمع ----
 const BK_DIR = 'نسخ قاف الاحتياطية';
