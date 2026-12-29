@@ -2854,8 +2854,7 @@ async function rmPdfAll(){
       host.textContent = ''; const pp = paperFor(Object.assign({transfer: ''}, x)); host.append(pp);
       const cv = await window.html2canvas(pp, {scale: 2, backgroundColor: '#ffffff', useCORS: true});
       const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'}); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
-      const nm = ['وصل', x.no, x.cl || x.co, x.date.replace(/\//g, '-')].filter(Boolean).join(' ').replace(/[\\/:*?"<>|#&']/g, '').trim();
-      pdf.save(nm + '.pdf'); await new Promise(ok => setTimeout(ok, 600));
+      pdf.save(pdfName(x.cl, x.co, x.br)); // نفس تسمية حفظ الوصل await new Promise(ok => setTimeout(ok, 600));
     }
   } catch (e) { alert('ما كدرت أسوي ملف PDF: ' + errText(e)); }
   finally { host.remove(); b.disabled = false; b.textContent = old; }
