@@ -1079,7 +1079,11 @@ $('pickQ').addEventListener('input', () => {
 const nAr = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '').trim();
 function debtHits(c){
   const co = nAr(c.co), cl = nAr(c.cl), generic = /^(واتساب|بيكسلقاف)$/;
-  return debts.filter(d => (cl && nAr(d.cl) === cl) || (co && !generic.test(co) && nAr(d.co) === co));
+  // تطابق تام بالاسم أو الشركة، أو اسم مختصر + شركة مختصرة سوة: «علي شامل / الجهاد nike» = «علي شامل عبدالهادي / الجهاد»
+  const pre = (a, b, min) => { if (!a || !b) return false; if (a === b) return true; const [s1, l1] = a.length <= b.length ? [a, b] : [b, a]; return s1.length >= min && l1.indexOf(s1) === 0; };
+  const two = (t) => String(t || '').trim().split(/\s+/).length >= 2;
+  return debts.filter(d => (cl && nAr(d.cl) === cl) || (co && !generic.test(co) && nAr(d.co) === co)
+    || (cl && co && !generic.test(co) && two(d.cl) && two(c.cl) && pre(nAr(d.cl), cl, 6) && pre(nAr(d.co), co, 4)));
 }
 function oweText(c){
   const hits = dbLoaded ? debtHits(c) : [];
