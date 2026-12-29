@@ -10,12 +10,13 @@ function cancelReceipt_(p) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const out = []; const iso = String(p.iso || ''); const no = String(p.no || '');
-    const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName(LOG_TAB);
+    let lg = logSheet_(logYearOf_(iso)); // سجل سنة الوصل، وإذا ما لكاه نشوف السجلات الثانية
     let li = -1, r = null, U = null;
-    if (lg && lg.getLastRow() > 1 && no) {
-      const rows = lg.getRange(2, 1, lg.getLastRow() - 1, 17).getValues();
+    if (no) for (const sh of [lg].concat(logSheetsAll_().filter(x => x.getParent().getId() !== lg.getParent().getId()))) {
+      if (!sh || sh.getLastRow() < 2) continue;
+      const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 17).getValues();
       li = rows.findIndex(x => String(x[1]) === no && String(x[2]) === iso && String(x[14]).indexOf('ملغي') < 0);
-      if (li >= 0) { r = rows[li]; try { U = JSON.parse(r[16] || '{}'); } catch (e) { U = {}; } }
+      if (li >= 0) { lg = sh; r = rows[li]; try { U = JSON.parse(r[16] || '{}'); } catch (e) { U = {}; } break; }
     }
     // 1) خاص جدا
     const m = U && U.money ? U.money : (p.br && p.row ? (() => { const k = Object.keys(BLOCKS).find(x => BLOCKS[x].short === p.br); const parts = iso.split('-').map(Number); let pm = parts[1], py = parts[0]; if (parts[2] >= 28) { pm++; if (pm > 12) { pm = 1; py++; } }

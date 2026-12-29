@@ -185,7 +185,7 @@ function saveReceipt_(d, role) {
 
     // منع تكرار نفس الوصل (ضغطة حفظ مكررة)
     try {
-      const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName(LOG_TAB);
+      const lg = logSheet_(logYearOf_(d.iso));
       if (lg && lg.getLastRow() > 1) {
         const n = Math.min(40, lg.getLastRow() - 1); const recent = lg.getRange(lg.getLastRow() - n + 1, 1, n, 16).getValues();
         const now = Date.now(); const br = (BLOCKS[d.transfer] || {}).short || '';

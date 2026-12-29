@@ -99,9 +99,7 @@ function cashReport_(p) {
   const fm0 = slipMonthOf_(fmt_(new Date(), 'yyyy-MM-dd'));
   const ym = /^\d{4}-\d{2}$/.test(String(p.ym || '')) ? String(p.ym) : fm0.y + '-' + String(fm0.m).padStart(2, '0');
   const per = attPeriod_(Number(ym.slice(5)), Number(ym.slice(0, 4))); const inM = (d) => d >= per.from && d <= per.to; // شهر 12 = من 28/11 إلى 27/12
-  const lg = SpreadsheetApp.openById(MONEY_ID).getSheetByName('سجل الوصولات'); const n = lg ? lg.getLastRow() - 1 : 0;
-  const rows = n > 0 ? lg.getRange(2, 1, n, 15).getDisplayValues() : [];
-  const times = n > 0 ? lg.getRange(2, 1, n, 1).getValues().map(r => r[0] && typeof r[0].getTime === 'function' ? r[0].getTime() : 0) : []; const at = cashAt_();
+  let rows = [], times = []; logSheetsAll_().forEach(lg => { const n = lg.getLastRow() - 1; if (n < 1) return; rows = rows.concat(lg.getRange(2, 1, n, 15).getDisplayValues()); times = times.concat(lg.getRange(2, 1, n, 1).getValues().map(r => r[0] && typeof r[0].getTime === 'function' ? r[0].getTime() : 0)); }); const at = cashAt_();
   const days = {};
   rows.forEach((r, i) => {
     if (at && times[i] && times[i] <= at) return;
