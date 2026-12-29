@@ -173,6 +173,7 @@ function followEdit_(a, p) {
     if (!cur[0].trim() && !cur[2].trim()) throw new Error('هذا سطر قسم، ما ينحذف');
     if (a === 'followDel') { sh.deleteRow(row); return { deleted: row }; }
     const col = ROW_COLORS[p.color]; if (!col) throw new Error('اختار اللون');
+    if (p.color === 'red') prevBgSave_(cur[0], cur[3], sh.getRange(row, 1).getBackground());
     sh.getRange(row, 1, 1, cols_(sh)).setBackground(col).setFontColor(null).setFontWeight(null);
     try { sh.getRange(row, 1).setNote(''); } catch (e) {}
     return { color: col };
@@ -193,4 +194,19 @@ function expDel_(p) {
     if (n > 0) { const v = sh.getRange(2, 1, n, 11).getValues(); for (let j = v.length - 1; j >= 0; j--) if (String(v[j][6]) === mt.id && String(v[j][7]) === mt.tab.getName() && Number(v[j][8]) === row && String(v[j][2]) === type) sh.deleteRow(j + 2); }
     HS_ = null; return { ok: true };
   } finally { lock.releaseLock(); }
+}
+
+// اللون اللي جان عليه السطر قبل ما يصير أحمر (حتى التعويض يرجعه)
+const isRedBg_ = (b) => ['#ff0000', '#e53935'].indexOf(String(b || '').toLowerCase()) >= 0;
+function prevBgSave_(co, ph, bg) { if (isRedBg_(bg)) return; try { PropertiesService.getScriptProperties().setProperty('pbg_' + String(co).trim() + '|' + String(ph).trim(), String(bg || '#ffffff')); } catch (e) {} }
+function prevBgGet_(co, ph) {
+  const v = PropertiesService.getScriptProperties().getProperty('pbg_' + String(co).trim() + '|' + String(ph).trim());
+  if (v) return v;
+  // ما محفوظ: إذا عليه مديونية بادارة المهام = أصفر، غيرها أبيض
+  try {
+    const ds = SpreadsheetApp.openById(DEBT_ID).getSheetByName(DEBT_TAB), n = (t) => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '');
+    const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+    const owe = ds.getRange(1, 1, ds.getLastRow(), 4).getDisplayValues().some((r, k) => k >= 2 && n(r[0]) && n(r[0]) === n(co) && !/^0+([.,]0+)*\s*\$?$/.test(r[3].trim()));
+    return owe ? COLOR_OWE : COLOR_OK;
+  } catch (e) { return COLOR_OK; }
 }

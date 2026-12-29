@@ -273,7 +273,9 @@ function followComp_(p, who) {
     const row = findFollowRow_(sh, String(p.co || ''), String(p.ph || ''), Number(p.row)); if (!row) throw new Error('ما لكيت العميل بالمتابعة. حدّث الصفحة.');
     const now = new Date(), t0 = new Date(Utilities.formatDate(now, 'Asia/Baghdad', 'yyyy/MM/dd')); const f = followInfo_();
     const inMonth = t0.getFullYear() === f.y && t0.getMonth() + 1 === f.m, day = t0.getDate();
-    sh.getRange(row, 1, 1, cols_(sh) - 1).setBackground(COLOR_OK);
+    // يرجع للون اللي جان عليه قبل الأحمر (إذا مو أحمر يبقى مثل ما هو)
+    const bg0 = sh.getRange(row, 1).getBackground();
+    if (isRedBg_(bg0)) sh.getRange(row, 1, 1, cols_(sh) - 1).setBackground(prevBgGet_(p.co, p.ph)).setFontColor(null).setFontWeight(null);
     const note = 'تعويض ' + n + ' ' + (n > 10 || n < 3 ? 'يوم' : 'أيام') + (reason ? ' (' + reason + ')' : '');
     if (inMonth) { const c = sh.getRange(row, dayCol_(sh, day)); const old = String(c.getDisplayValue() || '').trim(); c.setValue(old ? old + ' \\ ' + note : note); }
     const end = markEnd_(sh, row, day, n, t0);

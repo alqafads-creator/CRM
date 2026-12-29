@@ -1366,7 +1366,8 @@ document.addEventListener('DOMContentLoaded', () => { const w = $('shW'); if (w)
 function redDay(c){
   const days = c.days || [], t = todayD(), upto = (t.m === FM) ? t.d : 31; let r = 0;
   days.forEach((v, k) => { if (String(v).includes(HANDED)) r = Math.max(r, k + 1); });
-  const lr = lastRenew(c);
+  let lr = lastRenew(c); // التعويض يعتبر تجديد: «انتهاء اشتراك» بنفس يوم التعويض أو قبله ما يصبّغ السطر أحمر
+  days.forEach((v, k) => { if (/تعويض/.test(String(v))) lr = Math.max(lr, k + 1); });
   days.forEach((v, k) => { const d = k + 1; if (d <= upto && d > lr && splitNote(v).includes(ENDT)) r = Math.max(r, d); });
   return r;
 }
