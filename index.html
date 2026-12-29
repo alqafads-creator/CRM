@@ -692,7 +692,7 @@ body.fsm{overflow:hidden}
 <div class="rcols" id="arHits"><div class="empty">جاري التحميل…</div></div>
 <button type="button" class="btn ghost" id="rmMore" hidden>عرض المزيد</button>
 <button type="button" class="btn" id="rmPdf" hidden style="align-self:center">📄 حفظ كل وصولات اليوم PDF</button>
-<style>.rcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.rcol{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.rch{padding:12px 14px;color:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rch b{font-size:17px}.rch span{font-size:13px;opacity:.95}.rcl{display:flex;flex-direction:column;padding:8px;gap:8px}.rcc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}.rcc:hover,.rcc:focus-visible{border-color:var(--ink);outline:none}.rcc .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}.rcc .t b{white-space:nowrap}.rcc .co{font-size:13.5px;font-weight:600;color:var(--ink);opacity:.8}.rcc small{color:var(--mute);font-size:12.5px;line-height:1.5}.rcc .rest{color:#A32D2D;font-weight:700;font-size:12.5px}.rce{padding:10px;color:var(--mute);font-size:13px;text-align:center}@media(max-width:900px){.rcols{grid-template-columns:1fr}}</style>
+<style>.rcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.rcol{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.rch{padding:12px 14px;color:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rch b{font-size:17px}.rch span{font-size:13px;opacity:.95}.rcl{display:flex;flex-direction:column;padding:8px;gap:8px}.rcc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}.rcc:hover,.rcc:focus-visible{border-color:var(--ink);outline:none}.rcc .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}.rcc .t b{white-space:nowrap}.rcc .co{font-size:13.5px;font-weight:600;color:var(--ink);opacity:.8}.rcc small{color:var(--mute);font-size:12.5px;line-height:1.5}.rcc .rest{color:#A32D2D;font-weight:700;font-size:12.5px}.rcols.one{grid-template-columns:minmax(0,520px);justify-content:center}.rce{padding:10px;color:var(--mute);font-size:13px;text-align:center}@media(max-width:900px){.rcols{grid-template-columns:1fr}}</style>
 <div class="cf" id="arFile" hidden></div>
 </div>
 <div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arSend" type="button" style="background:var(--card)">إرسال</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
@@ -1323,6 +1323,7 @@ function renderClients(){
   if (so === 'old') list = list.slice().sort((a, b) => (a.last ? a.last.d : 0) - (b.last ? b.last.d : 0));
   renderSheet(list);
 }
+const REC_OK = () => ROLE === 'admin' || (ROLE === 'office' && ['شهد', 'مريم ادارة', 'سبا', 'سلى'].includes(USERNAME)); // وصولات العملاء
 const FBOSS = () => ROLE === 'admin' || ['شهد', 'مريم ادارة'].includes(USERNAME); // شهد ومريم: لوحة المدير بالمتابعة بدون حذف العميل
 const anyDayRole = () => ROLE === 'admin' || ROLE === 'manager' || (ROLE === 'office' && !FLIM);
 function canEditDay(d, c){ const t = todayD(); if (ROF) return false;
@@ -1832,7 +1833,7 @@ async function loadYear(){
 function route(){
   const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att','#archive':'archive'})[location.hash] || 'home';
   const allowR = {manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
-  if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON)) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
+  if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON) && !(r === 'archive' && REC_OK())) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
   if (r !== 'att') attStopAll();
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
   if (r === 'home' && (ROLE === 'admin' || ROLE === 'office')) { if (!clLoaded && mcp) loadClients(); else renderLapsed(); }
@@ -1844,7 +1845,7 @@ function route(){
   if (r === 'clients') requestAnimationFrame(() => { dwFix(); fz1Fix(); });
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
-  if (r === 'archive' && ROLE) { if (ROLE !== 'admin') { location.hash = '#home'; return; } rmGate(); }
+  if (r === 'archive' && ROLE) { if (!REC_OK()) { location.hash = '#home'; return; } rmGate(); }
   if (r === 'salary') salaryGate();
   if (r === 'newcl') { newclGate(); ccLoad(true); if (ROLE === 'admin') cashOpen(); } else cashForget();
   if (r === 'users') usersGate();
@@ -2745,7 +2746,7 @@ function setUnlocked(v){
 function applyRole(){
   const adm = ROLE === 'admin';
   $('toW').style.display = isBoss() ? 'flex' : 'none'; if (isBoss()) $('toFollow').closest('label').hidden = true;
-  $('n-budget').hidden = !adm; $('n-archive').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
+  $('n-budget').hidden = !adm; $('n-archive').hidden = !REC_OK(); $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
   const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
   $('n-myslip').hidden = !(allow && allow.includes('myslip') && USERNAME);
@@ -2803,6 +2804,7 @@ $('pdf').addEventListener('click', () => {
 // ---------- أرشفة الوصولات ----------
 let arT = 0, arCur = null, rmOff = 0, rmReady = false;
 function rmGate(){
+  { const adm = ROLE === 'admin'; ['rmY', 'rmM', 'rmD'].forEach(id => { $(id).closest('label').hidden = !adm; }); if (!adm) $('rmD').value = 'today'; }
   if (!rmReady) { rmReady = true; const c = {y: periodYear(), m: periodMonth()};
     const ys = $('rmY'); for (let y = 2026; y <= c.y; y++) ys.append(new Option(String(y), String(y))); ys.value = String(c.y);
     const ms = $('rmM'); for (let m = 1; m <= 12; m++) ms.append(new Option('شهر ' + m, String(m))); ms.value = String(c.m);
@@ -2818,13 +2820,14 @@ async function rmLoad(reset){
   const box = $('arHits'), isDay = $('rmD').value === 'today';
   if (reset) { rmOff = 0; RM_LIST = []; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'جاري التحميل…'})); }
   try {
+    box.classList.toggle('one', false);
     const prm = isDay ? {day: todayIso()} : {y: Number($('rmY').value), m: Number($('rmM').value)};
     const r = await api('recMonth', Object.assign(prm, {q: $('arQ').value.trim(), off: rmOff, lim: 300}));
     rmOff += r.list.length; RM_LIST = RM_LIST.concat(r.list);
     const sumAll = RM_LIST.reduce((a, x) => a + pnum(x.paid), 0);
     txt($('rmSum'), (isDay ? 'وصولات اليوم ' + todayIso().slice(5).replace('-', '/') : 'شهر ' + $('rmM').value + ' – ' + $('rmY').value) + ' · ' + r.total + ' وصل · الواصل ' + kIQD(sumAll));
     box.textContent = '';
-    RM_BR.forEach(([key, name, col]) => { const L = RM_LIST.filter(x => x.br === key);
+    RM_BR.filter(([key]) => r.scope !== 'mansour' || key === 'منصور').forEach(([key, name, col]) => { const L = RM_LIST.filter(x => x.br === key);
       const c = document.createElement('section'); c.className = 'rcol'; c.setAttribute('aria-label', 'وصولات ' + name);
       const h = document.createElement('div'); h.className = 'rch'; h.style.background = col; const hb = document.createElement('b'); hb.textContent = name;
       const hs = document.createElement('span'); hs.textContent = L.length + ' وصل · ' + kIQD(L.reduce((a, x) => a + pnum(x.paid), 0)); h.append(hb, hs);
@@ -2836,6 +2839,7 @@ async function rmLoad(reset){
         b.append(t); if (co.textContent) b.append(co); b.append(sm); if (pnum(x.rest)) b.append(Object.assign(document.createElement('span'), {className: 'rest', textContent: 'المتبقي ' + kIQD(x.rest)}));
         b.addEventListener('click', () => arShow(Object.assign({transfer: ''}, x))); ls.append(b); });
       c.append(h, ls); box.append(c); });
+    box.classList.toggle('one', r.scope === 'mansour');
     $('rmMore').hidden = !r.more;
     $('rmPdf').hidden = !RM_LIST.length; $('rmPdf').textContent = isDay ? '📄 حفظ كل وصولات اليوم PDF' : '📄 حفظ كل وصولات الشهر PDF';
   } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); }

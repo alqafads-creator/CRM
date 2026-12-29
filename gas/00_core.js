@@ -130,7 +130,10 @@ function doPost(e) {
     if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p, role, who.name) });
     if (a === 'delNote') return out_({ ok: true, result: delNote_(p, fboss_(role, who.name) ? 'admin' : role, who.name) });
-    if (a === 'recMonth') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, recMonth_(p))); }
+    if (a === 'recMonth') { // المدير: كلشي. شهد ومريم: اليوم بس. سبا وسلى: اليوم والمنصور بس
+      const nm = String(who.name || '').trim(), boss = FOLLOW_BOSS.indexOf(nm) >= 0, mans = REC_MANSOUR.indexOf(nm) >= 0;
+      if (role !== 'admin') { if (!(role === 'office' && (boss || mans))) throw new Error('ما عندك صلاحية'); p.day = fmt_(new Date(), 'yyyy-MM-dd'); p.y = 0; p.m = 0; if (mans) p.br = 'منصور'; }
+      return out_(Object.assign({ ok: true, scope: role === 'admin' ? 'all' : (mans ? 'mansour' : 'today') }, recMonth_(p))); }
     if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
     if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
     throw new Error('طلب غير معروف');
@@ -195,6 +198,7 @@ function colors_() {
 const FOLLOW_LIMIT = { 'سبا': { ro: true }, 'سلى': { sec: 'الاستوديو', anyDay: true } };
 // شهد ومريم: نفس صلاحية المدير بالمتابعة، إلا حذف العميل
 const FOLLOW_BOSS = ['شهد', 'مريم ادارة'];
+const REC_MANSOUR = ['سبا', 'سلى']; // وصولات العملاء: المنصور بس
 const fboss_ = (role, name) => role === 'admin' || FOLLOW_BOSS.indexOf(String(name || '').trim()) >= 0;
 function secOfRow_(sh, row) {
   const first = lay_(sh).first, v = sh.getRange(first, 1, Math.max(1, row - first + 1), 5).getDisplayValues();

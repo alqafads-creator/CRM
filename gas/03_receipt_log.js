@@ -78,6 +78,7 @@ function recMonth_(p) {
     const r = v[i]; let iso = String(r[2] || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) && r[0] instanceof Date) iso = fmt_(r[0], 'yyyy-MM-dd');
     const a = iso.split('-').map(Number); if (a.length !== 3) continue; let fy = a[0], fm = a[1]; if (a[2] >= 28) { fm++; if (fm > 12) { fm = 1; fy++; } }
     if (day ? iso !== day : (fy !== y || fm !== m)) continue;
+    if (p.br && String(r[3]).trim() !== p.br) continue;
     if (q && !([r[1], r[4], r[5], r[6], r[13]].join(' ').indexOf(q) >= 0 || (qp.length >= 4 && normPh_(r[6]).indexOf(qp) >= 0))) continue;
     let items = []; try { items = JSON.parse(r[8] || '[]'); } catch (e) {}
     out.push({ no: String(r[1]), date: a[1] + '/' + a[2] + '/' + a[0], time: r[0] instanceof Date ? fmt_(r[0], 'HH:mm') : '', br: String(r[3]), cl: String(r[4]), co: String(r[5]), ph: String(r[6]), work: String(r[7]), items: items,
