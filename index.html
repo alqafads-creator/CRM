@@ -2804,7 +2804,7 @@ $('pdf').addEventListener('click', () => {
 // ---------- أرشفة الوصولات ----------
 let arT = 0, arCur = null, rmOff = 0, rmReady = false;
 function rmGate(){
-  { const adm = ROLE === 'admin'; ['rmY', 'rmM', 'rmD'].forEach(id => { $(id).closest('label').hidden = !adm; }); if (!adm) $('rmD').value = 'today'; }
+  { const adm = ROLE === 'admin'; ['rmY', 'rmM', 'rmD', 'arQ'].forEach(id => { $(id).closest('label').hidden = !adm; }); if (!adm) $('arQ').value = ''; if (!adm) $('rmD').value = 'today'; }
   if (!rmReady) { rmReady = true; const c = {y: periodYear(), m: periodMonth()};
     const ys = $('rmY'); for (let y = 2026; y <= c.y; y++) ys.append(new Option(String(y), String(y))); ys.value = String(c.y);
     const ms = $('rmM'); for (let m = 1; m <= 12; m++) ms.append(new Option('شهر ' + m, String(m))); ms.value = String(c.m);
@@ -2825,18 +2825,19 @@ async function rmLoad(reset){
     const r = await api('recMonth', Object.assign(prm, {q: $('arQ').value.trim(), off: rmOff, lim: 300}));
     rmOff += r.list.length; RM_LIST = RM_LIST.concat(r.list);
     const sumAll = RM_LIST.reduce((a, x) => a + pnum(x.paid), 0);
-    txt($('rmSum'), (isDay ? 'وصولات اليوم ' + todayIso().slice(5).replace('-', '/') : 'شهر ' + $('rmM').value + ' – ' + $('rmY').value) + ' · ' + r.total + ' وصل · الواصل ' + kIQD(sumAll));
+    const showAmt = ROLE === 'admin'; // المبالغ بالقوائم للمدير بس
+    txt($('rmSum'), (isDay ? 'وصولات اليوم ' + todayIso().slice(5).replace('-', '/') : 'شهر ' + $('rmM').value + ' – ' + $('rmY').value) + ' · ' + r.total + ' وصل' + (showAmt ? ' · الواصل ' + kIQD(sumAll) : ''));
     box.textContent = '';
     RM_BR.filter(([key]) => r.scope !== 'mansour' || key === 'منصور').forEach(([key, name, col]) => { const L = RM_LIST.filter(x => x.br === key);
       const c = document.createElement('section'); c.className = 'rcol'; c.setAttribute('aria-label', 'وصولات ' + name);
       const h = document.createElement('div'); h.className = 'rch'; h.style.background = col; const hb = document.createElement('b'); hb.textContent = name;
-      const hs = document.createElement('span'); hs.textContent = L.length + ' وصل · ' + kIQD(L.reduce((a, x) => a + pnum(x.paid), 0)); h.append(hb, hs);
+      const hs = document.createElement('span'); hs.textContent = L.length + ' وصل' + (showAmt ? ' · ' + kIQD(L.reduce((a, x) => a + pnum(x.paid), 0)) : ''); h.append(hb, hs);
       const ls = document.createElement('div'); ls.className = 'rcl';
       if (!L.length) ls.append(Object.assign(document.createElement('div'), {className: 'rce', textContent: 'ماكو وصولات'}));
       L.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rcc';
-        const t = document.createElement('span'); t.className = 't'; const nm = document.createElement('span'); nm.textContent = x.cl || x.co || '—'; const am = document.createElement('b'); am.textContent = kIQD(x.paid); t.append(nm, am);
+        const t = document.createElement('span'); t.className = 't'; const nm = document.createElement('span'); nm.textContent = x.cl || x.co || '—'; const am = document.createElement('b'); am.textContent = showAmt ? kIQD(x.paid) : ''; t.append(nm, am);
         const co = document.createElement('span'); co.className = 'co'; co.textContent = x.cl && x.co ? x.co : ''; const sm = document.createElement('small'); sm.textContent = [isDay ? x.time : x.date, x.staff, x.work, x.no ? 'وصل ' + x.no : '', x.kind].filter(Boolean).join(' · ');
-        b.append(t); if (co.textContent) b.append(co); b.append(sm); if (pnum(x.rest)) b.append(Object.assign(document.createElement('span'), {className: 'rest', textContent: 'المتبقي ' + kIQD(x.rest)}));
+        b.append(t); if (co.textContent) b.append(co); b.append(sm); if (showAmt && pnum(x.rest)) b.append(Object.assign(document.createElement('span'), {className: 'rest', textContent: 'المتبقي ' + kIQD(x.rest)}));
         b.addEventListener('click', () => arShow(Object.assign({transfer: ''}, x))); ls.append(b); });
       c.append(h, ls); box.append(c); });
     box.classList.toggle('one', r.scope === 'mansour');
