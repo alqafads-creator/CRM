@@ -220,6 +220,7 @@ button,input,select{font:inherit;color:inherit}
 .sh tr.sec td{background:#1F4E9E;font-weight:700;color:#fff;font-size:14px;padding:7px 0;max-width:none;overflow:visible}
 .sh .secName{position:sticky;right:0;display:inline-block;text-align:center;width:var(--shw,900px)}
 .sh td.d{min-width:90px;max-width:160px}
+.sh td.wk,.sh th.wk{min-width:300px;max-width:480px}
 .sh.meas td.d,.sh.meas th.dh{max-width:none}
 .sh.eqd td.d,.sh.eqd th.dh{width:var(--dw);min-width:var(--dw);max-width:var(--dw);white-space:normal;text-overflow:clip;word-break:break-word}.sh td.today,.sh th.today{outline:2px solid #B3202A;outline-offset:-2px}
 .sh td.ed{cursor:pointer}.sh td.ed:hover{box-shadow:inset 0 0 0 2px #2B2137}
@@ -1377,7 +1378,7 @@ function renderSheet(list){
   const hd = T.createTHead().insertRow();
   { const th = document.createElement('th'); th.className = 'rn'; th.textContent = '#'; hd.append(th); } // رقم السطر بالشيت
   const cols = ['اسم الشركة', 'اسم العميل', 'التحويل', 'رقم العميل', 'نوع العمل', 'التاريخ', 'الموظفة'].concat(FL.idc ? ['تأكيد الهوية'] : []);
-  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (i < 2) th.className = i ? 'fz1' : 'c0'; hd.append(th); });
+  cols.forEach((n, i) => { const th = document.createElement('th'); th.textContent = n; if (i < 2) th.className = i ? 'fz1' : 'c0'; if (n === 'نوع العمل') th.className = 'wk'; hd.append(th); });
   for (let d = 1; d <= 31; d++) { const th = document.createElement('th'); th.textContent = FM + '-' + d; th.className = 'dh' + (t.m === FM && d === t.d ? ' today' : ''); hd.append(th); }
   const th = document.createElement('th'); th.textContent = 'الانتهاء'; hd.append(th);
   const body = T.createTBody(); let sec = null;
@@ -1396,7 +1397,7 @@ function renderSheet(list){
     { const n = r.insertCell(); n.className = 'rn'; n.textContent = c.row; n.title = 'اضغط حتى تظلل السطر'; if (shSel === c.row) r.classList.add('hl');
       n.addEventListener('click', () => { const on = !r.classList.contains('hl'); T.querySelectorAll('tr.hl').forEach(x => x.classList.remove('hl')); if (on) r.classList.add('hl'); shSel = on ? c.row : 0; }); }
     [c.co, c.cl, c.br0 || c.br, c.ph ? '0' + c.ph.replace(/^0/, '') : '', c.work, c.date, c.staff].concat(FL.idc ? [c.idc] : []).forEach((v, i) => {
-      const td = r.insertCell(); td.textContent = v || ''; td.title = v || '';
+      const td = r.insertCell(); td.textContent = v || ''; td.title = v || ''; if (i === 4) td.classList.add('wk');
       if (!i) { td.className = 'c0' + (ROLE === 'office' && !FBOSS() ? '' : ' ed'); td.style.background = bg; if (ROLE !== 'office' || FBOSS()) td.addEventListener('click', () => openClient(c)); if (c.ph) td.prepend(ptBtn(c)); }
       if (i === 1) { td.className = 'fz1'; td.style.background = bg; }
       if (i === 3 && ROLE === 'office' && !FLIM) { td.className = 'ed'; td.title = 'اضغط حتى تعدل الرقم'; td.addEventListener('click', () => editPhone(td, c)); }
