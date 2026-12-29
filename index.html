@@ -687,10 +687,12 @@ body.fsm{overflow:hidden}
 </style>
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">وصولات العملاء</h1><p>كل وصل انسوى بالبرنامج – اختار الشهر واضغط الوصل حتى تشوفه وتطبعه</p></div></div>
-<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label class="f" style="min-width:110px">السنة<select class="in" id="rmY"></select></label><label class="f" style="min-width:130px">الشهر<select class="in" id="rmM"></select></label><label class="f" style="flex:1;min-width:200px">بحث<input class="in" id="arQ" type="search" placeholder="اسم العميل، الشركة، الرقم، رقم الوصل أو الموظفة"></label></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label class="f" style="min-width:110px">السنة<select class="in" id="rmY"></select></label><label class="f" style="min-width:130px">الشهر<select class="in" id="rmM"></select></label><label class="f" style="min-width:140px">العرض<select class="in" id="rmD"><option value="today">اليوم فقط</option><option value="month">كل الشهر</option></select></label><label class="f" style="flex:1;min-width:200px">بحث<input class="in" id="arQ" type="search" placeholder="اسم العميل، الشركة، الرقم، رقم الوصل أو الموظفة"></label></div>
 <p id="rmSum" class="muted" style="margin:0;font-size:14px;color:var(--mute)" aria-live="polite"></p>
-<div class="dl rl" id="arHits"><div class="empty">جاري التحميل…</div></div>
+<div class="rcols" id="arHits"><div class="empty">جاري التحميل…</div></div>
 <button type="button" class="btn ghost" id="rmMore" hidden>عرض المزيد</button>
+<button type="button" class="btn" id="rmPdf" hidden style="align-self:center">📄 حفظ كل وصولات اليوم PDF</button>
+<style>.rcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}.rcol{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.rch{padding:12px 14px;color:#fff;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rch b{font-size:17px}.rch span{font-size:13px;opacity:.95}.rcl{display:flex;flex-direction:column;padding:8px;gap:8px}.rcc{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--field)}.rcc:hover,.rcc:focus-visible{border-color:var(--ink);outline:none}.rcc .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}.rcc .t b{white-space:nowrap}.rcc small{color:var(--mute);font-size:12.5px;line-height:1.5}.rcc .rest{color:#A32D2D;font-weight:700;font-size:12.5px}.rce{padding:10px;color:var(--mute);font-size:13px;text-align:center}@media(max-width:900px){.rcols{grid-template-columns:1fr}}</style>
 <div class="cf" id="arFile" hidden></div>
 </div>
 <div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arSend" type="button" style="background:var(--card)">إرسال</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
@@ -2804,25 +2806,59 @@ function rmGate(){
   if (!rmReady) { rmReady = true; const c = {y: periodYear(), m: periodMonth()};
     const ys = $('rmY'); for (let y = 2026; y <= c.y; y++) ys.append(new Option(String(y), String(y))); ys.value = String(c.y);
     const ms = $('rmM'); for (let m = 1; m <= 12; m++) ms.append(new Option('شهر ' + m, String(m))); ms.value = String(c.m);
-    $('rmY').addEventListener('input', () => rmLoad(true)); $('rmM').addEventListener('input', () => rmLoad(true)); $('rmMore').addEventListener('click', () => rmLoad(false)); }
+    $('rmY').addEventListener('input', () => { $('rmD').value = 'month'; rmLoad(true); }); $('rmM').addEventListener('input', () => { $('rmD').value = 'month'; rmLoad(true); });
+    $('rmD').addEventListener('input', () => rmLoad(true)); $('rmMore').addEventListener('click', () => rmLoad(false)); $('rmPdf').addEventListener('click', rmPdfAll); }
   rmLoad(true);
 }
 $('arQ').addEventListener('input', () => { clearTimeout(arT); arT = setTimeout(() => rmLoad(true), 350); });
+const RM_BR = [['زيونة', 'زيونة', '#B05E2D'], ['منصور', 'المنصور', '#5B7BD5'], ['اونلاين', 'اونلاين', '#2FA57A']];
+let RM_LIST = [];
+const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 async function rmLoad(reset){
-  const box = $('arHits'); if (reset) { rmOff = 0; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'جاري التحميل…'})); }
+  const box = $('arHits'), isDay = $('rmD').value === 'today';
+  if (reset) { rmOff = 0; RM_LIST = []; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'جاري التحميل…'})); }
   try {
-    const r = await api('recMonth', {y: Number($('rmY').value), m: Number($('rmM').value), q: $('arQ').value.trim(), off: rmOff});
-    if (reset) box.textContent = ''; rmOff += r.list.length;
-    txt($('rmSum'), r.total ? r.total + ' وصل بشهر ' + $('rmM').value + ' – ' + $('rmY').value : '');
-    if (!r.total) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو وصولات بهالشهر' + ($('arQ').value.trim() ? ' تطابق البحث.' : '.')}));
-    r.list.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow';
-      const a = document.createElement('span'); a.textContent = x.date; a.style.color = 'var(--mute)';
-      const n = document.createElement('span'); n.textContent = (x.co || x.cl || '—') + (x.co && x.cl ? ' · ' + x.cl : ''); n.style.fontWeight = '700';
-      const m = document.createElement('b'); m.textContent = kIQD(x.total);
-      const sm = document.createElement('small'); sm.textContent = [x.no ? 'وصل ' + x.no : '', x.br, x.staff, x.work, 'الواصل ' + kIQD(x.paid), pnum(x.rest) ? 'المتبقي ' + kIQD(x.rest) : '', x.kind].filter(Boolean).join(' · ');
-      b.append(a, n, m, sm); b.addEventListener('click', () => arShow(Object.assign({transfer: ''}, x))); box.append(b); });
+    const prm = isDay ? {day: todayIso()} : {y: Number($('rmY').value), m: Number($('rmM').value)};
+    const r = await api('recMonth', Object.assign(prm, {q: $('arQ').value.trim(), off: rmOff, lim: 300}));
+    rmOff += r.list.length; RM_LIST = RM_LIST.concat(r.list);
+    const sumAll = RM_LIST.reduce((a, x) => a + pnum(x.paid), 0);
+    txt($('rmSum'), (isDay ? 'وصولات اليوم ' + todayIso().slice(5).replace('-', '/') : 'شهر ' + $('rmM').value + ' – ' + $('rmY').value) + ' · ' + r.total + ' وصل · الواصل ' + kIQD(sumAll));
+    box.textContent = '';
+    RM_BR.forEach(([key, name, col]) => { const L = RM_LIST.filter(x => x.br === key);
+      const c = document.createElement('section'); c.className = 'rcol'; c.setAttribute('aria-label', 'وصولات ' + name);
+      const h = document.createElement('div'); h.className = 'rch'; h.style.background = col; const hb = document.createElement('b'); hb.textContent = name;
+      const hs = document.createElement('span'); hs.textContent = L.length + ' وصل · ' + kIQD(L.reduce((a, x) => a + pnum(x.paid), 0)); h.append(hb, hs);
+      const ls = document.createElement('div'); ls.className = 'rcl';
+      if (!L.length) ls.append(Object.assign(document.createElement('div'), {className: 'rce', textContent: 'ماكو وصولات'}));
+      L.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rcc';
+        const t = document.createElement('span'); t.className = 't'; const nm = document.createElement('span'); nm.textContent = x.co || x.cl || '—'; const am = document.createElement('b'); am.textContent = kIQD(x.paid); t.append(nm, am);
+        const sm = document.createElement('small'); sm.textContent = [isDay ? x.time : x.date, x.cl && x.co ? x.cl : '', x.staff, x.work, x.no ? 'وصل ' + x.no : '', x.kind].filter(Boolean).join(' · ');
+        b.append(t, sm); if (pnum(x.rest)) b.append(Object.assign(document.createElement('span'), {className: 'rest', textContent: 'المتبقي ' + kIQD(x.rest)}));
+        b.addEventListener('click', () => arShow(Object.assign({transfer: ''}, x))); ls.append(b); });
+      c.append(h, ls); box.append(c); });
     $('rmMore').hidden = !r.more;
+    $('rmPdf').hidden = !RM_LIST.length; $('rmPdf').textContent = isDay ? '📄 حفظ كل وصولات اليوم PDF' : '📄 حفظ كل وصولات الشهر PDF';
   } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); }
+}
+async function rmPdfAll(){
+  const b = $('rmPdf'); if (b.disabled) return; const isDay = $('rmD').value === 'today';
+  const list = RM_BR.flatMap(([key]) => RM_LIST.filter(x => x.br === key)); if (!list.length) return;
+  const old = b.textContent; b.disabled = true;
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:600px;background:#fff'; document.body.append(host);
+  try {
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'});
+    for (let i = 0; i < list.length; i++) {
+      b.textContent = 'جاري التجهيز ' + (i + 1) + ' من ' + list.length + '…';
+      host.textContent = ''; const pp = paperFor(Object.assign({transfer: ''}, list[i])); host.append(pp);
+      const cv = await window.html2canvas(pp, {scale: 2, backgroundColor: '#ffffff', useCORS: true});
+      if (i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
+    }
+    pdf.save('وصولات ' + (isDay ? todayIso() : $('rmY').value + '-' + String($('rmM').value).padStart(2, '0')) + '.pdf');
+  } catch (e) { alert('ما كدرت أسوي ملف PDF: ' + errText(e)); }
+  finally { host.remove(); b.disabled = false; b.textContent = old; }
 }
 const kIQD = (v) => { const n = pnum(v); return n.toLocaleString('en-US') + ' د.ع'; };
 async function arOpen(id){
@@ -2846,8 +2882,9 @@ async function arOpen(id){
   } catch (e) { f.textContent = ''; f.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 let arRec = null;
-function arShow(r){
-  arRec = r; const src = document.querySelector('#v-receipt .paper'); const pp = src.cloneNode(true);
+function arShow(r){ arRec = r; const pp = paperFor(r); $('archPaper').textContent = ''; $('archPaper').append(pp); $('arOv').hidden = false; }
+function paperFor(r){
+  const src = document.querySelector('#v-receipt .paper'); const pp = src.cloneNode(true);
   const q = (id) => pp.querySelector('#' + id);
   q('pClient').textContent = r.cl || '……………'; q('pCompany').textContent = r.co || '……………';
   q('pDate').textContent = r.date; q('pNo').textContent = r.no; q('pStaff').textContent = r.staff;
@@ -2857,7 +2894,7 @@ function arShow(r){
   for (let i = 0; i < 8; i++) { const it = its[i] || {}; const row = document.createElement('div'); row.className = 'tr';
     [i + 1, it.work || '', num(it.qty) ? days(num(it.qty)) : '', it.price ? Number(it.price).toLocaleString('en-US') : ''].forEach(v => { const sp = document.createElement('span'); sp.textContent = v; row.append(sp); }); rows.append(row); }
   pp.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
-  $('archPaper').textContent = ''; $('archPaper').append(pp); $('arOv').hidden = false;
+  return pp;
 }
 document.body.append($('arOv'));
 $('arClose').addEventListener('click', () => { $('arOv').hidden = true; });
