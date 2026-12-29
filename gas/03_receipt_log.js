@@ -53,3 +53,21 @@ function receiptsDay_(p) {
   return out;
 }
 
+
+// ---- وصولات العملاء (للمدير): من «سجل الوصولات»، حسب الشهر المالي (28→27) + بحث، 50 بالمرة ----
+function recMonth_(p) {
+  const y = Number(p.y), m = Number(p.m); if (!y || !m) throw new Error('اختار السنة والشهر');
+  const q = String(p.q || '').trim(), qp = normPh_(q), off = Math.max(0, Number(p.off) || 0);
+  const sh = logSheet_(), n = sh.getLastRow() - 1; if (n < 1) return { list: [], total: 0, more: false };
+  const v = sh.getRange(2, 1, n, 16).getValues(), out = [];
+  for (let i = v.length - 1; i >= 0; i--) {
+    const r = v[i]; let iso = String(r[2] || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) && r[0] instanceof Date) iso = fmt_(r[0], 'yyyy-MM-dd');
+    const a = iso.split('-').map(Number); if (a.length !== 3) continue; let fy = a[0], fm = a[1]; if (a[2] >= 28) { fm++; if (fm > 12) { fm = 1; fy++; } }
+    if (fy !== y || fm !== m) continue;
+    if (q && !([r[1], r[4], r[5], r[6], r[13]].join(' ').indexOf(q) >= 0 || (qp.length >= 4 && normPh_(r[6]).indexOf(qp) >= 0))) continue;
+    let items = []; try { items = JSON.parse(r[8] || '[]'); } catch (e) {}
+    out.push({ no: String(r[1]), date: a[1] + '/' + a[2] + '/' + a[0], br: String(r[3]), cl: String(r[4]), co: String(r[5]), ph: String(r[6]), work: String(r[7]), items: items,
+      total: Number(r[9]) || 0, disc: Number(r[10]) || 0, paid: Number(r[11]) || 0, rest: Number(r[12]) || 0, staff: String(r[13]), kind: String(r[14]), note: String(r[15]) });
+  }
+  return { list: out.slice(off, off + 50), total: out.length, more: out.length > off + 50 };
+}

@@ -130,6 +130,7 @@ function doPost(e) {
     if (a === 'salaryAdd') { need_(role, 'admin'); return out_({ ok: true, result: salaryAdd_(p) }); }
     if (a === 'saveNote') return out_({ ok: true, result: saveNote_(p, role, who.name) });
     if (a === 'delNote') return out_({ ok: true, result: delNote_(p, fboss_(role, who.name) ? 'admin' : role, who.name) });
+    if (a === 'recMonth') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, recMonth_(p))); }
     if (a === 'archiveSearch') return out_({ ok: true, clients: archiveSearch_(p.q) });
     if (a === 'archiveClient') return out_({ ok: true, file: archiveClient_(p.id) });
     throw new Error('طلب غير معروف');

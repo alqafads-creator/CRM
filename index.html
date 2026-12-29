@@ -104,6 +104,7 @@ button,input,select{font:inherit;color:inherit}
 <a href="#myslip" id="n-myslip" hidden><i class="nsq" style="background:#0F6E56" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3v5h5"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6M9 17h6"/></svg></i>شريط راتبي</a>
 <a href="#att" id="n-att" hidden><i class="nsq" style="background:#D4537E" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></i>بصمة الحضور</a>
 <a href="#salary" id="n-salary" hidden><i class="nsq" style="background:#639922" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 8V5a1 1 0 0 0-1-1H6a2 2 0 0 0 0 4h12a1 1 0 0 1 1 1v3m0 4v3a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V6"/><path d="M20 12v4h-4a2 2 0 0 1 0-4z"/></svg></i>أشرطة الرواتب</a>
+<a href="#archive" id="n-archive"><i class="nsq" style="background:#8C4A22" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 3v5h5M9 12h8M9 16h8"/></svg></i>وصولات العملاء</a>
 <a href="#budget" id="n-budget"><i class="nsq" style="background:#185FA5" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 13h5v7H3zM9.5 4h5v16h-5zM16 9h5v11h-5z"/></svg></i>ميزانية الشركة</a>
 <a href="#newcl" id="n-newcl" hidden><i class="nsq" style="background:#993556" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><path d="M9 14l2 2 4-4"/></svg></i>جرد اليوم</a>
 <a href="#users" id="n-users" hidden><i class="nsq" style="background:#878787" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></i>الإعدادات</a>
@@ -685,9 +686,11 @@ body.fsm{overflow:hidden}
 @media print{body.parch .shell,body.parch .login{display:none!important}body.parch .aov{position:static;background:none;padding:0}body.parch .aov .bar2{display:none!important}body.parch #archPaper .paper{max-width:none;width:210mm;height:297mm;box-shadow:none;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 <div class="cl">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">أرشفة الوصولات</h1><p>ملف لكل عميل، ويا كل وصولاته</p></div></div>
-<label class="f">ابحث عن عميل<input class="in" id="arQ" type="search" placeholder="اسم الشركة، العميل أو الرقم"></label>
-<div class="dl" id="arHits"><div class="empty">اكتب اسم أو رقم حتى تبحث.</div></div>
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">وصولات العملاء</h1><p>كل وصل انسوى بالبرنامج – اختار الشهر واضغط الوصل حتى تشوفه وتطبعه</p></div></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label class="f" style="min-width:110px">السنة<select class="in" id="rmY"></select></label><label class="f" style="min-width:130px">الشهر<select class="in" id="rmM"></select></label><label class="f" style="flex:1;min-width:200px">بحث<input class="in" id="arQ" type="search" placeholder="اسم العميل، الشركة، الرقم، رقم الوصل أو الموظفة"></label></div>
+<p id="rmSum" class="muted" style="margin:0;font-size:14px;color:var(--mute)" aria-live="polite"></p>
+<div class="dl rl" id="arHits"><div class="empty">جاري التحميل…</div></div>
+<button type="button" class="btn ghost" id="rmMore" hidden>عرض المزيد</button>
 <div class="cf" id="arFile" hidden></div>
 </div>
 <div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arSend" type="button" style="background:var(--card)">إرسال</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
@@ -788,10 +791,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <label class="chk" style="margin:0"><input type="checkbox" id="toFol" checked>شيت المتابعة</label>
 <label class="chk" style="margin:0"><input type="checkbox" id="toDebt" checked>ادارة المهام</label></fieldset>
 <div style="display:flex;flex-wrap:wrap;gap:10px">
-<button class="btn" id="save" type="submit">حفظ الوصل بالشيتات</button>
+<button class="btn" id="save" type="submit" hidden>حفظ الوصل بالشيتات</button>
 <button class="btn ghost" id="pdf" type="button" hidden>حفظ PDF</button>
-<button class="btn ghost" id="send" type="button">حفظ PDF وإرسال</button>
-<button class="btn ghost" id="print" type="button">طباعة</button>
+<button class="btn ghost" id="send" type="button" hidden>حفظ PDF وإرسال</button>
+<button class="btn" id="print" type="button">🖨 طباعة</button>
 <button class="btn ghost" id="reset" type="button">وصل جديد</button>
 </div>
 <div class="msg" id="msg" role="status"></div>
@@ -1159,9 +1162,10 @@ $('f').addEventListener('submit', async (ev) => {
     savedOnce = true; ['toMoney', 'toFol', 'toDebt'].forEach(id => { $(id).checked = true; });
     showMsg('ok', 'انحفظ الوصل:\n' + (done.length ? done.join('\n') : 'بسجل الوصولات بس'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();
+    setTimeout(() => window.print(), 250); // طباعة: الحفظ صار، هسة تنفتح الطباعة
   } catch (e) {
     showMsg('err', (done.length ? 'انحفظ: ' + done.join('، ') + '. بس ' : '') + errText(e));
-  } finally { busy = false; $('save').disabled = savedOnce; $('save').textContent = savedOnce ? 'انحفظ ✓' : 'حفظ الوصل بالشيتات'; }
+  } finally { busy = false; $('save').disabled = savedOnce; $('save').textContent = savedOnce ? 'انحفظ ✓' : 'حفظ الوصل بالشيتات'; $('print').disabled = false; $('print').textContent = '🖨 طباعة'; }
 });
 
 
@@ -1825,13 +1829,13 @@ async function loadYear(){
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
 function route(){
-  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att'})[location.hash] || 'home';
+  const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att','#archive':'archive'})[location.hash] || 'home';
   const allowR = {manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON)) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
   if (r !== 'att') attStopAll();
   const welcome = r === 'home' && ROLE && ROLE !== 'admin'; $('v-welcome').hidden = !welcome; if (welcome) renderWelcome();
   if (r === 'home' && (ROLE === 'admin' || ROLE === 'office')) { if (!clLoaded && mcp) loadClients(); else renderLapsed(); }
-  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+  ['home','receipt','clients','debts','budget','salary','newcl','users','myslip','att','archive'].forEach(v => { $('v-' + v).hidden = r !== v || (v === 'home' && welcome); const n = $('n-' + v); if (r === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (r === 'clients' && !clLoaded && mcp) loadClients();
   if ((r === 'clients' || r === 'receipt') && clLoaded && clients.length && !clColorsReady && !clColorsBusy) loadColors();
   if (r === 'clients' && clNeedRender) setTimeout(renderClients, 0);
@@ -1839,6 +1843,7 @@ function route(){
   if (r === 'clients') requestAnimationFrame(() => { dwFix(); fz1Fix(); });
   if (r === 'debts' && !dbLoaded && mcp) loadDebts();
   if (r === 'budget') budgetGate();
+  if (r === 'archive' && ROLE) { if (ROLE !== 'admin') { location.hash = '#home'; return; } rmGate(); }
   if (r === 'salary') salaryGate();
   if (r === 'newcl') { newclGate(); ccLoad(true); if (ROLE === 'admin') cashOpen(); } else cashForget();
   if (r === 'users') usersGate();
@@ -2739,7 +2744,7 @@ function setUnlocked(v){
 function applyRole(){
   const adm = ROLE === 'admin';
   $('toW').style.display = isBoss() ? 'flex' : 'none'; if (isBoss()) $('toFollow').closest('label').hidden = true;
-  $('n-budget').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
+  $('n-budget').hidden = !adm; $('n-archive').hidden = !adm; $('n-salary').hidden = !adm; $('n-newcl').hidden = !adm; $('n-users').hidden = !adm;
   const allow = {admin: null, manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   ['home', 'receipt', 'clients', 'debts'].forEach(k => { $('n-' + k).hidden = !!allow && !allow.includes(k); });
   $('n-myslip').hidden = !(allow && allow.includes('myslip') && USERNAME);
@@ -2772,7 +2777,7 @@ $('loginF').addEventListener('submit', async (ev) => {
 });
 $('logout').addEventListener('click', (e) => { e.preventDefault(); try { sessionStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
 window.addEventListener('hashchange', route); route();
-$('print').addEventListener('click', () => window.print());
+$('print').addEventListener('click', () => { if (savedOnce) return window.print(); if (busy) return; $('print').disabled = true; $('print').textContent = 'جاري الحفظ…'; $('f').requestSubmit(); setTimeout(() => { if (!busy) { $('print').disabled = false; $('print').textContent = '🖨 طباعة'; } }, 400); });
 const loadJs = (src) => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
 async function makePdf(b, paper, fname, asBlob){
   if (b.disabled) return; b.disabled = true; b.textContent = 'جاري التجهيز…';
@@ -2795,22 +2800,30 @@ $('pdf').addEventListener('click', () => {
   makePdf($('pdf'), document.querySelector('#v-receipt .paper'), pdfName($('client').value, $('company').value, $('transfer').value));
 });
 // ---------- أرشفة الوصولات ----------
-let arT = 0, arCur = null;
-$('arQ').addEventListener('input', () => { clearTimeout(arT); arT = setTimeout(arSearch, 350); });
-async function arSearch(){
-  const q = $('arQ').value.trim(), box = $('arHits'); box.textContent = '';
-  if (!q) { box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'اكتب اسم أو رقم حتى تبحث.'})); return; }
-  box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'جاري البحث…'}));
+let arT = 0, arCur = null, rmOff = 0, rmReady = false;
+function rmGate(){
+  if (!rmReady) { rmReady = true; const c = {y: periodYear(), m: periodMonth()};
+    const ys = $('rmY'); for (let y = 2026; y <= c.y; y++) ys.append(new Option(String(y), String(y))); ys.value = String(c.y);
+    const ms = $('rmM'); for (let m = 1; m <= 12; m++) ms.append(new Option('شهر ' + m, String(m))); ms.value = String(c.m);
+    $('rmY').addEventListener('input', () => rmLoad(true)); $('rmM').addEventListener('input', () => rmLoad(true)); $('rmMore').addEventListener('click', () => rmLoad(false)); }
+  rmLoad(true);
+}
+$('arQ').addEventListener('input', () => { clearTimeout(arT); arT = setTimeout(() => rmLoad(true), 350); });
+async function rmLoad(reset){
+  const box = $('arHits'); if (reset) { rmOff = 0; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'جاري التحميل…'})); }
   try {
-    const list = (await api('archiveSearch', {q})).clients || []; box.textContent = '';
-    if (!list.length) box.append(Object.assign(document.createElement('div'), {className:'empty', textContent:'ما لكيت عميل بالأرشيف. الأرشيف يبدي من أول وصل ينحفظ بعد تشغيله.'}));
-    list.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow';
-      const a = document.createElement('span'); a.textContent = c.id; a.style.color = 'var(--mute)';
-      const n = document.createElement('b'); n.style.whiteSpace = 'normal'; n.textContent = c.co || c.cl;
-      const k = document.createElement('span'); k.className = 'tag'; k.textContent = c.n + ' وصل'; k.setAttribute('style', 'background:var(--field)');
-      const sm = document.createElement('small'); sm.textContent = [c.cl, c.ph, c.br, 'آخر وصل ' + c.last].filter(Boolean).join(' · ');
-      b.append(a, n, k, sm); b.addEventListener('click', () => arOpen(c.id)); box.append(b); });
-  } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
+    const r = await api('recMonth', {y: Number($('rmY').value), m: Number($('rmM').value), q: $('arQ').value.trim(), off: rmOff});
+    if (reset) box.textContent = ''; rmOff += r.list.length;
+    txt($('rmSum'), r.total ? r.total + ' وصل بشهر ' + $('rmM').value + ' – ' + $('rmY').value : '');
+    if (!r.total) box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو وصولات بهالشهر' + ($('arQ').value.trim() ? ' تطابق البحث.' : '.')}));
+    r.list.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'rrow';
+      const a = document.createElement('span'); a.textContent = x.date; a.style.color = 'var(--mute)';
+      const n = document.createElement('span'); n.textContent = (x.co || x.cl || '—') + (x.co && x.cl ? ' · ' + x.cl : ''); n.style.fontWeight = '700';
+      const m = document.createElement('b'); m.textContent = kIQD(x.total);
+      const sm = document.createElement('small'); sm.textContent = [x.no ? 'وصل ' + x.no : '', x.br, x.staff, x.work, 'الواصل ' + kIQD(x.paid), pnum(x.rest) ? 'المتبقي ' + kIQD(x.rest) : '', x.kind].filter(Boolean).join(' · ');
+      b.append(a, n, m, sm); b.addEventListener('click', () => arShow(Object.assign({transfer: ''}, x))); box.append(b); });
+    $('rmMore').hidden = !r.more;
+  } catch (e) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); }
 }
 const kIQD = (v) => { const n = pnum(v); return n.toLocaleString('en-US') + ' د.ع'; };
 async function arOpen(id){
