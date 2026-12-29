@@ -78,6 +78,7 @@ function doPost(e) {
     if (a === 'staffSave') { need_(role, 'admin'); return out_({ ok: true, staff: staffSave_(p) }); }
     if (a === 'mySlip') { if (attLive_() && !p.month) try { attSyncOne_(who.name); } catch (e) {} return out_({ ok: true, slip: mySlip_(who, p) }); }
     if (a === 'salaryPaid') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, salaryPaid_(p, who))); }
+    if (a === 'followComp') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, followComp_(p, who))); }
     if (a === 'followFor') { need_(role, 'admin'); return out_({ ok: true, follow: followFor_(p) }); }
     if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
     if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
@@ -239,8 +240,8 @@ function promoDays_(w) {
   w = String(w || ''); const m = w.match(/(\d+)\s*(يوم|ايام|أيام|إيام)/); if (m) return Number(m[1]);
   if (/شهرين/.test(w)) return 60; const mm = w.match(/(\d+)\s*(شهر|اشهر|أشهر)/); if (mm) return Number(mm[1]) * 30; if (/شهر/.test(w)) return 30; return 0;
 }
-function markEnd_(sh, row, day, n) {
-  const f = followInfo_(); const st = new Date(f.y, f.m - 1, day); const e = new Date(st.getTime() + n * 864e5);
+function markEnd_(sh, row, day, n, from) {
+  const f = followInfo_(); const st = from || new Date(f.y, f.m - 1, day); const e = new Date(st.getTime() + n * 864e5);
   const em = e.getMonth() + 1, ed = e.getDate(), txt = em + '\\' + ed;
   sh.getRange(row, cols_(sh)).setValue("'" + txt);
   const same = e.getFullYear() === f.y && em === f.m;
@@ -256,6 +257,26 @@ function unpaintEnd_(sh, row, d) {
   const c = sh.getRange(row, dayCol_(sh, d)); const parts = String(c.getDisplayValue() || '').split(' \\ ').map(x => x.trim()).filter(x => x && x !== END_TXT);
   c.setValue(parts.join(' \\ ')).setBackground(null).setFontColor(null).setFontWeight(null);
 }
+// ---- أيام تعويض (المدير بس): من اليوم + N يوم، السطر يرجع أبيض وتاريخ الانتهاء يتمدد ----
+const compSheet_ = () => hidden_('التعويضات', ['التاريخ', 'الشركة', 'الرقم', 'الأيام', 'السبب', 'الانتهاء الجديد', 'بواسطة']);
+function followComp_(p, who) {
+  const n = Math.round(Number(p.days)); if (!(n >= 1 && n <= 90)) throw new Error('اكتب عدد أيام من 1 لـ 90');
+  const reason = String(p.reason || '').trim().slice(0, 150);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
+    const row = findFollowRow_(sh, String(p.co || ''), String(p.ph || ''), Number(p.row)); if (!row) throw new Error('ما لكيت العميل بالمتابعة. حدّث الصفحة.');
+    const now = new Date(), t0 = new Date(Utilities.formatDate(now, 'Asia/Baghdad', 'yyyy/MM/dd')); const f = followInfo_();
+    const inMonth = t0.getFullYear() === f.y && t0.getMonth() + 1 === f.m, day = t0.getDate();
+    sh.getRange(row, 1, 1, cols_(sh) - 1).setBackground(COLOR_OK);
+    const note = 'تعويض ' + n + ' ' + (n > 10 || n < 3 ? 'يوم' : 'أيام') + (reason ? ' (' + reason + ')' : '');
+    if (inMonth) { const c = sh.getRange(row, dayCol_(sh, day)); const old = String(c.getDisplayValue() || '').trim(); c.setValue(old ? old + ' \\ ' + note : note); }
+    const end = markEnd_(sh, row, day, n, t0);
+    compSheet_().appendRow([now, String(p.co || ''), "'" + String(p.ph || ''), n, reason, end.txt, (who && who.name) || 'المدير']);
+    return { end: end, note: note };
+  } finally { lock.releaseLock(); }
+}
+
 // ================= نقل المتابعة للشهر الجديد (زر من 28 لحد 2) =================
 const ymOf_ = (y, m) => y + '-' + String(m).padStart(2, '0');
 function followIdFor_(ym) { return cfg_()['follow:' + ym] || (ym === '2026-12' ? FOLLOW_ID : ''); }
@@ -2159,7 +2180,7 @@ function portalGetOrMake_(ph, co) {
 }
 
 // خدمات العميل من شيت المتابعة (نفس قراءة الواجهة) + مراحلها من ملاحظات الأيام + هل سطره أحمر
-const PORTAL_STEPS = [['أول يوم ترويج', '🚀 أول يوم ترويج', 'first'], ['تم تسليم الحساب', '✅ تم الاستلام', 'got'], ['تم التجديد', '🔄 تجدد اشتراكك', 'renew'], ['انتهاء اشتراك', 'انتهى الاشتراك', 'end']];
+const PORTAL_STEPS = [['تعويض', '🎁 تعويض', 'comp'], ['أول يوم ترويج', '🚀 أول يوم ترويج', 'first'], ['تم تسليم الحساب', '✅ تم الاستلام', 'got'], ['تم التجديد', '🔄 تجدد اشتراكك', 'renew'], ['انتهاء اشتراك', 'انتهى الاشتراك', 'end']];
 const PORTAL_RED = ['#ff0000'];
 function portalServices_(k) {
   const C = CacheService.getScriptCache(), ck = 'psv_' + k; const hit = C.get(ck); if (hit) return JSON.parse(hit); // دقيقتين: التحديث المتكرر ما يضغط على الخادم
@@ -2179,7 +2200,7 @@ function portalServices0_(k) {
     n++; if (PORTAL_RED.indexOf(String(bgs[i][0]).toLowerCase()) >= 0) reds++;
     const steps = [];
     for (let d = 1; d <= 31; d++) { const v = String(r[di - 1 + d] || ''); if (!v.trim()) continue;
-      PORTAL_STEPS.forEach(([key, t, kk]) => { if (v.indexOf(key) >= 0) steps.push({ t: t, d: fm + '/' + d, k: kk }); }); }
+      PORTAL_STEPS.forEach(([key, t, kk]) => { if (v.indexOf(key) >= 0) { if (kk === 'comp') { const mm = v.match(/تعويض\s*\d+\s*(يوم|أيام|ايام)?/); if (mm) t = '🎁 ' + mm[0]; } steps.push({ t: t, d: fm + '/' + d, k: kk }); } }); }
     list.push({ co: String(r[0]).trim(), work: String(r[4]).trim(), start: String(r[5]).trim(), end: String(r[exp] || '').trim(), steps: steps });
     const s = String(r[6]).trim() || sec; if (s && staff.indexOf(s) < 0) staff.push(s);
   });

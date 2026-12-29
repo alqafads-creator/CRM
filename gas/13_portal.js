@@ -32,7 +32,7 @@ function portalGetOrMake_(ph, co) {
 }
 
 // خدمات العميل من شيت المتابعة (نفس قراءة الواجهة) + مراحلها من ملاحظات الأيام + هل سطره أحمر
-const PORTAL_STEPS = [['أول يوم ترويج', '🚀 أول يوم ترويج', 'first'], ['تم تسليم الحساب', '✅ تم الاستلام', 'got'], ['تم التجديد', '🔄 تجدد اشتراكك', 'renew'], ['انتهاء اشتراك', 'انتهى الاشتراك', 'end']];
+const PORTAL_STEPS = [['تعويض', '🎁 تعويض', 'comp'], ['أول يوم ترويج', '🚀 أول يوم ترويج', 'first'], ['تم تسليم الحساب', '✅ تم الاستلام', 'got'], ['تم التجديد', '🔄 تجدد اشتراكك', 'renew'], ['انتهاء اشتراك', 'انتهى الاشتراك', 'end']];
 const PORTAL_RED = ['#ff0000'];
 function portalServices_(k) {
   const C = CacheService.getScriptCache(), ck = 'psv_' + k; const hit = C.get(ck); if (hit) return JSON.parse(hit); // دقيقتين: التحديث المتكرر ما يضغط على الخادم
@@ -52,7 +52,7 @@ function portalServices0_(k) {
     n++; if (PORTAL_RED.indexOf(String(bgs[i][0]).toLowerCase()) >= 0) reds++;
     const steps = [];
     for (let d = 1; d <= 31; d++) { const v = String(r[di - 1 + d] || ''); if (!v.trim()) continue;
-      PORTAL_STEPS.forEach(([key, t, kk]) => { if (v.indexOf(key) >= 0) steps.push({ t: t, d: fm + '/' + d, k: kk }); }); }
+      PORTAL_STEPS.forEach(([key, t, kk]) => { if (v.indexOf(key) >= 0) { if (kk === 'comp') { const mm = v.match(/تعويض\s*\d+\s*(يوم|أيام|ايام)?/); if (mm) t = '🎁 ' + mm[0]; } steps.push({ t: t, d: fm + '/' + d, k: kk }); } }); }
     list.push({ co: String(r[0]).trim(), work: String(r[4]).trim(), start: String(r[5]).trim(), end: String(r[exp] || '').trim(), steps: steps });
     const s = String(r[6]).trim() || sec; if (s && staff.indexOf(s) < 0) staff.push(s);
   });

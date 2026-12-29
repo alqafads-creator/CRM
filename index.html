@@ -263,6 +263,7 @@ body.fsm{overflow:hidden}
 <button type="button" class="rc" data-c="yellow" title="أصفر" aria-label="لون أصفر" style="background:#ffff00"></button>
 <button type="button" class="rc" data-c="red" title="أحمر" aria-label="لون أحمر" style="background:#ff0000"></button></span>
 <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">نقل لموظفة<select class="in" id="dMvTo" style="min-height:34px;padding:4px 8px"></select></label><button type="button" id="dMv" class="btn ghost">نقل</button>
+<span id="dCompW" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%"><button type="button" id="dComp" class="btn ghost">🎁 أيام تعويض</button><span id="dCompF" hidden style="display:contents"><input id="dCompN" class="in" type="number" min="1" max="90" placeholder="عدد الأيام" style="width:110px" aria-label="عدد أيام التعويض"><input id="dCompR" class="in" maxlength="150" placeholder="السبب (اختياري)" style="flex:1;min-width:140px" aria-label="سبب التعويض"><button type="button" id="dCompOk" class="btn">تمديد</button></span></span>
 <button type="button" id="dDel" class="btn ghost" style="margin-inline-start:auto;color:#C62828;border-color:#C62828">🗑 حذف العميل</button>
 <style>#dBoss .rc{width:30px;height:30px;border-radius:8px;border:2px solid #222;cursor:pointer;padding:0;min-height:0}#dBoss .rc:hover{transform:scale(1.1)}</style>
 </div>
@@ -1562,7 +1563,7 @@ function renderDaily(){
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
   if (ROF) { viewNote('متابعة شهر ' + FM + ' – ' + FY + ' مشاهدة بس. ارجع للشهر الحالي حتى تعدل.'); return; }
-  { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; $('dClr').hidden = ROLE !== 'admin'; $('dClr').style.display = ROLE === 'admin' ? 'contents' : 'none'; }
+  { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; $('dCompW').hidden = ROLE !== 'admin'; $('dCompW').style.display = ROLE === 'admin' ? 'flex' : 'none'; $('dCompF').hidden = true; $('dCompN').value = ''; $('dCompR').value = ''; $('dClr').hidden = ROLE !== 'admin'; $('dClr').style.display = ROLE === 'admin' ? 'contents' : 'none'; }
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
   const kv = $('dKv'); kv.textContent = '';
   [['العميل', c.cl], ['الرقم', c.ph ? '0' + c.ph.replace(/^0/, '') : ''], ['نوع العمل', c.work], ['التحويل', c.br], ['تاريخ البدء', c.date], ['الموظفة', c.sec || c.staff], ['تأكيد الهوية', c.idc], ['تاريخ الانتهاء', c.exp]]
@@ -2725,6 +2726,12 @@ async function hViewFill(){
 }
 $('hY').addEventListener('input', async () => { const y = Number($('hY').value); const ts = await monthTabs(y); const c = (y === periodYear() && ts.find(x => x.m === periodMonth())) || ts[ts.length - 1]; if (c) setView(y, c.m); });
 $('hM').addEventListener('input', () => setView(Number($('hY').value), Number($('hM').value)));
+$('dComp').addEventListener('click', () => { $('dCompF').hidden = !$('dCompF').hidden; if (!$('dCompF').hidden) $('dCompN').focus(); });
+$('dCompOk').addEventListener('click', async () => { const c = cur; if (!c) return; const n = Math.round(Number($('dCompN').value));
+  if (!(n >= 1 && n <= 90)) { $('dMsg').className = 'msg err'; $('dMsg').textContent = 'اكتب عدد أيام من 1 لـ 90'; return $('dCompN').focus(); }
+  $('dCompOk').disabled = true;
+  try { const r = await api('followComp', {row: c.row, co: c.co, ph: c.ph, days: n, reason: $('dCompR').value.trim()}); $('dMsg').className = 'msg ok'; $('dMsg').textContent = '✓ ' + r.note + ' · الانتهاء الجديد ' + r.end.txt + ' · السطر رجع أبيض'; $('dCompF').hidden = true; FROWS = null; clLoaded = false; if (typeof loadClients === 'function') loadClients(); }
+  catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = errText(e); } finally { $('dCompOk').disabled = false; } });
 function setUnlocked(v){
   unlocked = v; setTimeout(budgetGate, 0); $('lock').hidden = true; $('homeBody').hidden = !v; $('chpin').hidden = true; $('relock').hidden = true;
   if (v) { loadHome(); hViewFill(); }
