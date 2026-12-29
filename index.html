@@ -25,6 +25,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
+@media print{body.nopr *{visibility:hidden!important}body.nopr::after{content:'احفظ الوصل بالشيتات أول';visibility:visible;font:700 28px sans-serif;display:block;text-align:center;margin-top:40vh}}
 @media print{@page{size:A4;margin:0}body{background:#fff}.side,.top,.form,.login,.view:not(#v-receipt){display:none!important}.wrap{padding:0;display:block}.paper-w{display:block}.paper{max-width:none;width:210mm;height:297mm;box-shadow:none;border-radius:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -796,7 +797,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 <div style="display:flex;flex-wrap:wrap;gap:10px">
 <button class="btn" id="save" type="submit">حفظ الوصل بالشيتات</button>
 <button class="btn ghost" id="pdf" type="button" hidden>حفظ PDF</button>
-<button class="btn ghost" id="send" type="button">حفظ PDF وإرسال</button>
+<button class="btn ghost" id="send" type="button">إرسال</button>
 <button class="btn ghost" id="print" type="button">طباعة</button>
 <button class="btn ghost" id="reset" type="button">وصل جديد</button>
 </div>
@@ -1002,6 +1003,13 @@ function update(){
 
 ['client','company','date','transfer','staff','paid','disc','discT'].forEach(id => $(id).addEventListener('input', update));
 $('addRow').addEventListener('click', () => { items.push(blank()); renderItems(); update(); });
+// الإرسال والطباعة مقفولين لحد ما الوصل ينحفظ بالشيتات (المدير مفتوحة دائماً)
+function recLock(){
+  const lk = ROLE !== 'admin' && !savedOnce;
+  ['send', 'print'].forEach(id => { const b = $(id); if (!b) return; b.disabled = lk; b.title = lk ? 'احفظ الوصل بالشيتات أول' : ''; b.style.opacity = lk ? '.45' : ''; b.style.cursor = lk ? 'not-allowed' : ''; });
+  document.body.classList.toggle('nopr', lk);
+  const sv = $('save'); sv.style.background = savedOnce ? '#1E8E4E' : ''; sv.style.borderColor = savedOnce ? '#1E8E4E' : '';
+}
 function resetReceipt(){
   savedOnce = false; $('save').disabled = false; $('save').textContent = 'حفظ الوصل بالشيتات';
   payMode = false; oweHits = []; oweIqd = 0; $('itemsW').hidden = false; $('discW').hidden = false; $('payBar').hidden = true;
@@ -1011,9 +1019,13 @@ function resetReceipt(){
   $('date').value = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
   setCtype('new'); $('hits').hidden = true; $('owe').hidden = true; $('picked').hidden = true;
   $('pNo').textContent = 'يُحدد عند الحفظ'; showMsg('', ''); $('msg').style.whiteSpace = '';
-  renderItems(); update(); window.scrollTo(0, 0);
+  renderItems(); update(); recLock(); window.scrollTo(0, 0);
 }
-$('reset').addEventListener('click', resetReceipt);
+$('reset').addEventListener('click', () => {
+  const dirty = !savedOnce && (['client', 'company', 'phone', 'paid'].some(id => $(id).value.trim()) || items.some(r => r.work.trim() || num(r.price)));
+  if (!confirm(dirty ? 'الوصل مكتوب وما انحفظ بالشيتات. أكيد تريد تمسحه وتبدي وصل جديد؟' : 'تبدي وصل جديد؟')) return;
+  resetReceipt();
+});
 $('n-receipt').addEventListener('click', () => { if (!busy) setTimeout(resetReceipt, 0); });
 
 function setConn(state, text){ const c = $('conn'); c.querySelector('.dot').className = 'dot' + (state ? ' ' + state : ''); c.lastElementChild.textContent = text; }
@@ -1164,14 +1176,14 @@ $('f').addEventListener('submit', async (ev) => {
       items: items.filter(r => r.work.trim() || num(r.price)).map(r => ({work: r.work.trim(), qty: r.qty, unit: unitOf(r), price: num(r.price)})), total: totals().t, disc: totals().disc, paid: p, note: ($('note') && $('note').value || '').trim(),
       pay: payMode ? {rows: oweHits.map(d => ({row: d.row, co: d.co, cl: d.cl, iqd: d.iqd}))} : null,
       followRow: ctype === 'old' && pickedC ? pickedC.row : 0, followCo: pickedC ? pickedC.co : '', followPh: pickedC ? pickedC.ph : ''});
-    done.push(...res.result.done); dbLoaded = false;
+    done.push(...res.result.done); dbLoaded = false; if (res.result.no) $('pNo').textContent = res.result.no;
     clLoaded = false; FROWS = null;
     savedOnce = true; ['toMoney', 'toFol', 'toDebt'].forEach(id => { $(id).checked = true; });
     showMsg('ok', 'انحفظ الوصل:\n' + (done.length ? done.join('\n') : 'بسجل الوصولات بس'));
     $('msg').style.whiteSpace = 'pre-line'; if (unlocked) loadHome();
   } catch (e) {
     showMsg('err', (done.length ? 'انحفظ: ' + done.join('، ') + '. بس ' : '') + errText(e));
-  } finally { busy = false; $('save').disabled = savedOnce; $('save').textContent = savedOnce ? 'انحفظ ✓' : 'حفظ الوصل بالشيتات'; }
+  } finally { busy = false; $('save').disabled = savedOnce; $('save').textContent = savedOnce ? '✓ انحفظ' + (/^[^ ]+-\d+$/.test($('pNo').textContent.trim()) ? ' برقم ' + $('pNo').textContent.trim() : '') : 'حفظ الوصل بالشيتات'; recLock(); }
 });
 
 
@@ -2770,7 +2782,7 @@ function applyRole(){
 async function doLogin(pin){
   PIN = pin; alertGone.done = false; const j = await api('login');
   if (j.money) moneyIds = j.money; // ملفات خاص جدا توصل ويه الدخول (بدون طلبات إضافية)
-  ROLE = j.role; USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; FLIM = j.flim || null; mcp = {};
+  ROLE = j.role; setTimeout(recLock, 0); USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; FLIM = j.flim || null; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}
@@ -2785,7 +2797,8 @@ $('loginF').addEventListener('submit', async (ev) => {
 });
 $('logout').addEventListener('click', (e) => { e.preventDefault(); try { sessionStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
 window.addEventListener('hashchange', route); route();
-$('print').addEventListener('click', () => window.print());
+$('print').addEventListener('click', () => { if (ROLE !== 'admin' && !savedOnce) return; window.print(); });
+window.addEventListener('beforeprint', () => { if (document.body.classList.contains('nopr')) showMsg('err', 'احفظ الوصل بالشيتات أول، بعدين تگدر تطبع.'); });
 const loadJs = (src) => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
 async function makePdf(b, paper, fname, asBlob){
   if (b.disabled) return; b.disabled = true; b.textContent = 'جاري التجهيز…';
@@ -2951,7 +2964,7 @@ async function shareTo(app, btn){
 $('shWa').addEventListener('click', () => shareTo('wa', $('shWa')));
 $('shTg').addEventListener('click', () => shareTo('tg', $('shTg')));
 $('shAny').addEventListener('click', () => shareTo('any', $('shAny')));
-$('send').addEventListener('click', () => {
+$('send').addEventListener('click', () => { if (ROLE !== 'admin' && !savedOnce) return;
   const no = $('pNo').textContent.trim(), who = safeName($('client').value.trim() || $('company').value.trim());
   openShare({paper: document.querySelector('#v-receipt .paper'), fname: pdfName($('client').value, $('company').value, $('transfer').value), phone: $('phone').value, no: /^[^ ]+-\d+$/.test(no) ? no : '', who});
 });
