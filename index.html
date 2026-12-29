@@ -2849,14 +2849,14 @@ async function rmPdfAll(){
     await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'});
-    for (let i = 0; i < list.length; i++) {
-      b.textContent = 'جاري التجهيز ' + (i + 1) + ' من ' + list.length + '…';
-      host.textContent = ''; const pp = paperFor(Object.assign({transfer: ''}, list[i])); host.append(pp);
+    for (let i = 0; i < list.length; i++) { // كل وصل بملف PDF لحاله
+      b.textContent = 'جاري الحفظ ' + (i + 1) + ' من ' + list.length + '…'; const x = list[i];
+      host.textContent = ''; const pp = paperFor(Object.assign({transfer: ''}, x)); host.append(pp);
       const cv = await window.html2canvas(pp, {scale: 2, backgroundColor: '#ffffff', useCORS: true});
-      if (i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
+      const pdf = new window.jspdf.jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4'}); pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, 297);
+      const nm = ['وصل', x.no, x.cl || x.co, x.date.replace(/\//g, '-')].filter(Boolean).join(' ').replace(/[\\/:*?"<>|#&']/g, '').trim();
+      pdf.save(nm + '.pdf'); await new Promise(ok => setTimeout(ok, 600));
     }
-    pdf.save('وصولات ' + (isDay ? todayIso() : $('rmY').value + '-' + String($('rmM').value).padStart(2, '0')) + '.pdf');
   } catch (e) { alert('ما كدرت أسوي ملف PDF: ' + errText(e)); }
   finally { host.remove(); b.disabled = false; b.textContent = old; }
 }
