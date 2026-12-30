@@ -296,7 +296,7 @@ function attHoliday_(p) {
   const tom = fmt_(new Date(Date.now() + 864e5), 'yyyy-MM-dd'), [y, m, d] = day.split('-').map(Number);
   const when = day === today ? 'اليوم' : day === tom ? 'باچر' : 'يوم ' + m + '/' + d;
   notify_('all', '🏖️ ' + when + ' عطلة' + (why ? ' (' + why + ')' : ''), '#att');
-  const marked = 0; // العطلة: إشعار + بصمة بس، ما تنكتب بالمتابعة
+  let marked = 0; if (day === today) marked = holMark_(day, true);
   return { list: holList_(), marked: marked };
 }
 function attHolidayDel_(p) {
@@ -338,7 +338,7 @@ function holMark_(day, on) {
 function holDaily_() {
   const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), pr = PropertiesService.getScriptProperties();
   if (pr.getProperty('hol_' + day)) return;
-  if (fmt_(now, 'u') !== '5') return; // الجمعة بس تنكتب بالمتابعة
+  if (fmt_(now, 'u') !== '5' && !holOf_(day)) return;
   if (Number(fmt_(now, 'H')) < 1 || !followIdFor_(day.slice(0, 7))) return; // ملف متابعة الشهر بعده ما تجهز: نحاول بعدين
   holMark_(day, true); pr.setProperty('hol_' + day, fmt_(now, 'HH:mm'));
 }
