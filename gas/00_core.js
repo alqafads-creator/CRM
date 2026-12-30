@@ -124,6 +124,7 @@ function doPost(e) {
       return out_({ ok: true, id: id, year: y, years: [MONEY_YEAR].concat(nx ? [MONEY_YEAR + 1] : []), tabs: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p, role) });
     if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
+    if (a === 'recPrinted') return out_({ ok: true, result: recPrinted_(p, who) });
     if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
     if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
     if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }

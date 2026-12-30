@@ -1497,14 +1497,15 @@ async function loadReceiptsDay(){
     const list = (await api('receiptsDay', {iso})).day || []; if (my !== rcSeq) return;
     box.textContent = '';
     const fmt = (k) => (Math.round(k * 1000)).toLocaleString('en-US') + ' د.ع';
-    const paid = list.filter(x => !x.free);
+    const paid = list.filter(x => !x.free && x.pr), unpr = list.filter(x => !x.pr); // الجرد = المطبوع بس
     const sum = paid.reduce((a, x) => a + x.paidK, 0);
-    txt($('rcSub'), 'يوم ' + FM + '/' + d + ' – من شيت خاص جدا' + (d >= 28 ? ' (تبويب الشهر الجاي)' : ''));
+    txt($('rcSub'), 'يوم ' + FM + '/' + d + ' – الوصولات المطبوعة بس' + (d >= 28 ? ' (تبويب الشهر الجاي)' : ''));
     const brs = [['اونلاين', 'اونلاين'], ['زيونة', 'زيونة'], ['المنصور', 'منصور']].map(([n, k]) => [n, paid.filter(x => x.br === k)]);
     jTiles(box, [['عدد الوصولات', paid.length, 'hi'], ['المبلغ الواصل', fmt(sum), 'hi']].concat(brs.map(([n, a]) => [n, a.length, a.length ? '' : 'z', a.length ? fmt(a.reduce((t, x) => t + x.paidK, 0)) : ''])));
     const k1 = (n) => (Math.round(n * 1000)).toLocaleString('en-US');
     brs.filter(([, a]) => a.length).forEach(([n, a]) => jCard(box, 'وصولات ' + n, JCOL[n], a, x => (x.inv && (x.inv.client || x.inv.company)) || x.name || '—', x => x.paidK ? k1(x.paidK) : '', showInvoice, fmt(a.reduce((t, x) => t + x.paidK, 0))));
     jEmpty(box, brs.filter(([, a]) => !a.length).map(([n]) => 'وصولات ' + n));
+    if (unpr.length) jCard(box, '⚠️ انحفظت وما انطبعت (مو محسوبة بالجرد)', '#B42318', unpr, x => (x.inv && (x.inv.client || x.inv.company)) || x.name || '—', x => (x.br || '') + (x.paidK ? ' · ' + k1(x.paidK) : ''), showInvoice, String(unpr.length));
   } catch (e) { if (my === rcSeq) { box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: errText(e)})); } }
 }
 function showInvoice(r, x){
@@ -2797,7 +2798,9 @@ $('loginF').addEventListener('submit', async (ev) => {
 });
 $('logout').addEventListener('click', (e) => { e.preventDefault(); try { sessionStorage.removeItem('qafpin'); } catch (_) {} location.hash = ''; location.reload(); });
 window.addEventListener('hashchange', route); route();
-$('print').addEventListener('click', () => { if (ROLE !== 'admin' && !savedOnce) return; window.print(); });
+$('print').addEventListener('click', () => { if (ROLE !== 'admin' && !savedOnce) return;
+  const no = $('pNo').textContent.trim(); if (savedOnce && /^[^ ]+-\d+$/.test(no)) api('recPrinted', {no, iso: $('date').value}).catch(() => {}); // جرد الوصولات يحسب المطبوع بس
+  window.print(); });
 window.addEventListener('beforeprint', () => { if (document.body.classList.contains('nopr')) showMsg('err', 'احفظ الوصل بالشيتات أول، بعدين تگدر تطبع.'); });
 const loadJs = (src) => new Promise((ok, no) => { if (document.querySelector('script[src="' + src + '"]')) return ok(); const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
 async function makePdf(b, paper, fname, asBlob){
@@ -2921,7 +2924,7 @@ function paperFor(r){
 }
 document.body.append($('arOv'));
 $('arClose').addEventListener('click', () => { $('arOv').hidden = true; });
-$('arPrint').addEventListener('click', () => { document.body.classList.add('parch'); window.print(); setTimeout(() => document.body.classList.remove('parch'), 500); });
+$('arPrint').addEventListener('click', () => { if (arRec && arRec.no) { const a = String(arRec.date || '').split('/'); api('recPrinted', {no: arRec.no, iso: a.length === 3 ? a[2] + '-' + String(a[0]).padStart(2, '0') + '-' + String(a[1]).padStart(2, '0') : ''}).catch(() => {}); } document.body.classList.add('parch'); window.print(); setTimeout(() => document.body.classList.remove('parch'), 500); });
 $('arPdf').addEventListener('click', () => { if (arRec) makePdf($('arPdf'), $('archPaper').firstElementChild, pdfName(arRec.cl, arRec.co, arRec.br)); });
 
 // ---------- إرسال الوصل ----------
