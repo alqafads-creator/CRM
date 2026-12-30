@@ -388,6 +388,14 @@ function payDebt_(d, U) {
     const fs = SpreadsheetApp.openById(followId_()).getSheetByName(FOLLOW_TAB);
     if (U) U.payFollow = { row: Number(d.followRow), co: String(d.followCo || ''), ph: String(d.followPh || ''), prevBg: fs.getRange(Number(d.followRow), 1).getBackground() };
     fs.getRange(Number(d.followRow), 1, 1, cols_(fs)).setBackground(remainAll > 0 ? COLOR_OWE : COLOR_OK);
+    if (remainAll <= 0) { // سدد كلشي: كل سطور نفس العميل الصفرة بالمتابعة (ترويج، برمجة، استوديو) تصير بيضة
+      const co0 = String(d.followCo || '').trim(), ph0 = String(d.followPh || '').trim();
+      if (co0 && ph0) {
+        const v = fs.getRange(1, 1, fs.getLastRow(), 4).getDisplayValues(), bg = fs.getRange(1, 1, fs.getLastRow(), 1).getBackgrounds();
+        v.forEach((r, k) => { const row = k + 1; if (row === Number(d.followRow) || r[0].trim() !== co0 || r[3].trim() !== ph0 || String(bg[k][0]).toLowerCase() !== COLOR_OWE) return;
+          fs.getRange(row, 1, 1, cols_(fs)).setBackground(COLOR_OK); if (U) (U.payFollow.more = U.payFollow.more || []).push(row); out.push('المتابعة ← سطر ' + row + ' (نفس العميل) صار أبيض'); });
+      }
+    }
     out.push('المتابعة ← سطر العميل صار ' + (remainAll > 0 ? 'أصفر (بقى عليه ' + remainAll.toLocaleString('en-US') + ')' : 'أبيض'));
   }
   return out;

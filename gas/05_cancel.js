@@ -54,7 +54,8 @@ function cancelReceipt_(p) {
         if (row) { fs.getRange(row, 2, 1, 6).setValues([f.prev]); fs.getRange(row, f.dayCol).setValue(f.prevDay); fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg);
           (f.cells || []).forEach(c => fs.getRange(row, c[0]).setValue(c[1])); if (f.exp != null && f.expCleared) fs.getRange(row, cols_(fs)).setValue("'" + f.exp); try { paintRowEnds_(fs, row); } catch (e) {} if (f.moved && f.moved < row) try { fs.moveRows(fs.getRange(row, 1, 1, fs.getMaxColumns()), f.moved); } catch (e) {} out.push('المتابعة ← رجع سطر العميل ' + row + ' مثل ما كان'); }
         else out.push('المتابعة ← ما لكيت سطر العميل، صلحه بيدك'); }
-      if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); } }
+      if (U.payFollow) { const f = U.payFollow; const row = findFollowRow_(fs, f.co, f.ph, f.row); if (row) { fs.getRange(row, 1, 1, cols_(fs)).setBackground(f.prevBg); out.push('المتابعة ← رجع لون سطر العميل'); }
+        (f.more || []).forEach(r0 => { const r = findFollowRow_(fs, f.co, f.ph, r0); if (r && r === r0) fs.getRange(r, 1, 1, cols_(fs)).setBackground(COLOR_OWE); }); }
     } else if (!U) out.push('المتابعة ← هذا وصل قديم قبل سجل التراجع، صلح سطر المتابعة بيدك إذا انضاف');
     // 4) السجل
     if (li >= 0) { lg.getRange(li + 2, 15).setValue('ملغي (' + r[14] + ')'); lg.getRange(li + 2, 16).setValue(String(r[15] || '') + ' | ألغاه ' + ((USER_ && USER_.name) || 'الإدارة') + ' ' + Utilities.formatDate(new Date(), 'Asia/Baghdad', 'yyyy-MM-dd HH:mm')); }
