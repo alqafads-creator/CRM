@@ -99,6 +99,8 @@ function doPost(e) {
     if (a === 'attPunch') return out_({ ok: true, punch: attPunch_(p, who, role), att: attMe_(who, role) });
     if (a === 'leaveReq') return out_({ ok: true, att: leaveReq_(p, who, role) });
     if (a === 'attKey') return out_({ ok: true, key: attKey_(p, role) });
+    if (a === 'attHoliday') { need_(role, 'admin'); return out_({ ok: true, hol: attHoliday_(p) }); }
+    if (a === 'attHolidayDel') { need_(role, 'admin'); return out_({ ok: true, hol: attHolidayDel_(p) }); }
     if (a === 'attBoard') { need_(role, 'admin'); return out_({ ok: true, board: attBoard_() }); }
     if (a === 'leaveDecide') { need_(role, 'admin'); return out_({ ok: true, board: leaveDecide_(p) }); }
     if (a === 'attExcuse') { need_(role, 'admin'); return out_({ ok: true, board: attExcuse_(p) }); }
@@ -1515,6 +1517,7 @@ function attPunch_(p, who, role) {
   const day = fmt_(new Date(), 'yyyy-MM-dd');
   if (String(p.token || '') !== attToken_(attDayKey_(day), slot)) throw new Error('الباركود مو صحيح. امسح باركود البرنامج من لابتوب الإدارية.');
   if (fmt_(new Date(), 'u') === '5') throw new Error('اليوم جمعة، عطلة.');
+  if (holOf_(day)) throw new Error('اليوم عطلة (' + holOf_(day) + '). البصمة متوقفة.');
   const now = new Date(), t = fmt_(now, 'HH:mm'), m = minOf_(t), r = attRule_(u);
   const tmx = tmsOf_(attData_(day, day).leaves, u.name, day);
   const inEnd = Math.max(ATT_RULE.inClose, ...tmx.filter(t => t.a <= ATT_RULE.inClose).map(t => t.b + 30)), outOpen = Math.min(r.end - 15, ...tmx.filter(t => t.b >= r.end - 15).map(t => t.a));
@@ -1641,7 +1644,7 @@ function attMe_(who, role) {
   const u = attWho_(who, role); const day = fmt_(new Date(), 'yyyy-MM-dd');
   const data = attData_(day, day); const ps = data.punches.filter(x => x.name === u.name);
   const r = attRule_(u);
-  return { name: u.name, day: day, now: fmt_(new Date(), 'HH:mm'), friday: fmt_(new Date(), 'u') === '5', live: !!attLive_(),
+  return { name: u.name, day: day, now: fmt_(new Date(), 'HH:mm'), friday: fmt_(new Date(), 'u') === '5', off: holOf_(day), live: !!attLive_(),
     inn: (ps.find(x => x.kind === 'دخول') || {}).time || '', out: (ps.find(x => x.kind === 'خروج') || {}).time || '',
     win: { inFrom: hhmm_(ATT_RULE.inOpen), inTo: hhmm_(ATT_RULE.inClose), outFrom: hhmm_(r.end - 15), outTo: hhmm_(r.end + 120), grace: hhmm_(r.grace) },
     leaves: data.leaves.filter(x => x.name === u.name).slice(-10).reverse() };
@@ -1690,7 +1693,7 @@ function attBoard_() {
       month: { late: c.late, absent: c.absent, forgot: c.forgot, total: c.lateAmt + c.absentAmt + c.forgotAmt } };
   });
   const test = data.punches.filter(x => x.day === day && !people.some(p => p.name === x.name));
-  return { day: day, now: fmt_(new Date(), 'HH:mm'), live: attLive_(), month: sm.m, period: per, ips: attIps_(), people: people, test: test,
+  return { day: day, now: fmt_(new Date(), 'HH:mm'), off: holOf_(day), hols: holList_(), live: attLive_(), month: sm.m, period: per, ips: attIps_(), people: people, test: test,
     pending: data.leaves.filter(x => x.status === 'بانتظار'), recent: data.leaves.filter(x => x.status !== 'بانتظار').slice(-15).reverse() };
 }
 
@@ -1703,6 +1706,69 @@ function attExcuse_(s, it, year, month) {
   const mm = Number(m[1]), y = mm > month ? year - 1 : year; // فترة الشهر تبدي من الشهر اللي قبله
   const day = y + '-' + ('0' + mm).slice(-2) + '-' + ('0' + Number(m[2])).slice(-2);
   cfgSet_('att:skip:' + s.n + ':' + day + ':' + kind, 'انحذف من البرنامج ' + fmt_(new Date(), 'yyyy-MM-dd HH:mm') + ' بواسطة ' + ((typeof USER_ !== 'undefined' && USER_ && USER_.name) || 'الإدارة'));
+}
+
+// ================= العطل (زر «عطلة» بالبصمة للمدير) =================
+// att:off:<يوم> = عطلة للكل: البصمة تتوقف، ما ينحسب غياب/تأخير، والمتابعة تنكتب «عطلة» للعملاء الشغالين
+const HOL_TXT = 'عطلة';
+function holOf_(day) { const v = cfg_()['att:off:' + day]; return v === undefined ? '' : (String(v).trim() || HOL_TXT); }
+function holList_() {
+  const today = fmt_(new Date(), 'yyyy-MM-dd'), c = cfg_();
+  return Object.keys(c).filter(k => /^att:off:\d{4}-\d\d-\d\d$/.test(k) && k.slice(8) >= today).sort().map(k => ({ day: k.slice(8), why: String(c[k] || '').trim() }));
+}
+function attHoliday_(p) {
+  const day = String(p.day || '').trim(); if (!/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error('اختار اليوم');
+  const today = fmt_(new Date(), 'yyyy-MM-dd'); if (day < today) throw new Error('ما ينفع يوم فات');
+  const why = String(p.why || '').trim().slice(0, 60);
+  cfgSet_('att:off:' + day, why || HOL_TXT);
+  const tom = fmt_(new Date(Date.now() + 864e5), 'yyyy-MM-dd'), [y, m, d] = day.split('-').map(Number);
+  const when = day === today ? 'اليوم' : day === tom ? 'باچر' : 'يوم ' + m + '/' + d;
+  notify_('all', '🏖️ ' + when + ' عطلة' + (why ? ' (' + why + ')' : '') + '. البصمة متوقفة ذاك اليوم.', '#att');
+  let marked = 0; if (day === today) marked = holMark_(day, true);
+  return { list: holList_(), marked: marked };
+}
+function attHolidayDel_(p) {
+  const day = String(p.day || '').trim(); if (!/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error('اليوم غلط');
+  if (cfg_()['att:off:' + day] === undefined) throw new Error('هذا اليوم مو عطلة');
+  cfgSet_('att:off:' + day, null);
+  const [, m, d] = day.split('-').map(Number);
+  notify_('all', '📢 انلغت عطلة يوم ' + m + '/' + d + '. الدوام عادي والبصمة شغالة.', '#att');
+  let un = 0; if (PropertiesService.getScriptProperties().getProperty('hol_' + day)) { un = holMark_(day, false); PropertiesService.getScriptProperties().deleteProperty('hol_' + day); }
+  return { list: holList_(), unmarked: un };
+}
+// يكتب (أو يشيل) «عطلة» بخانة اليوم بملف المتابعة لكل عميل شغال (مو أحمر/منتهي/مسلّم)
+function holMark_(day, on) {
+  const ym = day.slice(0, 7), id = followIdFor_(ym); if (!id) return 0;
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = SpreadsheetApp.openById(id).getSheetByName(FOLLOW_TAB); if (!sh) return 0;
+    const L = lay_(sh), last = sh.getLastRow(); if (last < L.first) return 0;
+    const n = last - L.first + 1, d = Number(day.slice(8)), col = dayCol_(sh, d);
+    const v = sh.getRange(L.first, 1, n, L.cols).getDisplayValues(), bg = sh.getRange(L.first, 1, n, 1).getBackgrounds();
+    const cur = sh.getRange(L.first, col, n, 1).getValues(); let cnt = 0;
+    const out = cur.map((c, i) => {
+      const r = v[i], cell = String(r[col - 1] || '');
+      if (isHdr_(r) || !(String(r[0]).trim() || String(r[2]).trim())) return [c[0]];
+      const ps = splitCell_(cell);
+      if (!on) { if (ps.indexOf(HOL_TXT) < 0) return [c[0]]; cnt++; return [ps.filter(x => x !== HOL_TXT).join(' \\ ')]; }
+      if (ps.indexOf(HOL_TXT) >= 0) return [c[0]];
+      const b = String(bg[i][0] || '').toLowerCase(); if (b === '#ff0000' || b === '#e53935') return [c[0]];
+      let handed = false, lastEnd = 0, lastRen = 0;
+      r.slice(L.d0 - 1, L.d0 - 1 + d).forEach((x, k) => { const t = String(x); if (t.indexOf('تم تسليم الحساب') >= 0) handed = true; if (t.indexOf(END_TXT) >= 0) lastEnd = k + 1; if (/تجديد اشتراك|تعويض/.test(t)) lastRen = k + 1; });
+      if (handed || (lastEnd && lastEnd < d && lastEnd > lastRen)) return [c[0]]; // منتهي قبل هاليوم أو تسلّم حسابه
+      cnt++; return [ps.concat([HOL_TXT]).join(' \\ ')];
+    });
+    sh.getRange(L.first, col, n, 1).setValues(out);
+    return cnt;
+  } finally { lock.releaseLock(); }
+}
+// يشتغل بالخلفية: كل جمعة، وكل يوم عطلة، يكتب «عطلة» بالمتابعة مرة وحدة باليوم
+function holDaily_() {
+  const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('hol_' + day)) return;
+  if (fmt_(now, 'u') !== '5' && !holOf_(day)) return;
+  if (Number(fmt_(now, 'H')) < 1) return;
+  holMark_(day, true); pr.setProperty('hol_' + day, fmt_(now, 'HH:mm'));
 }
 
 // ================= الإشعارات (جرس أعلى البرنامج) =================
@@ -1835,7 +1901,7 @@ function notifyReceipt_(d, kind) {
 }
 // إشعارات تنحسب وحدها: موظف ما بصم، واشتراك ينتهي باجر
 // ---- الشغل الخلفي: مؤقت Google (tick بالمشغّل) كل ٥ دقايق. إذا المؤقت مو شغال، يرجع يشتغل داخل فحص الإشعارات مثل قبل ----
-function bgJobs_() { try { salaryPrepDaily_(); } catch (e) {} try { debtZeroClean_(); } catch (e) {} try { slipMergeOnce_(); } catch (e) {} try { attResyncOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
+function bgJobs_() { try { salaryPrepDaily_(); } catch (e) {} try { holDaily_(); } catch (e) {} try { debtZeroClean_(); } catch (e) {} try { slipMergeOnce_(); } catch (e) {} try { attResyncOnce_(); } catch (e) {} try { notifAuto_(); } catch (e) {} try { attAutoSync_(); } catch (e) {} try { slipWarm_(); } catch (e) {} try { backupWeekly_(); } catch (e) {} try { slipRoll_(); } catch (e) {} try { rollNotify_(); } catch (e) {} }
 const bgOn_ = () => Number(PropertiesService.getScriptProperties().getProperty('bg_at') || 0) > Date.now() - 25 * 60000; // المؤقت كل ١٠ دقايق
 // ---- نسخة احتياطية كل جمعة: خاص جدا (هالسنة + الجاية) + المتابعة + ادارة المهام ← مجلد «نسخ قاف الاحتياطية» بـ Drive. نخلي آخر 8 جمع ----
 const BK_DIR = 'نسخ قاف الاحتياطية';

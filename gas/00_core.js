@@ -99,6 +99,8 @@ function doPost(e) {
     if (a === 'attPunch') return out_({ ok: true, punch: attPunch_(p, who, role), att: attMe_(who, role) });
     if (a === 'leaveReq') return out_({ ok: true, att: leaveReq_(p, who, role) });
     if (a === 'attKey') return out_({ ok: true, key: attKey_(p, role) });
+    if (a === 'attHoliday') { need_(role, 'admin'); return out_({ ok: true, hol: attHoliday_(p) }); }
+    if (a === 'attHolidayDel') { need_(role, 'admin'); return out_({ ok: true, hol: attHolidayDel_(p) }); }
     if (a === 'attBoard') { need_(role, 'admin'); return out_({ ok: true, board: attBoard_() }); }
     if (a === 'leaveDecide') { need_(role, 'admin'); return out_({ ok: true, board: leaveDecide_(p) }); }
     if (a === 'attExcuse') { need_(role, 'admin'); return out_({ ok: true, board: attExcuse_(p) }); }

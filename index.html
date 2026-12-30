@@ -606,6 +606,10 @@ body.fsm{overflow:hidden}
 <p class="msg" id="lvMsg" role="status" style="margin:0"></p>
 </div>
 <div id="attAdm" hidden style="display:flex;flex-direction:column;gap:16px">
+<div class="panel" style="gap:10px"><h2 style="margin:0">🏖️ العطل</h2>
+<p style="margin:0;font-size:13px;color:var(--mute)">يوم العطلة: يوصل إشعار لكل الموظفين، البصمة تتوقف وما ينحسب غياب ولا تأخير، وبالمتابعة تنكتب «عطلة» للعملاء الشغالين. الجمعة تنكتب وحدها.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end"><label class="f">اليوم<input class="in" type="date" id="holDay"></label><label class="f" style="flex:1;min-width:180px">السبب (اختياري)<input class="in" id="holWhy" placeholder="مثلاً عيد"></label><button class="btn" type="button" id="holGo">🏖️ عطلة</button></div>
+<div id="holList" style="display:flex;flex-direction:column;gap:6px"></div><p class="msg" id="holMsg" role="status" style="margin:0"></p></div>
 <div class="panel"><h2 style="margin:0">طلبات الإجازة</h2><div id="admLv" style="display:flex;flex-direction:column;gap:8px"></div></div>
 <div class="panel"><h2 style="margin:0">الحضور <small id="admDay" style="font-weight:400;color:var(--mute)"></small></h2><p id="admLive" style="margin:0;font-size:13px"></p><div style="overflow:auto"><table class="attT" id="admToday"></table></div><p class="msg" id="admMsg" role="status" style="margin:0"></p></div>
 
@@ -2262,8 +2266,8 @@ function attRenderMe(){
   const a = ATT; txt($('attSub'), a.name + ' · ' + a.day.split('-').reverse().slice(0, 2).join('/') + (a.live ? '' : ' · تجربة'));
   txt($('attIn'), a.inn ? t12(a.inn) : '—'); txt($('attOut'), a.out ? t12(a.out) : '—');
   txt($('attWin'), 'دخول ' + t12(a.win.inFrom) + ' – ' + t12(a.win.inTo) + ' · خروج ' + t12(a.win.outFrom) + ' – ' + t12(a.win.outTo));
-  $('attBIn').disabled = !!a.inn || a.friday; $('attBOut').disabled = !a.inn || !!a.out || a.friday;
-  if (a.friday) attSay('attMsg', '', 'اليوم جمعة، عطلة 🌴');
+  const off = a.friday || !!a.off; $('attBIn').disabled = !!a.inn || off; $('attBOut').disabled = !a.inn || !!a.out || off;
+  if (a.friday) attSay('attMsg', '', 'اليوم جمعة، عطلة 🌴'); else if (a.off) attSay('attMsg', '', 'اليوم عطلة 🏖️' + (a.off !== 'عطلة' ? ' (' + a.off + ')' : '') + '. البصمة متوقفة.');
   const box = $('lvMine'); box.textContent = '';
   a.leaves.forEach(l => box.append(lvRow(l, false)));
 }
@@ -2354,7 +2358,31 @@ function attRenderIps(ips){
   myIp().then(ip => { const m = ips.find(x => x.ip === ip); txt($('ipNow'), m ? 'إنت هسه على شبكة ' + m.name + ' ✓' : 'الشبكة اللي إنت عليها هسه مو مسجلة'); }).catch(() => {});
 }
 async function attLoadBoard(){ try { attRenderBoard((await api('attBoard', {})).board); } catch (e) { attSay('admMsg', 'err', attErr(e)); } }
+function holRender(list){
+  const box = $('holList'); box.textContent = '';
+  if (!list || !list.length) { box.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو عطل جاية'})); return; }
+  list.forEach(h => { const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:10px';
+    const [, m, d] = h.day.split('-').map(Number), wd = new Date(h.day + 'T12:00:00').toLocaleDateString('ar-IQ', {weekday: 'long'});
+    r.append(Object.assign(document.createElement('b'), {textContent: '🏖️ ' + wd + ' ' + m + '/' + d + (h.why && h.why !== 'عطلة' ? ' · ' + h.why : '')}));
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn ghost'; x.style.cssText = 'min-height:34px;padding:4px 12px;color:#B42318'; x.textContent = 'إلغاء العطلة';
+    x.addEventListener('click', async () => { if (!confirm('تلغي عطلة ' + m + '/' + d + '؟ يوصل إشعار للموظفين إن الدوام عادي.')) return; x.disabled = true;
+      try { const r2 = (await api('attHolidayDel', {day: h.day})).hol; holRender(r2.list); attSay('holMsg', 'ok', '✓ انلغت العطلة' + (r2.unmarked ? ' وانشالت «عطلة» من ' + r2.unmarked + ' سطر بالمتابعة' : '')); } catch (e) { x.disabled = false; attSay('holMsg', 'err', attErr(e)); } });
+    r.append(x); box.append(r); });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const tom = new Date(Date.now() + 864e5), iso = (t) => t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  $('holDay').value = iso(tom);
+  $('holGo').addEventListener('click', async () => {
+    const day = $('holDay').value; if (!day) return attSay('holMsg', 'err', 'اختار اليوم');
+    const [, m, d] = day.split('-').map(Number);
+    if (!confirm('تسوي يوم ' + m + '/' + d + ' عطلة؟ يوصل إشعار لكل الموظفين.')) return;
+    const b = $('holGo'); b.disabled = true;
+    try { const r = (await api('attHoliday', {day, why: $('holWhy').value.trim()})).hol; holRender(r.list); $('holWhy').value = ''; attSay('holMsg', 'ok', '✓ صار عطلة وانبعث الإشعار' + (r.marked ? '، وانكتبت «عطلة» لـ ' + r.marked + ' عميل بالمتابعة' : '. «عطلة» تنكتب بالمتابعة بذاك اليوم وحدها.')); }
+    catch (e) { attSay('holMsg', 'err', attErr(e)); } finally { b.disabled = false; }
+  });
+});
 function attRenderBoard(b){
+  holRender(b.hols);
   const d = (x) => x.slice(5).replace('-', '/');
   txt($('admDay'), d(b.day) + ' · ' + t12(b.now) + ' · خصومات شهر ' + b.month + ' (' + d(b.period.from) + ' ← ' + d(b.period.to) + ')');
   txt($('admLive'), b.live ? 'الخصومات شغالة من ' + d(b.live) + '، وتنزل بالشرائط وحدها.' : 'فترة تجربة: الخيار ظاهر إلك وإلى إيلاف بس، وما ينخصم شي من الشرائط.');
@@ -2371,7 +2399,7 @@ function attRenderBoard(b){
   const cellT = (tr, t, c) => { const td = tr.insertCell(); td.textContent = t; if (c) td.className = c; return td; };
   b.people.forEach(p => {
     const tr = tb.insertRow(); cellT(tr, p.name); cellT(tr, p.dept);
-    if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, t12(p.inn), p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
+    if (b.off) cellT(tr, 'عطلة 🏖️', 'ok'); else if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, t12(p.inn), p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
     cellT(tr, p.out ? t12(p.out) : '—'); cellT(tr, p.late ? p.late + ' ألف' : '—', p.late ? 'bad' : '');
     const m = p.today || p.month, td = tr.insertCell();
     if (!m.total) { td.textContent = '—'; return; }
