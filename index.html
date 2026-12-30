@@ -1388,7 +1388,7 @@ function fz1Fix(){ const T = $('shT'), h0 = T && T.querySelector('thead th.c0');
 document.addEventListener('DOMContentLoaded', () => { const w = $('shW'); if (w) w.addEventListener('scroll', fz1Fix, {passive: true}); window.addEventListener('resize', fz1Fix); });
 // السطر الأحمر: تسليم الحساب، أو انتهاء اشتراك وصل يومه وما تجدد بعده. يرجع رقم اليوم (للترتيب) أو 0
 function redDay(c){
-  const days = c.days || [], t = todayD(), upto = (t.m === FM) ? t.d : 31; let r = 0;
+  const days = c.days || [], t = todayD(), upto = uptoFM(); let r = 0;
   days.forEach((v, k) => { if (String(v).includes(HANDED)) r = Math.max(r, k + 1); });
   let lr = lastRenew(c); // التعويض يعتبر تجديد: «انتهاء اشتراك» بنفس يوم التعويض أو قبله ما يصبّغ السطر أحمر
   days.forEach((v, k) => { if (/تعويض/.test(String(v))) lr = Math.max(lr, k + 1); });
@@ -1597,6 +1597,8 @@ function renderDaily(){
   });
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
+// لحد أي يوم بملف المتابعة الحالي صار «وصل»: الشهر الحالي = اليوم، شهر جاي (بعد النقل المبكر) = ولا يوم، شهر فات = كله
+const uptoFM = () => { const n = new Date(), y = n.getFullYear(), m = n.getMonth() + 1; if (FY === y && FM === m) return n.getDate(); return (FY > y || (FY === y && FM > m)) ? 0 : 31; };
 function openClient(c, pickDay){
   if (folLk()) { viewNote('🔒 المتابعة مقفولة من المدير – مشاهدة بس.'); return; }
   if (ROF) { viewNote('متابعة شهر ' + FM + ' – ' + FY + ' مشاهدة بس. ارجع للشهر الحالي حتى تعدل.'); return; }
@@ -2753,7 +2755,7 @@ const QUOTES = ['كل يوم فرصة جديدة حتى نكون أحسن من �
 const LAP_DAYS = 7;
 const FEED_MSG = (c) => 'هلا بيك أستاذ ' + (c.cl || '') + ' 🌷\nنتمنى تكون مرتاح ويه خدمات قاف لـ «' + (c.co || c.cl || '') + '».\nيهمنا نسمع رأيك: شلون جانت الخدمة؟ وإذا عندك أي ملاحظة كلنا حتى نطور.\nوإذا حاب تجدد اشتراكك، إحنا بالخدمة.';
 function lapList(){
-  const t = todayD(), upto = t.m === FM ? t.d : 31; const out = [];
+  const t = todayD(), upto = uptoFM(); const out = [];
   clients.forEach(c => {
     const days = c.days || []; if (days.some(v => String(v).includes(HANDED))) return;
     let le = 0, rem = 0; days.forEach((v, k) => { if (splitNote(v).includes(ENDT)) le = k + 1; });
