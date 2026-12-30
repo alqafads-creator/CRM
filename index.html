@@ -114,7 +114,7 @@ button,input,select{font:inherit;color:inherit}
 </nav>
 <div class="content">
 <section class="view home" id="v-home">
-<style>.lkBar{background:#B42318;color:#fff;font-weight:800;text-align:center;padding:10px;border-radius:10px;margin:8px max(4vw,16px) 0}#lkP .btn.on{background:#B42318;color:#fff;border-color:#B42318}
+<style>.lkBar{background:#B42318;color:#fff;font-weight:800;text-align:center;padding:10px;border-radius:10px;margin:8px max(4vw,16px) 0}#st-locks .btn.on{background:#B42318;color:#fff;border-color:#B42318}
 
 .lock{max-width:420px;margin:6vh auto 0;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;text-align:center}
 .lock .ic{width:56px;height:56px;border-radius:16px;background:var(--navy);color:#fff;display:grid;place-items:center;margin:0 auto}
@@ -494,9 +494,7 @@ body.fsm{overflow:hidden}
 <style>.stabs{display:flex;flex-wrap:wrap;gap:8px}.stabs button{padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:15px;font-weight:700;cursor:pointer}.stabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .nsI{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px}.nsI .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.nsI .r .sp{flex:1}
 .nsI details{font-size:13px}.nsI button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer;color:inherit;font-size:12px}</style>
-<div class="panel" id="lkP" style="flex-direction:row;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px"><b style="margin-inline-end:auto">🔒 الأقفال <small style="font-weight:400;color:var(--mute)">(انت وايلاف ما تنقفل عليكم)</small></b>
-<button class="btn ghost" type="button" id="lkRec" data-k="rec"></button><button class="btn ghost" type="button" id="lkFol" data-k="fol"></button></div>
-<div class="stabs" role="tablist"><button type="button" role="tab" data-st="notif" aria-selected="true">📢 الإشعارات</button><button type="button" role="tab" data-st="codes" aria-selected="false">🔑 الرموز</button><button type="button" role="tab" data-st="files" aria-selected="false">📁 ملفات الأشهر</button></div>
+<div class="stabs" role="tablist"><button type="button" role="tab" data-st="notif" aria-selected="true">📢 الإشعارات</button><button type="button" role="tab" data-st="codes" aria-selected="false">🔑 الرموز</button><button type="button" role="tab" data-st="files" aria-selected="false">📁 ملفات الأشهر</button><button type="button" role="tab" data-st="locks" aria-selected="false">🔒 الأقفال</button></div>
 <div class="panel" style="flex:none" id="st-notif" data-stp>
 <h2 style="margin:0">إرسال إشعار</h2>
 <form id="nsF" style="display:flex;flex-direction:column;gap:10px">
@@ -520,6 +518,11 @@ body.fsm{overflow:hidden}
 <button class="btn" id="ppS" type="submit">حفظ</button></form>
 <p class="msg" id="ppMsg" role="status" style="margin:0"></p>
 <table class="ut"><thead><tr><th>الاسم</th><th>القسم</th><th>الرمز</th><th>الحالة</th><th></th></tr></thead><tbody id="ppT"><tr><td colspan="5" class="empty">جاري التحميل…</td></tr></tbody></table>
+</div>
+<div class="panel" style="flex:none" id="st-locks" data-stp hidden>
+<h2 style="margin:0">🔒 الأقفال</h2>
+<p style="margin:0;font-size:13px;color:var(--mute)">قفل الوصولات: محد يگدر يسوي وصل. قفل المتابعة: الكل يشوف بس، بدون أي تعديل. انت وايلاف ما ينقفل عليكم شي.</p>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn ghost" type="button" id="lkRec" data-k="rec"></button><button class="btn ghost" type="button" id="lkFol" data-k="fol"></button></div>
 </div>
 <div class="panel" style="flex:none" id="lkP" data-stp hidden>
 <h2 style="margin:0">ملفات الأشهر</h2>
@@ -2541,7 +2544,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 // ---------- الإعدادات: التبويبات + إرسال الإشعارات ----------
-function stShow(k){ document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.st === k))); $('st-notif').hidden = k !== 'notif'; $('st-codes').hidden = k !== 'codes'; $('lkP').hidden = k !== 'files'; if (k === 'notif') nsLoad(); }
+function stShow(k){ document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.st === k))); $('st-notif').hidden = k !== 'notif'; $('st-codes').hidden = k !== 'codes'; $('lkP').hidden = k !== 'files'; $('st-locks').hidden = k !== 'locks'; if (k === 'notif') nsLoad(); }
 const nsToName = (to) => to === 'all' ? 'الكل' : to === 'office' ? 'المدير والإداريين' : to.replace(/^dept:/, 'قسم ').replace(/^name:/, '');
 async function nsLoad(){
   try { const u = (await api('users')).users || []; const g = $('nsPeople'); g.textContent = ''; u.filter(x => !x.group && x.active).forEach(x => g.append(new Option(x.name, 'name:' + x.name))); } catch (_) {}
