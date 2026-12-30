@@ -339,6 +339,6 @@ function holDaily_() {
   const now = new Date(), day = fmt_(now, 'yyyy-MM-dd'), pr = PropertiesService.getScriptProperties();
   if (pr.getProperty('hol_' + day)) return;
   if (fmt_(now, 'u') !== '5' && !holOf_(day)) return;
-  if (Number(fmt_(now, 'H')) < 1) return;
+  if (Number(fmt_(now, 'H')) < 1 || !followIdFor_(day.slice(0, 7))) return; // ملف متابعة الشهر بعده ما تجهز: نحاول بعدين
   holMark_(day, true); pr.setProperty('hol_' + day, fmt_(now, 'HH:mm'));
 }
