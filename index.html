@@ -149,8 +149,6 @@ button,input,select{font:inherit;color:inherit}
 <div><h1 id="hello">هلا</h1><p id="hQuote" style="margin:4px 0 8px;font-size:17px;font-weight:600;color:var(--brown,#B0602E)"></p><p id="hsub">إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع</p></div>
 <div class="acts"><span id="hVw" hidden style="display:contents"><label class="f" style="min-width:110px">السنة<select class="in" id="hY"></select></label><label class="f" style="min-width:150px">الشهر<select class="in" id="hM"></select></label></span><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
 </div>
-<div class="panel" id="lkP" style="flex-direction:row;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px"><b style="margin-inline-end:auto">🔒 الأقفال <small style="font-weight:400;color:var(--mute)">(انت وايلاف ما تنقفل عليكم)</small></b>
-<button class="btn ghost" type="button" id="lkRec" data-k="rec"></button><button class="btn ghost" type="button" id="lkFol" data-k="fol"></button></div>
 <div class="kpis">
 <div class="kpi main"><span>مجموع مبيعات الشهر</span><b id="k-all">…</b><small id="k-allc"></small></div>
 <div class="kpi"><span>فرع زيونة</span><b id="k-zayouna">…</b><div class="bar"><i id="b-zayouna" style="background:#B05E2D;width:0"></i></div><small id="c-zayouna"></small></div>
@@ -496,6 +494,8 @@ body.fsm{overflow:hidden}
 <style>.stabs{display:flex;flex-wrap:wrap;gap:8px}.stabs button{padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:15px;font-weight:700;cursor:pointer}.stabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .nsI{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px}.nsI .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.nsI .r .sp{flex:1}
 .nsI details{font-size:13px}.nsI button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer;color:inherit;font-size:12px}</style>
+<div class="panel" id="lkP" style="flex-direction:row;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px"><b style="margin-inline-end:auto">🔒 الأقفال <small style="font-weight:400;color:var(--mute)">(انت وايلاف ما تنقفل عليكم)</small></b>
+<button class="btn ghost" type="button" id="lkRec" data-k="rec"></button><button class="btn ghost" type="button" id="lkFol" data-k="fol"></button></div>
 <div class="stabs" role="tablist"><button type="button" role="tab" data-st="notif" aria-selected="true">📢 الإشعارات</button><button type="button" role="tab" data-st="codes" aria-selected="false">🔑 الرموز</button><button type="button" role="tab" data-st="files" aria-selected="false">📁 ملفات الأشهر</button></div>
 <div class="panel" style="flex:none" id="st-notif" data-stp>
 <h2 style="margin:0">إرسال إشعار</h2>
