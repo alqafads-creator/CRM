@@ -607,7 +607,7 @@ body.fsm{overflow:hidden}
 </div>
 <div id="attAdm" hidden style="display:flex;flex-direction:column;gap:16px">
 <div class="panel" style="gap:10px"><h2 style="margin:0">🏖️ العطل</h2>
-<p style="margin:0;font-size:13px;color:var(--mute)">يوم العطلة: يوصل إشعار لكل الموظفين، البصمة تتوقف وما ينحسب غياب ولا تأخير، وبالمتابعة تنكتب «عطلة» للعملاء الشغالين. الجمعة تنكتب وحدها.</p>
+<p style="margin:0;font-size:13px;color:var(--mute)">يوم العطلة: يوصل إشعار لكل الموظفين، والبصمة تتوقف وما ينحسب غياب ولا تأخير.</p>
 <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end"><label class="f">اليوم<input class="in" type="date" id="holDay"></label><label class="f" style="flex:1;min-width:180px">السبب (اختياري)<input class="in" id="holWhy" placeholder="مثلاً عيد"></label><button class="btn" type="button" id="holGo">🏖️ عطلة</button></div>
 <div id="holList" style="display:flex;flex-direction:column;gap:6px"></div><p class="msg" id="holMsg" role="status" style="margin:0"></p></div>
 <div class="panel"><h2 style="margin:0">طلبات الإجازة</h2><div id="admLv" style="display:flex;flex-direction:column;gap:8px"></div></div>
@@ -2377,7 +2377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const [, m, d] = day.split('-').map(Number);
     if (!confirm('تسوي يوم ' + m + '/' + d + ' عطلة؟ يوصل إشعار لكل الموظفين.')) return;
     const b = $('holGo'); b.disabled = true;
-    try { const r = (await api('attHoliday', {day, why: $('holWhy').value.trim()})).hol; holRender(r.list); $('holWhy').value = ''; attSay('holMsg', 'ok', '✓ صار عطلة وانبعث الإشعار' + (r.marked ? '، وانكتبت «عطلة» لـ ' + r.marked + ' عميل بالمتابعة' : '. «عطلة» تنكتب بالمتابعة بذاك اليوم وحدها.')); }
+    try { const r = (await api('attHoliday', {day, why: $('holWhy').value.trim()})).hol; holRender(r.list); $('holWhy').value = ''; attSay('holMsg', 'ok', '✓ صار عطلة وانبعث الإشعار للموظفين.'); }
     catch (e) { attSay('holMsg', 'err', attErr(e)); } finally { b.disabled = false; }
   });
 });
