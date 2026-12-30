@@ -295,7 +295,7 @@ function attHoliday_(p) {
   cfgSet_('att:off:' + day, why || HOL_TXT);
   const tom = fmt_(new Date(Date.now() + 864e5), 'yyyy-MM-dd'), [y, m, d] = day.split('-').map(Number);
   const when = day === today ? 'اليوم' : day === tom ? 'باچر' : 'يوم ' + m + '/' + d;
-  notify_('all', '🏖️ ' + when + ' عطلة' + (why ? ' (' + why + ')' : '') + '. البصمة متوقفة ذاك اليوم.', '#att');
+  notify_('all', '🏖️ ' + when + ' عطلة' + (why ? ' (' + why + ')' : ''), '#att');
   let marked = 0; if (day === today) marked = holMark_(day, true);
   return { list: holList_(), marked: marked };
 }
