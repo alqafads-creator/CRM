@@ -81,7 +81,8 @@ function doPost(e) {
     if (a === 'followComp') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, followComp_(p, who))); }
     if (a === 'followFor') { need_(role, 'admin'); return out_({ ok: true, follow: followFor_(p) }); }
     if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
-    if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role) });
+    if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role), reload: Number(PropertiesService.getScriptProperties().getProperty('reload_at') || 0) });
+    if (a === 'reloadAll') { need_(role, 'admin'); const t = Date.now(); PropertiesService.getScriptProperties().setProperty('reload_at', String(t)); return out_({ ok: true, reload: t }); }
     if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
     if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
     if (a === 'recLog') { need_(role, 'admin'); let all = []; logSheetsAll_().forEach(lg => { const n = lg.getLastRow() - 1; if (n > 0) all = all.concat(lg.getRange(2, 1, n, 15).getDisplayValues()); }); const n = all.length;

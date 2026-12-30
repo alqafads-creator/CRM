@@ -488,7 +488,7 @@ body.fsm{overflow:hidden}
 <section class="view" id="v-users" hidden>
 <style>.ut{width:100%;border-collapse:collapse;font-size:15px}.ut th{font-size:13px;color:var(--mute);text-align:start;padding:8px 6px;border-bottom:1px solid var(--line)}.ut td{padding:8px 6px;border-bottom:1px solid var(--line)}.ut .in{min-height:38px;padding:6px 10px}</style>
 <div class="cl">
-<div class="hhead"><div><h1 style="margin:0;font-size:28px">⚙️ الإعدادات</h1></div></div>
+<div class="hhead"><div><h1 style="margin:0;font-size:28px">⚙️ الإعدادات</h1></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><button class="btn" id="rlAll" type="button">🔄 تحديث البرنامج للكل</button><small id="rlMsg" style="color:var(--mute);font-size:12px"></small></div></div>
 <style>.stabs{display:flex;flex-wrap:wrap;gap:8px}.stabs button{padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:inherit;font-size:15px;font-weight:700;cursor:pointer}.stabs button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
 .nsI{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px}.nsI .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.nsI .r .sp{flex:1}
 .nsI details{font-size:13px}.nsI button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer;color:inherit;font-size:12px}</style>
@@ -2447,13 +2447,34 @@ function nfTick(){ const gap = Date.now() - nfLast; if (!document.hidden) { if (
 async function nfPoll(){
   if (!ROLE) return; nfLast = Date.now();
   try {
-    const r = (await api('notif', {})).notif; NF = r.items.filter(x => x.pin || Date.now() - x.t < 864e5); // آخر 24 ساعة + المثبّت
+    const j = await api('notif', {}), r = j.notif; rlCheck(Number(j.reload) || 0); NF = r.items.filter(x => x.pin || Date.now() - x.t < 864e5); // آخر 24 ساعة + المثبّت
     const last = nfGet(':pop'); const fresh = NF.filter(x => Number(x.id) > last);
     if (NF.length) nfSet(':pop', Math.max(last, ...NF.map(x => Number(x.id))));
     if (!nfFirst && fresh.length && nfDeskOn()) fresh.slice(0, 5).reverse().forEach(x => { try { const n = new Notification('قاف', {body: x.text, icon: 'logo.png', tag: x.id}); n.onclick = () => { window.focus(); if (x.link) location.hash = x.link; n.close(); }; } catch (_) {} });
     nfFirst = false; nfRender();
   } catch (_) {}
 }
+// ---------- تحديث البرنامج للكل (زر المدير) ----------
+let RL0 = null, rlWait = null;
+function rlDirty(){
+  const rec = !savedOnce && (['client', 'company', 'phone', 'paid'].some(id => $(id) && $(id).value.trim()) || items.some(r => r.work.trim() || num(r.price)));
+  const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.id !== 'pickQ' && String(a.value || '').trim() && !a.closest('#v-receipt');
+  return rec ? 'rec' : (typing ? 'typing' : '');
+}
+function rlGo(){
+  const d = rlDirty();
+  if (!d) { location.reload(); return; }
+  if (d === 'rec') showMsg('err', 'المدير حدّث البرنامج – احفظ الوصل (أو امسحه) وراح تتحدث الصفحة وحدها.');
+  if (!rlWait) rlWait = setInterval(() => { if (!rlDirty()) location.reload(); }, 5000);
+}
+function rlCheck(t){ if (!t) return; if (RL0 === null) { RL0 = t; return; } if (t > RL0) { RL0 = t; rlGo(); } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ROLE && Date.now() - nfLast > 30000) nfPoll(); });
+$('rlAll').addEventListener('click', async () => {
+  if (!confirm('تحدّث البرنامج لكل اللي فاتحيه؟ (اللي كاعدة تكتب وصل تتحدث بعد ما تحفظ)')) return;
+  const b = $('rlAll'); b.disabled = true;
+  try { const j = await api('reloadAll', {}); RL0 = Number(j.reload) || RL0; txt($('rlMsg'), '✓ انبعث. خلال دقيقتين الكل يتحدث.'); }
+  catch (e) { txt($('rlMsg'), errText(e)); } finally { b.disabled = false; }
+});
 function nfStart(){ setTimeout(pushRefresh, 3000); $('nfW').hidden = false; clearInterval(nfT); nfFirst = true; nfPoll(); nfT = setInterval(nfTick, 30000); }
 document.addEventListener('DOMContentLoaded', () => {
   $('nfB').addEventListener('click', (e) => { e.stopPropagation(); const p = $('nfP'); p.hidden = !p.hidden; $('nfB').setAttribute('aria-expanded', String(!p.hidden));
