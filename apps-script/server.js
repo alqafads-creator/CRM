@@ -124,7 +124,6 @@ function doPost(e) {
       return out_({ ok: true, id: id, year: y, years: [MONEY_YEAR].concat(nx ? [MONEY_YEAR + 1] : []), tabs: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).map(s => s.getName()) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p, role) });
     if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
-    if (a === 'recPrinted') return out_({ ok: true, result: recPrinted_(p, who) });
     if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
     if (a === 'salaries') { need_(role, 'admin'); return out_({ ok: true, staff: salaries_(p) }); }
     if (a === 'salaryDel') { need_(role, 'admin'); return out_({ ok: true, result: salaryDel_(p) }); }
@@ -1055,16 +1054,15 @@ function receiptsDay_(p) {
   });
   // تفاصيل الفاتورة من سجل الوصولات
   let log = [];
-  try { log = []; logSheetsAll_().forEach(sh => { if (sh.getLastRow() > 1) log = log.concat(sh.getRange(2, 1, sh.getLastRow() - 1, 18).getValues()); }); if (log.length) log = log.filter(r => String(r[2]) === String(p.iso)); } catch (e) {}
+  try { log = []; logSheetsAll_().forEach(sh => { if (sh.getLastRow() > 1) log = log.concat(sh.getRange(2, 1, sh.getLastRow() - 1, 16).getValues()); }); if (log.length) log = log.filter(r => String(r[2]) === String(p.iso)); } catch (e) {}
   const used = new Set();
   out.forEach(o => {
     const j = log.findIndex((r, ix) => !used.has(ix) && r[3] === o.br && (String(r[4]).trim() === o.name || String(r[5]).trim() === o.name));
     if (j >= 0) { used.add(j); const r = log[j]; let items = []; try { items = JSON.parse(r[8] || '[]'); } catch (e) {}
-      o.pr = isPrinted_(r);
       o.inv = { no: r[1], client: r[4], company: r[5], phone: r[6], work: r[7], items: items, total: r[9], disc: r[10], paid: r[11], rest: r[12], staff: r[13], kind: r[14] }; }
   });
   // وصولات فحص مجانية (ما إلها سطر بخاص جدا)
-  log.forEach((r, ix) => { if (!used.has(ix) && r[14] === 'فحص') out.push({ br: r[3], name: r[4] || r[5], paidK: 0, free: true, pr: isPrinted_(r), inv: { no: r[1], client: r[4], company: r[5], phone: r[6], work: r[7], items: [], total: 0, disc: 0, paid: 0, rest: 0, staff: r[13], kind: r[14] } }); });
+  log.forEach((r, ix) => { if (!used.has(ix) && r[14] === 'فحص') out.push({ br: r[3], name: r[4] || r[5], paidK: 0, free: true, inv: { no: r[1], client: r[4], company: r[5], phone: r[6], work: r[7], items: [], total: 0, disc: 0, paid: 0, rest: 0, staff: r[13], kind: r[14] } }); });
   return out;
 }
 
@@ -1088,29 +1086,6 @@ function recMonth_(p) {
       total: Number(r[9]) || 0, disc: Number(r[10]) || 0, paid: Number(r[11]) || 0, rest: Number(r[12]) || 0, staff: String(r[13]), kind: String(r[14]), note: String(r[15]) });
   }
   return { list: out.slice(off, off + lim), total: out.length, more: out.length > off + lim };
-}
-
-// ---- جرد الوصولات = الوصولات المطبوعة بس. الطباعة تنسجل بعمود «وقت الطباعة» (R) بسجل الوصولات ----
-// الوصولات المحفوظة قبل تشغيل هالميزة تنحسب مطبوعة
-const PRINT_FROM = new Date('2026-12-30T12:30:00+03:00');
-function isPrinted_(r) { return !!r[17] || (r[0] instanceof Date && r[0].getTime() < PRINT_FROM.getTime()); }
-function recPrinted_(p, who) {
-  const no = String(p.no || '').trim(), iso = String(p.iso || '').trim(); if (!/^[^ ]+-\d+$/.test(no)) return { ok: false };
-  const lock = LockService.getScriptLock(); lock.waitLock(15000);
-  try {
-    const shs = logSheetsAll_();
-    for (let k = shs.length - 1; k >= 0; k--) {
-      const sh = shs[k], n = sh.getLastRow() - 1; if (n < 1) continue;
-      const v = sh.getRange(2, 1, n, 3).getDisplayValues();
-      for (let i = v.length - 1; i >= 0; i--) {
-        if (String(v[i][1]).trim() !== no || (iso && String(v[i][2]).trim() !== iso)) continue;
-        if (sh.getRange(1, 18).getValue() !== 'وقت الطباعة') sh.getRange(1, 18).setValue('وقت الطباعة').setBackground('#2D3740').setFontColor('#ffffff').setFontWeight('bold');
-        const c = sh.getRange(i + 2, 18); if (!c.getValue()) c.setValue(new Date()).setNumberFormat('yyyy/MM/dd HH:mm');
-        return { ok: true };
-      }
-    }
-    return { ok: false };
-  } finally { lock.releaseLock(); }
 }
 
 // ================= المستخدمين: رمز لكل موظف =================
