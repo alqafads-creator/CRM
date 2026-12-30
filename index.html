@@ -114,7 +114,8 @@ button,input,select{font:inherit;color:inherit}
 </nav>
 <div class="content">
 <section class="view home" id="v-home">
-<style>
+<style>.lkBar{background:#B42318;color:#fff;font-weight:800;text-align:center;padding:10px;border-radius:10px;margin:8px max(4vw,16px) 0}#lkP .btn.on{background:#B42318;color:#fff;border-color:#B42318}
+
 .lock{max-width:420px;margin:6vh auto 0;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;display:flex;flex-direction:column;gap:14px;text-align:center}
 .lock .ic{width:56px;height:56px;border-radius:16px;background:var(--navy);color:#fff;display:grid;place-items:center;margin:0 auto}
 .lock h2{margin:0;font-size:22px}.lock p{margin:0;color:var(--mute);font-size:14px}
@@ -148,6 +149,8 @@ button,input,select{font:inherit;color:inherit}
 <div><h1 id="hello">هلا</h1><p id="hQuote" style="margin:4px 0 8px;font-size:17px;font-weight:600;color:var(--brown,#B0602E)"></p><p id="hsub">إحصائيات الشهر الحالي (من 28 إلى 28) من شيت خاص جدا – المبالغ بالألف د.ع</p></div>
 <div class="acts"><span id="hVw" hidden style="display:contents"><label class="f" style="min-width:110px">السنة<select class="in" id="hY"></select></label><label class="f" style="min-width:150px">الشهر<select class="in" id="hM"></select></label></span><button class="btn ghost" id="relock" type="button">قفل</button><button class="btn ghost" id="chpin" type="button" hidden>تغيير الرمز</button><button class="btn ghost" id="refresh" type="button">تحديث</button><a class="lnk" href="#receipt">+ وصل قبض</a></div>
 </div>
+<div class="panel" id="lkP" style="flex-direction:row;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px"><b style="margin-inline-end:auto">🔒 الأقفال <small style="font-weight:400;color:var(--mute)">(انت وايلاف ما تنقفل عليكم)</small></b>
+<button class="btn ghost" type="button" id="lkRec" data-k="rec"></button><button class="btn ghost" type="button" id="lkFol" data-k="fol"></button></div>
 <div class="kpis">
 <div class="kpi main"><span>مجموع مبيعات الشهر</span><b id="k-all">…</b><small id="k-allc"></small></div>
 <div class="kpi"><span>فرع زيونة</span><b id="k-zayouna">…</b><div class="bar"><i id="b-zayouna" style="background:#B05E2D;width:0"></i></div><small id="c-zayouna"></small></div>
@@ -191,6 +194,7 @@ button,input,select{font:inherit;color:inherit}
 </style>
 <div class="cl">
 <div class="hhead">
+<div class="lkBar" id="lkBarF" hidden>🔒 المتابعة مقفولة من المدير – مشاهدة بس</div>
 <div><h1 style="margin:0;font-size:28px">متابعة العملاء</h1><p id="clSub">من شيت المتابعة</p></div>
 <span id="clRefresh" hidden></span></div>
 <div class="panel" id="rollP" hidden style="border:2px solid #B05E2D;gap:10px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><div><h2 style="margin:0" id="rollH">📋 جهّز متابعة الشهر الجديد</h2><p style="margin:2px 0 0;font-size:13px;color:var(--mute)" id="rollSub"></p></div>
@@ -704,6 +708,7 @@ body.fsm{overflow:hidden}
 <div class="aov" id="arOv" hidden><div class="bar2"><button class="btn" id="arPdf" type="button">حفظ PDF</button><button class="btn ghost" id="arSend" type="button" style="background:var(--card)">إرسال</button><button class="btn ghost" id="arPrint" type="button" style="background:var(--card)">طباعة</button><button class="btn ghost" id="arClose" type="button" style="background:var(--card)">إغلاق</button></div><div id="archPaper" style="width:min(600px,100%)"></div></div>
 </section>
 <section class="view" id="v-receipt" hidden>
+<div class="lkBar" id="lkBarR" hidden>🔒 الوصولات مقفولة حالياً</div>
 <style>
 .top{max-width:1380px;margin:0 auto;padding:24px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .top h1{margin:0;font-size:26px;line-height:1.2}
@@ -1347,11 +1352,11 @@ function renderClients(){
 const REC_OK = () => ROLE === 'admin' || (ROLE === 'office' && ['شهد', 'مريم ادارة', 'سبا', 'سلى'].includes(USERNAME)); // وصولات العملاء
 const FBOSS = () => ROLE === 'admin' || ['شهد', 'مريم ادارة'].includes(USERNAME); // شهد ومريم: لوحة المدير بالمتابعة بدون حذف العميل
 const anyDayRole = () => ROLE === 'admin' || ROLE === 'manager' || (ROLE === 'office' && !FLIM);
-function canEditDay(d, c){ const t = todayD(); if (ROF) return false;
+function canEditDay(d, c){ const t = todayD(); if (ROF || folLk()) return false;
   if (FLIM) return !FLIM.ro && !!FLIM.sec && !!c && (c.sec || '') === FLIM.sec && (FLIM.anyDay || (t.m === FM && d === t.d)); // سبا: مشاهدة بس · سلى: أيام قسم الاستوديو
   return anyDayRole() || (ROLE === 'staff' && t.m === FM && d === t.d); }
 function editPhone(td, c){
-  if (ROF || td.querySelector('input')) return;
+  if (ROF || folLk() || td.querySelector('input')) return;
   const old = c.ph; const inp = document.createElement('input'); inp.className = 'in'; inp.dir = 'ltr'; inp.inputMode = 'tel'; inp.value = old ? '0' + old.replace(/^0/, '') : '';
   inp.style.cssText = 'min-height:30px;padding:2px 6px;width:130px;font-size:13px'; td.textContent = ''; td.append(inp); inp.focus(); inp.select();
   let done = false;
@@ -1590,6 +1595,7 @@ function renderDaily(){
 }
 const todayD = () => { const t = new Date(); return {m: t.getMonth() + 1, d: t.getDate()}; };
 function openClient(c, pickDay){
+  if (folLk()) { viewNote('🔒 المتابعة مقفولة من المدير – مشاهدة بس.'); return; }
   if (ROF) { viewNote('متابعة شهر ' + FM + ' – ' + FY + ' مشاهدة بس. ارجع للشهر الحالي حتى تعدل.'); return; }
   { const bx = $('dBoss'); const boss = FBOSS(); bx.hidden = !boss; bx.style.display = boss ? 'flex' : 'none'; $('dDel').hidden = ROLE !== 'admin'; $('dCompW').hidden = ROLE !== 'admin'; $('dCompW').style.display = ROLE === 'admin' ? 'flex' : 'none'; $('dCompF').hidden = true; $('dCompN').value = ''; $('dCompR').value = ''; $('dClr').hidden = ROLE !== 'admin'; $('dClr').style.display = ROLE === 'admin' ? 'contents' : 'none'; }
   cur = c; $('dName').textContent = c.co || c.cl; $('dMsg').className = 'msg'; $('dNote').value = '';
@@ -1861,7 +1867,23 @@ async function loadYear(){
     const b = document.createElement('b'); b.className = yin - yout >= 0 ? 'pos' : 'neg'; b.textContent = 'صافي ' + sgn(yin - yout); tot.append(a, b); box.append(tot);
   } catch (e) { bgYearDone = false; box.textContent = ''; box.append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
+// ---------- أقفال المدير (الوصولات / المتابعة) ----------
+let LOCKS = {rec: false, fol: false};
+const lkBoss = () => ROLE === 'admin' || ROLE === 'manager';
+const folLk = () => !!LOCKS.fol && !lkBoss();
+function lkApply(l){
+  if (l) LOCKS = {rec: !!l.rec, fol: !!l.fol};
+  const b = lkBoss();
+  $('lkBarR').hidden = !(LOCKS.rec && !b); $('lkBarF').hidden = !(LOCKS.fol && !b);
+  [['lkRec', 'rec', 'الوصولات'], ['lkFol', 'fol', 'المتابعة']].forEach(([id, k, n]) => { const x = $(id); x.classList.toggle('on', !!LOCKS[k]); x.textContent = (LOCKS[k] ? '🔒 ' + n + ' مقفولة – افتحها' : '🔓 ' + n + ' مفتوحة – اقفلها'); });
+  if (LOCKS.rec && !b && location.hash === '#receipt') { location.hash = '#home'; alert('🔒 الوصولات مقفولة حالياً'); }
+}
+['lkRec', 'lkFol'].forEach(id => $(id).addEventListener('click', async () => {
+  const x = $(id), k = x.dataset.k, on = !LOCKS[k]; x.disabled = true;
+  try { lkApply((await api('setLock', {kind: k, on})).locks); } catch (e) { alert(errText(e)); } finally { x.disabled = false; }
+}));
 function route(){
+  if (location.hash === '#receipt' && LOCKS.rec && ROLE && !lkBoss()) { location.hash = '#home'; alert('🔒 الوصولات مقفولة حالياً'); return; }
   const r = ({'#receipt':'receipt','#clients':'clients','#debts':'debts','#budget':'budget','#salary':'salary','#newcl':'newcl','#users':'users','#myslip':'myslip','#att':'att','#archive':'archive'})[location.hash] || 'home';
   const allowR = {manager: ['home', 'receipt', 'clients', 'debts'], office: ['home', 'receipt', 'clients', 'debts', 'myslip'], staff: ['home', 'clients', 'myslip'], slip: ['home', 'myslip']}[ROLE];
   if ((allowR && !allowR.includes(r) && !(r === 'att' && ATTON) && !(r === 'archive' && REC_OK())) || (r === 'att' && !ATTON)) { location.hash = '#home'; return; }
@@ -2475,7 +2497,7 @@ function nfTick(){ const gap = Date.now() - nfLast; if (!document.hidden) { if (
 async function nfPoll(){
   if (!ROLE) return; nfLast = Date.now();
   try {
-    const j = await api('notif', {}), r = j.notif; rlCheck(Number(j.reload) || 0); NF = r.items.filter(x => x.pin || Date.now() - x.t < 864e5); // آخر 24 ساعة + المثبّت
+    const j = await api('notif', {}), r = j.notif; rlCheck(Number(j.reload) || 0); if (j.locks) lkApply(j.locks); NF = r.items.filter(x => x.pin || Date.now() - x.t < 864e5); // آخر 24 ساعة + المثبّت
     const last = nfGet(':pop'); const fresh = NF.filter(x => Number(x.id) > last);
     if (NF.length) nfSet(':pop', Math.max(last, ...NF.map(x => Number(x.id))));
     if (!nfFirst && fresh.length && nfDeskOn()) fresh.slice(0, 5).reverse().forEach(x => { try { const n = new Notification('قاف', {body: x.text, icon: 'logo.png', tag: x.id}); n.onclick = () => { window.focus(); if (x.link) location.hash = x.link; n.close(); }; } catch (_) {} });
@@ -2840,7 +2862,7 @@ function applyRole(){
 async function doLogin(pin){
   PIN = pin; alertGone.done = false; const j = await api('login');
   if (j.money) moneyIds = j.money; // ملفات خاص جدا توصل ويه الدخول (بدون طلبات إضافية)
-  ROLE = j.role; setTimeout(recLock, 0); USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; FLIM = j.flim || null; mcp = {};
+  ROLE = j.role; setTimeout(recLock, 0); setTimeout(() => lkApply(j.locks), 0); USERNAME = j.name || ''; USERDEPT = j.dept || ''; ATTON = !!j.att; FLIM = j.flim || null; mcp = {};
   if (j.follow) { FOLLOW.id = j.follow.id; FM = j.follow.m; FY = j.follow.y; FOLLOW.sheetId = j.follow.gid || FOLLOW.sheetId; document.querySelectorAll('.fmName').forEach(e => { e.textContent = fmName(); });
     const url = 'https://docs.google.com/spreadsheets/d/' + FOLLOW.id + '/edit'; ['bigFollow', 'clSheetLink'].forEach(id => { const e = $(id); if (e) { e.href = url; e.dataset.sheet = url; } }); }
   try { sessionStorage.setItem('qafpin', pin); } catch (_) {}

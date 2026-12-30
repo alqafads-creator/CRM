@@ -170,6 +170,7 @@ function saveReceipt_(d, role) {
   try {
     // المدير يختار وين ينزل الوصل، والباقي ينزل بالثلاثة
     const T = (role === 'admin' || role === 'manager') && d.to ? { money: !!d.to.money, follow: !!d.to.follow, debt: !!d.to.debt } : { money: true, follow: true, debt: true };
+    if (role !== 'admin' && role !== 'manager' && locks_().fol) { T.follow = false; d.followRow = 0; } // المتابعة مقفولة: الوصل ينحفظ بالفلوس بس
     if (!T.money && !T.follow && !T.debt) throw new Error('اختار شيت واحد على الأقل حتى ينزل بيه الوصل. ما انحفظ شي.');
     const parts = String(d.iso || '').split('-').map(Number);
     if (parts.length !== 3) throw new Error('التاريخ غلط');

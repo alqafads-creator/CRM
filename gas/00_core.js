@@ -58,7 +58,12 @@ function doPost(e) {
     if (role === 'slip' && ['login', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك'); // الاستوديو والكول سنتر: شريط الراتب بس
     if (role === 'staff' && ['login', 'get', 'colors', 'saveNote', 'delNote', 'portalLink', 'portalGet', 'portalNeed', 'mySlip', 'notif', 'notifSeen', 'attMe', 'attPunch', 'leaveReq'].concat(PUSH_ACTS).indexOf(a) < 0) throw new Error('هذا القسم مو ضمن صلاحيتك');
     if (role === 'staff' && a === 'get' && String(p.id) !== followId_()) throw new Error('هذا القسم مو ضمن صلاحيتك');
-    if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, flim: FOLLOW_LIMIT[who.name] || null, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
+    // ---- أقفال المدير: الوصولات / المتابعة (المدير وايلاف ما ينقفل عليهم) ----
+    const BOSS = role === 'admin' || role === 'manager', LK = locks_();
+    if (!BOSS && LK.rec && a === 'saveReceipt') throw new Error('🔒 الوصولات مقفولة حالياً');
+    if (!BOSS && LK.fol && ['saveNote', 'delNote', 'saveRow', 'followMove', 'followDel', 'followColor', 'followComp'].indexOf(a) >= 0) throw new Error('🔒 المتابعة مقفولة حالياً (مشاهدة بس)');
+    if (a === 'setLock') { if (!BOSS) throw new Error('للمدير بس'); return out_({ ok: true, locks: lockSet_(p) }); }
+    if (a === 'login') { const fm = role === 'slip' ? null : followInfo_(); return out_({ ok: true, locks: LK, flim: FOLLOW_LIMIT[who.name] || null, role: role, name: who.name || '', dept: who.dept || '', follow: fm, att: role === 'admin' || !!attLive_(), money: role === 'admin' ? (() => { const m = {}; m[MONEY_YEAR] = MONEY_ID; const nx = moneyNextId_(); if (nx) m[MONEY_YEAR + 1] = nx; return m; })() : null }); }
     if (a === 'links') { need_(role, 'admin'); return out_({ ok: true, links: linksList_() }); }
     if (a === 'setLink') { need_(role, 'admin'); return out_({ ok: true, links: setLink_(p) }); }
     if (a === 'pushFlush') return out_({ ok: true, n: pushFlush_() });
@@ -81,7 +86,7 @@ function doPost(e) {
     if (a === 'followComp') { need_(role, 'admin'); return out_(Object.assign({ ok: true }, followComp_(p, who))); }
     if (a === 'followFor') { need_(role, 'admin'); return out_({ ok: true, follow: followFor_(p) }); }
     if (a === 'slipMonth') { need_(role, 'admin'); return out_({ ok: true, slip: slipMonth_(p) }); }
-    if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role), reload: Number(PropertiesService.getScriptProperties().getProperty('reload_at') || 0) });
+    if (a === 'notif') return out_({ ok: true, notif: notifList_(who, role), locks: locks_(), reload: Number(PropertiesService.getScriptProperties().getProperty('reload_at') || 0) });
     if (a === 'reloadAll') { need_(role, 'admin'); const t = Date.now(); PropertiesService.getScriptProperties().setProperty('reload_at', String(t)); return out_({ ok: true, reload: t }); }
     if (a === 'cashCount') { need_(role, 'admin'); return out_({ ok: true, cash: cashCount_(p) }); }
     if (a === 'cashReport') { need_(role, 'admin'); return out_({ ok: true, cash: cashReport_(p) }); }
@@ -171,6 +176,12 @@ function auth_(pin) {
   throw new Error('الرمز غلط');
 }
 
+function locks_() { const pr = PropertiesService.getScriptProperties(); return { rec: pr.getProperty('lock_rec') === '1', fol: pr.getProperty('lock_fol') === '1' }; }
+function lockSet_(p) {
+  const k = p.kind === 'rec' ? 'lock_rec' : p.kind === 'fol' ? 'lock_fol' : ''; if (!k) throw new Error('نوع القفل غلط');
+  const pr = PropertiesService.getScriptProperties(); if (p.on) pr.setProperty(k, '1'); else pr.deleteProperty(k);
+  return locks_();
+}
 function need_(role, want) {
   if (want === 'admin' && role !== 'admin') throw new Error('هذا القسم للإدارة بس');
 }
