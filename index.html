@@ -2233,7 +2233,7 @@ let ROLL = null;
 async function rollCheck(){
   const P = $('rollP'); if (ROLE !== 'admin') { P.hidden = true; return; }
   try { ROLL = (await api('rollState')).roll; } catch (_) { P.hidden = true; return; }
-  if (!ROLL || !ROLL.show) { P.hidden = true; return; } P.hidden = false;
+  if (!ROLL || !ROLL.show || ROLL.locked) { P.hidden = true; return; } P.hidden = false; // بعد النقل المربع يختفي
   txt($('rollH'), '📋 جهّز متابعة شهر ' + ROLL.T.m + ' / ' + ROLL.T.y);
   txt($('rollSub'), ROLL.locked ? '✓ انتقلت بتاريخ ' + ROLL.done + '. البرنامج صار يشتغل على ملف الشهر الجديد، والشهر السابق أرشيف.'
     : ROLL.done ? '✓ انتقلت بتاريخ ' + ROLL.done + '. تكدر تعيده لحد آخر يوم بالشهر (يمسح ملف الشهر الجديد وينقل من جديد بآخر شكل).'
