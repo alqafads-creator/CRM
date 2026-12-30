@@ -2210,7 +2210,7 @@ async function rollCheck(){
   try { ROLL = (await api('rollState')).roll; } catch (_) { P.hidden = true; return; }
   if (!ROLL || !ROLL.show) { P.hidden = true; return; } P.hidden = false;
   txt($('rollH'), '📋 جهّز متابعة شهر ' + ROLL.T.m + ' / ' + ROLL.T.y);
-  txt($('rollSub'), ROLL.locked ? '✓ انتقلت بتاريخ ' + ROLL.done + '. الشهر الجديد بدا، فالنقل مقفول حتى ما ينمسح شغله.'
+  txt($('rollSub'), ROLL.locked ? '✓ انتقلت بتاريخ ' + ROLL.done + '. البرنامج صار يشتغل على ملف الشهر الجديد، والشهر السابق أرشيف.'
     : ROLL.done ? '✓ انتقلت بتاريخ ' + ROLL.done + '. تكدر تعيده لحد آخر يوم بالشهر (يمسح ملف الشهر الجديد وينقل من جديد بآخر شكل).'
     : 'الزر يطلع من يوم 28 لحد يوم 2. الأفضل تنقل آخر يوم بالليل، حتى يدخل كل اللي انضاف وجدد.');
   $('rollGo').hidden = ROLL.locked; $('rollGo').textContent = ROLL.done ? 'إعادة النقل' : 'عرض اللي راح ينتقل';
@@ -2231,7 +2231,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ok.addEventListener('click', async () => { ok.disabled = true; ok.textContent = 'جاري النقل…';
         try { const r = (await api('rollDo')).roll; B.textContent = ''; B.hidden = true; $('rollMsg').className = 'msg ok';
           $('rollMsg').textContent = '✓ تجهزت متابعة شهر ' + r.T.m + ': انتقل ' + r.total + ' عميل، و' + r.red.length + ' أحمر ما انتقل.' + (r.created ? ' انسوى ملف جديد' + (r.shared ? ' وانشارك ويه: ' + r.shared : '') + '.' : '') + ' يشتغل بالبرنامج من يوم 1.';
-          rollCheck(); }
+          rollCheck(); try { await api('reloadAll', {}); } catch (_) {} setTimeout(() => location.reload(), 3000); } // الكل يتحدث ويشتغل على الملف الجديد
         catch (e) { ok.disabled = false; ok.textContent = 'نفذ النقل'; $('rollMsg').className = 'msg err'; $('rollMsg').textContent = errText(e); } });
       B.append(ok);
     } catch (e) { $('rollMsg').className = 'msg err'; $('rollMsg').textContent = errText(e); }

@@ -10,6 +10,10 @@ function ym_(d) { const t = Utilities.formatDate(d || new Date(), 'Asia/Baghdad'
 // ملف المتابعة: ملف الشهر الحالي إذا انربط، وإلا آخر شهر مربوط قبله، وإلا ملف 12- 2026
 function followPick_() {
   const cfg = cfg_(); const now = ym_();
+  // بعد «نفذ النقل» (من يوم 28): البرنامج يعتمد ملف الشهر الجاي فوراً، والشهر السابق يبقى أرشيف
+  const td = new Date(), dd = Number(Utilities.formatDate(td, 'Asia/Baghdad', 'd'));
+  if (dd >= 28) { const nk = Utilities.formatDate(new Date(td.getFullYear(), td.getMonth() + 1, 15), 'Asia/Baghdad', 'yyyy-MM');
+    if (cfg['roll:' + nk] && cfg['follow:' + nk]) return { id: cfg['follow:' + nk], key: nk }; }
   const keys = Object.keys(cfg).filter(k => /^follow:\d{4}-\d{2}$/.test(k) && k.slice(7) <= now).sort();
   if (keys.length) { const k = keys[keys.length - 1]; return { id: cfg[k], key: k.slice(7) }; }
   return { id: FOLLOW_ID, key: '2026-12' };

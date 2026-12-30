@@ -296,7 +296,7 @@ function rollState_() {
   else if (d <= 2) { T = { y: y, m: m }; S = m === 1 ? { y: y - 1, m: 12 } : { y: y, m: m - 1 }; }
   else return { show: false };
   const sk = ymOf_(S.y, S.m), tk = ymOf_(T.y, T.m), done = cfg_()['roll:' + tk] || '';
-  return { show: true, S: S, T: T, sk: sk, tk: tk, src: followIdFor_(sk), tgt: followIdFor_(tk), done: done, locked: d <= 2 && !!done };
+  return { show: true, S: S, T: T, sk: sk, tk: tk, src: followIdFor_(sk), tgt: followIdFor_(tk), done: done, locked: !!done }; // بعد النقل البرنامج يشتغل على الملف الجديد، فإعادة النقل تنقفل حتى ما تمسح الجديد
 }
 function rollNotify_() {
   const st = rollState_(); if (!st.show || st.done || cfg_()['roll_n:' + st.tk]) return;
@@ -307,7 +307,7 @@ function rollNotify_() {
 function rollPlan_(doIt) {
   const st = rollState_(); if (!st.show) throw new Error('زر النقل يشتغل من يوم 28 لحد يوم 2 بس');
   if (!st.src) throw new Error('ما لكيت ملف متابعة شهر ' + st.S.m);
-  if (doIt && st.locked) throw new Error('الشهر الجديد بدا والنقل صار سابقاً. ما أعيده حتى ما ينمسح شغل الشهر الجديد.');
+  if (doIt && st.locked) throw new Error('النقل صار سابقاً والبرنامج صار يشتغل على ملف الشهر الجديد. ما أعيده حتى ما ينمسح شغله.');
   const ps = SpreadsheetApp.openById(st.src).getSheetByName(FOLLOW_TAB); if (!ps) throw new Error('ما لكيت تبويب «متابعة» بملف شهر ' + st.S.m);
   const PL = lay_(ps), last = ps.getLastRow(); if (last < PL.first) throw new Error('ملف شهر ' + st.S.m + ' فارغ');
   const v = ps.getRange(PL.first, 1, last - PL.first + 1, PL.cols).getDisplayValues(), bg = ps.getRange(PL.first, 1, last - PL.first + 1, 1).getBackgrounds();
@@ -1253,6 +1253,10 @@ function ym_(d) { const t = Utilities.formatDate(d || new Date(), 'Asia/Baghdad'
 // ملف المتابعة: ملف الشهر الحالي إذا انربط، وإلا آخر شهر مربوط قبله، وإلا ملف 12- 2026
 function followPick_() {
   const cfg = cfg_(); const now = ym_();
+  // بعد «نفذ النقل» (من يوم 28): البرنامج يعتمد ملف الشهر الجاي فوراً، والشهر السابق يبقى أرشيف
+  const td = new Date(), dd = Number(Utilities.formatDate(td, 'Asia/Baghdad', 'd'));
+  if (dd >= 28) { const nk = Utilities.formatDate(new Date(td.getFullYear(), td.getMonth() + 1, 15), 'Asia/Baghdad', 'yyyy-MM');
+    if (cfg['roll:' + nk] && cfg['follow:' + nk]) return { id: cfg['follow:' + nk], key: nk }; }
   const keys = Object.keys(cfg).filter(k => /^follow:\d{4}-\d{2}$/.test(k) && k.slice(7) <= now).sort();
   if (keys.length) { const k = keys[keys.length - 1]; return { id: cfg[k], key: k.slice(7) }; }
   return { id: FOLLOW_ID, key: '2026-12' };
