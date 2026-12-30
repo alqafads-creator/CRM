@@ -642,7 +642,7 @@ body.fsm{overflow:hidden}
 <div class="cl">
 <div class="hhead"><div><h1 style="margin:0;font-size:28px">ميزانية الشركة</h1><p>من شيت «خاص جدا 2026» – المبالغ بالألف د.ع</p></div>
 <span id="bgMw" hidden><select id="bgY" aria-hidden="true" tabindex="-1"></select><select id="bgM" aria-hidden="true" tabindex="-1"></select></span><div class="kpi" style="padding:10px 16px;min-width:0"><span>الشهر</span><b id="bgMl" style="font-size:20px">…</b></div></div>
-<a class="big" style="margin:0 auto;min-height:170px" href="https://docs.google.com/spreadsheets/d/1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY/edit?gid=1262354331" target="_blank" rel="noopener">
+<a class="big" id="bgGo" style="margin:0 auto;min-height:170px" href="https://docs.google.com/spreadsheets/d/1p86cHti9zcxG6iQw2eov1vz93l6Bt4p5AOM8l7j5rIY/edit?gid=1262354331" target="_blank" rel="noopener">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16l4-5 3 3 5-6"></path></svg>
 <b>الانتقال إلى الميزانية</b><small>يفتح شيت «خاص جدا» بـ Google Sheets</small></a>
 <div class="lock" id="bgLock"><h2>الميزانية للإدارة بس</h2><p>ادخل برمز الإدارة حتى تشوفها.</p></div>
@@ -1735,8 +1735,17 @@ async function budgetGate(){
     renderBudget(); if (!bgYearDone) loadYear();
   } catch (e) { txt($('bgYear'), ''); $('bgYear').append(Object.assign(document.createElement('div'), {className:'empty', textContent: errText(e)})); }
 }
+// زر «الانتقال إلى الميزانية» يفتح ملف خاص جدا للسنة المالية وتبويب الشهر المعروض
+const bgGids = {};
+async function bgGoLink(y, t){
+  try {
+    if (!bgGids[y]) { const j = await api('tabs', {year: y}); bgGids[y] = {id: j.id, g: j.gids || {}}; }
+    const o = bgGids[y], g = o.g[String(t || '').replace(/\s/g, '')];
+    $('bgGo').href = 'https://docs.google.com/spreadsheets/d/' + o.id + '/edit' + (g != null ? '#gid=' + g : '');
+  } catch (_) {}
+}
 async function renderBudget(){
-  const t = $('bgM').value; txt($('bgMl'), t + ' – ' + BGY); ['bg-in', 'bg-out', 'bg-net'].forEach(id => txt($(id), '…'));
+  const t = $('bgM').value; txt($('bgMl'), t + ' – ' + BGY); bgGoLink(BGY, t); ['bg-in', 'bg-out', 'bg-net'].forEach(id => txt($(id), '…'));
   try {
     const d = await monthData(t);
     txt($('bg-in'), fk(d.tin)); txt($('bg-inS'), 'زيونة + منصور + تحويلات');

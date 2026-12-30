@@ -121,7 +121,7 @@ function doPost(e) {
     if (a === 'get') return out_({ ok: true, values: get_(role, p.id, p.range) });
     if (a === 'colors') return out_({ ok: true, colors: colors_() });
     if (a === 'tabs') { need_(role, 'admin'); const nx = moneyNextId_(), y = Number(p.year) || MONEY_YEAR; const id = y === MONEY_YEAR + 1 ? nx : MONEY_ID; if (!id) throw new Error('ملف خاص جدا ' + y + ' مو مربوط');
-      return out_({ ok: true, id: id, year: y, years: [MONEY_YEAR].concat(nx ? [MONEY_YEAR + 1] : []), tabs: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).map(s => s.getName()) }); }
+      return out_({ ok: true, id: id, year: y, years: [MONEY_YEAR].concat(nx ? [MONEY_YEAR + 1] : []), tabs: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).map(s => s.getName()), gids: SpreadsheetApp.openById(id).getSheets().filter(s => !s.isSheetHidden()).reduce((o, s) => { o[s.getName().replace(/\s/g, '')] = s.getSheetId(); return o; }, {}) }); }
     if (a === 'saveReceipt') return out_({ ok: true, result: saveReceipt_(p, role) });
     if (a === 'cancelReceipt') { need_(role, 'admin'); return out_({ ok: true, result: cancelReceipt_(p) }); }
     if (a === 'receiptsDay') { need_(role, 'admin'); return out_({ ok: true, day: receiptsDay_(p) }); }
