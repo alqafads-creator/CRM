@@ -260,7 +260,8 @@ function saveReceipt_(d, role) {
         fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, dt, deptStaff_(own, d.staff)]]);
         fs.getRange(row, 1, 1, cols_(fs)).setBackground(color);
         let note = '';
-        if (mine.length) {
+        const fi = followInfo_(), sameM = fi.y === parts[0] && fi.m === parts[1]; // بعد النقل المبكر: ملف الشهر الجاي ما بيه أيام هالشهر، فما نكتب بخانة يوم غلط
+        if (mine.length && sameM) {
           // أي تعديل على نوع العمل ينكتب بخانة اليوم: ترويج = تجديد اشتراك، غيره = تعديل
           const tag = own === 'promo' ? 'تجديد اشتراك' : 'تعديل: ' + mine.join(' + ');
           const cell = fs.getRange(row, dayCol_(fs, parts[2]));

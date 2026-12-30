@@ -234,6 +234,7 @@ function saveNote_(p, role, name) {
     // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
     const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
     if (role === 'staff' && day !== today) throw new Error('تكدر تكتب بخانة اليوم (' + today + ') بس');
+    if (role === 'staff' && !followInfo_().current) throw new Error('المتابعة انتقلت لملف الشهر الجديد وبعده ما بدا. الكتابة ترجع من أول يوم بالشهر.');
     followGuard_(name, sh, row, day, today);
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');

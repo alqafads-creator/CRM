@@ -234,6 +234,7 @@ function saveNote_(p, role, name) {
     // الموظفين يكتبون بخانة اليوم بس، والإداريين والمديرة بأي يوم
     const today = Number(Utilities.formatDate(new Date(), 'Asia/Baghdad', 'd'));
     if (role === 'staff' && day !== today) throw new Error('تكدر تكتب بخانة اليوم (' + today + ') بس');
+    if (role === 'staff' && !followInfo_().current) throw new Error('المتابعة انتقلت لملف الشهر الجديد وبعده ما بدا. الكتابة ترجع من أول يوم بالشهر.');
     followGuard_(name, sh, row, day, today);
     const cur = sh.getRange(row, 1, 1, 4).getDisplayValues()[0];
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
@@ -560,7 +561,8 @@ function saveReceipt_(d, role) {
         fs.getRange(row, 2, 1, 6).setValues([[b.short, d.client, d.phone, work, dt, deptStaff_(own, d.staff)]]);
         fs.getRange(row, 1, 1, cols_(fs)).setBackground(color);
         let note = '';
-        if (mine.length) {
+        const fi = followInfo_(), sameM = fi.y === parts[0] && fi.m === parts[1]; // بعد النقل المبكر: ملف الشهر الجاي ما بيه أيام هالشهر، فما نكتب بخانة يوم غلط
+        if (mine.length && sameM) {
           // أي تعديل على نوع العمل ينكتب بخانة اليوم: ترويج = تجديد اشتراك، غيره = تعديل
           const tag = own === 'promo' ? 'تجديد اشتراك' : 'تعديل: ' + mine.join(' + ');
           const cell = fs.getRange(row, dayCol_(fs, parts[2]));
