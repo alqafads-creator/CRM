@@ -901,6 +901,10 @@ const isoOf = (d) => FY + '-' + String(FM).padStart(2, '0') + '-' + String(d).pa
 const tdEarly = () => typeof uptoFM === 'function' && uptoFM() === 0;
 const tdM = () => tdEarly() ? new Date().getMonth() + 1 : FM, tdY = () => tdEarly() ? new Date().getFullYear() : FY;
 const tdIso = (d) => tdY() + '-' + String(tdM()).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+// جرد اليوم = الشهر المالي (من 28 لحد 27): الاختيار يرجع التاريخ الكامل
+function fiscalDays(){ const n = new Date(), st = n.getDate() >= 28 ? new Date(n.getFullYear(), n.getMonth(), 28) : new Date(n.getFullYear(), n.getMonth() - 1, 28), out = [];
+  for (let t = new Date(st); ; t.setDate(t.getDate() + 1)) { out.push(new Date(t)); if (t.getDate() === 27) break; } return out; }
+function tdSel(){ const v = $('tdDay').value || isoD(new Date()), [y, m, d] = v.split('-').map(Number); return {y, m, d, iso: v, inFile: y === FY && m === FM}; }
 const BLOCKS = {zayouna:{cols:['B','C','D'], short:'زيونة', label:'مبيعات فرع زيونة', pre:'ز'},
                 mansour:{cols:['H','I','J'], short:'منصور', label:'مبيعات فرع المنصور', pre:'م'},
                 online:{cols:['N','O','P'], short:'اونلاين', label:'مبيعات اونلاين', pre:'ا'}};
@@ -1506,16 +1510,16 @@ const JCOL = {'اونلاين': '#2FA57A', 'زيونة': '#B05E2D', 'المنص�
 // ---------- جرد الوصولات لليوم المختار ----------
 let rcSeq = 0;
 async function loadReceiptsDay(){
-  const d = Number($('tdDay').value) || todayD().d, box = $('rcList'); const my = ++rcSeq;
+  const S = tdSel(), d = S.d, box = $('rcList'); const my = ++rcSeq;
   box.innerHTML = '<div class="empty">جاري التحميل…</div>';
-  const iso = tdIso(d);
+  const iso = S.iso;
   try {
     const list = (await api('receiptsDay', {iso})).day || []; if (my !== rcSeq) return;
     box.textContent = '';
     const fmt = (k) => (Math.round(k * 1000)).toLocaleString('en-US') + ' د.ع';
     const paid = list.filter(x => !x.free);
     const sum = paid.reduce((a, x) => a + x.paidK, 0);
-    txt($('rcSub'), 'يوم ' + tdM() + '/' + d + ' – من شيت خاص جدا' + (d >= 28 ? ' (تبويب الشهر الجاي)' : ''));
+    txt($('rcSub'), 'يوم ' + S.m + '/' + d + ' – من شيت خاص جدا');
     const brs = [['اونلاين', 'اونلاين'], ['زيونة', 'زيونة'], ['المنصور', 'منصور']].map(([n, k]) => [n, paid.filter(x => x.br === k)]);
     jTiles(box, [['عدد الوصولات', paid.length, 'hi'], ['المبلغ الواصل', fmt(sum), 'hi']].concat(brs.map(([n, a]) => [n, a.length, a.length ? '' : 'z', a.length ? fmt(a.reduce((t, x) => t + x.paidK, 0)) : ''])));
     const k1 = (n) => (Math.round(n * 1000)).toLocaleString('en-US');
@@ -1551,8 +1555,7 @@ function showInvoice(r, x){
     cb.addEventListener('click', async () => {
       if (!cb.dataset.sure) { cb.dataset.sure = '1'; cb.classList.add('sure'); cb.textContent = 'متأكد؟ ينمسح من كل الشيتات'; setTimeout(() => { if (cb.isConnected && cb.dataset.sure && !cb.disabled) { delete cb.dataset.sure; cb.classList.remove('sure'); cb.textContent = 'إلغاء الوصل'; } }, 5000); return; }
       cb.disabled = true; cb.textContent = 'جاري الإلغاء…';
-      const d = Number($('tdDay').value) || todayD().d;
-      try { const res = (await api('cancelReceipt', {iso: tdIso(d), no: (x.inv && x.inv.no) || '', br: x.br, row: x.row, name: x.name})).result;
+      try { const res = (await api('cancelReceipt', {iso: tdSel().iso, no: (x.inv && x.inv.no) || '', br: x.br, row: x.row, name: x.name})).result;
         msg.className = 'msg ok'; msg.textContent = 'انلغى الوصل ✓\n' + (res.done || []).join('\n'); msg.style.whiteSpace = 'pre-line'; cb.remove(); clLoaded = false; FROWS = null; dbLoaded = false; setTimeout(loadReceiptsDay, 2500); }
       catch (e) { cb.disabled = false; delete cb.dataset.sure; cb.classList.remove('sure'); cb.textContent = 'إلغاء الوصل'; msg.className = 'msg err'; msg.textContent = errText(e); }
     });
@@ -1564,9 +1567,10 @@ $('rcRe').addEventListener('click', loadReceiptsDay);
 function newclGate(){ if (!ROLE) return; if (ROLE !== 'admin') { location.hash = '#home'; return; } if (!clLoaded) loadClients(); else { renderToday(); initDaily(); } setTimeout(loadReceiptsDay, 0); }
 function renderToday(){
   const sel = $('tdDay');
-  if (sel.dataset.m !== String(tdM())) { const t = todayD(); sel.textContent = ''; sel.dataset.m = String(tdM()); for (let d = 1; d <= 31; d++) sel.append(new Option(tdM() + '-' + d, d)); sel.value = t.m === tdM() ? t.d : 31;
+  const fk = isoD(fiscalDays()[0]);
+  if (sel.dataset.m !== fk) { sel.textContent = ''; sel.dataset.m = fk; fiscalDays().forEach(t => sel.append(new Option((t.getMonth() + 1) + '-' + t.getDate(), isoD(t)))); sel.value = isoD(new Date());
     if (!sel.dataset.on) { sel.dataset.on = '1'; sel.addEventListener('input', () => { renderToday(); loadReceiptsDay(); renderDaily(); }); } }
-  const m = tdM(), early = tdEarly(), d = Number(sel.value), box = $('tdList'); box.textContent = '';
+  const S = tdSel(), m = S.m, early = !S.inFile, d = S.d, box = $('tdList'); box.textContent = '';
   txt($('tdSub'), 'يوم ' + m + '/' + d + (todayD().m === m && todayD().d === d ? ' (اليوم)' : '') + ' – من شيت المتابعة');
   const isDay = (t) => { const x = String(t || '').match(/(\d+)\s*[\\\/]\s*(\d+)/); return x && Number(x[1]) === m && Number(x[2]) === d; };
   const dayOf = (c) => early ? '' : (c.days[d - 1] || ''); // ملف الشهر الجاي ما بيه أيام هالشهر
@@ -1585,14 +1589,14 @@ function initDaily(){
   if (!$('dGrid')) return; renderDaily();
 }
 function renderDaily(){
-  const d = Number($('tdDay').value) || todayD().d, cnt = {}; let active = 0;
+  const S = tdSel(), d = S.d, cnt = {}; let active = 0;
   clients.forEach(c => {
-    const txt = (tdEarly() ? '' : (c.days[d - 1] || '')).replace(/ض/g, 'ظ'); const clean = txt.replace(/\d+\s*[\\\/]\s*\d+/g, '').trim(); if (!clean) return;
+    const txt = (!S.inFile ? '' : (c.days[d - 1] || '')).replace(/ض/g, 'ظ'); const clean = txt.replace(/\d+\s*[\\\/]\s*\d+/g, '').trim(); if (!clean) return;
     active++; let hit = false;
     CATS.forEach(([n, re]) => { if (re.test(clean)) { cnt[n] = (cnt[n] || 0) + 1; hit = true; } });
     if (!hit) cnt['أخرى'] = (cnt['أخرى'] || 0) + 1;
   });
-  $('dSub').textContent = active ? active + ' عميل عندهم متابعة بيوم ' + tdM() + '-' + d : 'ماكو متابعات مسجلة بيوم ' + tdM() + '-' + d;
+  $('dSub').textContent = active ? active + ' عميل عندهم متابعة بيوم ' + S.m + '-' + d : (S.inFile ? 'ماكو متابعات مسجلة بيوم ' : 'ملاحظات يوم ' ) + S.m + '-' + d + (S.inFile ? '' : ' بملف متابعة الشهر السابق (أرشيف)');
   const g = $('dGrid'); g.textContent = '';
   const order = [...CATS.filter(c => c[2]).map(c => c[0]), ...Object.keys(cnt).filter(k => !CATS.some(c => c[2] && c[0] === k)).sort((a, b) => cnt[b] - cnt[a])];
   order.forEach(n => {
