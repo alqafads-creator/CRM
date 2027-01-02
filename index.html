@@ -267,7 +267,7 @@ body.fsm{overflow:hidden}
 <button type="button" class="rc" data-c="white" title="أبيض" aria-label="لون أبيض" style="background:#fff"></button>
 <button type="button" class="rc" data-c="yellow" title="أصفر" aria-label="لون أصفر" style="background:#ffff00"></button>
 <button type="button" class="rc" data-c="red" title="أحمر" aria-label="لون أحمر" style="background:#ff0000"></button></span>
-<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">نقل لموظفة<select class="in" id="dMvTo" style="min-height:34px;padding:4px 8px"></select></label><button type="button" id="dMv" class="btn ghost">نقل</button>
+<label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)">نقل إلى<select class="in" id="dMvTo" style="min-height:34px;padding:4px 8px"></select></label><button type="button" id="dMv" class="btn ghost">نقل</button>
 <span id="dCompW" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%"><button type="button" id="dComp" class="btn ghost">🎁 أيام تعويض</button><span id="dCompF" hidden style="display:contents"><input id="dCompN" class="in" type="number" min="1" max="90" placeholder="عدد الأيام" style="width:110px" aria-label="عدد أيام التعويض"><input id="dCompR" class="in" maxlength="150" placeholder="السبب (اختياري)" style="flex:1;min-width:140px" aria-label="سبب التعويض"><button type="button" id="dCompOk" class="btn">تمديد</button></span></span>
 <button type="button" id="dDel" class="btn ghost" style="margin-inline-start:auto;color:#C62828;border-color:#C62828">🗑 حذف العميل</button>
 <style>#dBoss .rc{width:30px;height:30px;border-radius:8px;border:2px solid #222;cursor:pointer;padding:0;min-height:0}#dBoss .rc:hover{transform:scale(1.1)}</style>
@@ -2726,7 +2726,7 @@ document.addEventListener('DOMContentLoaded', () => {
       c.rgb = {white: [1, 1, 1], yellow: [1, 1, 0], red: [1, 0, 0]}[b.dataset.c]; c.handed = false; renderClients(); $('dMsg').className = 'msg ok'; $('dMsg').textContent = 'تغيّر لون السطر ✓'; }
     catch (e) { $('dMsg').className = 'msg err'; $('dMsg').textContent = e && e.code ? errText(e) : ((e && e.message) || 'صار خطأ'); }
     finally { busy = false; } }));
-  const mvs = $('dMvTo'); Object.keys(DEPTS).filter(n => DEPTS[n] === 'الترويج').forEach(n => mvs.append(new Option(n, n)));
+  const mvs = $('dMvTo'); Object.keys(DEPTS).filter(n => DEPTS[n] === 'الترويج').forEach(n => mvs.append(new Option(n, n))); ['البرمجة+الحسابات', 'الاستوديو'].forEach(n => mvs.append(new Option(n, n)));
   $('dMv').addEventListener('click', async () => {
     const c = cur, to = mvs.value; if (!c || busy || !to) return;
     if (!confirm('تنقل «' + (c.co || c.cl || '') + '» لقسم ' + to + '؟\nالسطر ينتقل ويا لونه ومتابعاته.')) return;

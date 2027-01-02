@@ -149,14 +149,15 @@ function followMove_(p, by) {
     if (cur[0].trim() !== String(p.co || '') || cur[3].trim() !== String(p.ph || '')) throw new Error('الشيت تغيّر. حدّث الصفحة وجرّب مرة ثانية.');
     if (isHdr_(cur)) throw new Error('هذا سطر قسم، ما ينتقل');
     let from = ''; for (let k = row - 2; k >= 0; k--) if (isHdr_(v[k])) { from = String(v[k][4]).replace('ترويج', '').trim(); break; }
-    const h = v.findIndex(r => isHdr_(r) && hdrDept_(r[4]) === 'promo' && String(r[4]).includes(to));
-    if (h < 0) throw new Error('ما لكيت قسم «' + to + ' ترويج» بشيت المتابعة');
+    const dep = /البرمجة/.test(to) ? 'prog' : /الاستوديو/.test(to) ? 'studio' : 'promo'; // النقل لموظفة ترويج، أو لقسم البرمجة / الاستوديو
+    const h = v.findIndex(r => isHdr_(r) && hdrDept_(r[4]) === dep && (dep !== 'promo' || String(r[4]).includes(to)));
+    if (h < 0) throw new Error('ما لكيت قسم «' + (dep === 'promo' ? to + ' ترويج' : to) + '» بشيت المتابعة');
     if (from === to) throw new Error('العميل أصلاً بقسم ' + to);
     let last = h; for (let k = h + 1; k < v.length; k++) { if (isHdr_(v[k])) break; if (k !== row - 1 && v[k].slice(0, 7).some(x => String(x).trim())) last = k; }
     const dest = last + 2; // يصير بعد آخر عميل بالقسم
     sh.moveRows(sh.getRange(row, 1, 1, sh.getMaxColumns()), dest); SpreadsheetApp.flush();
     const nr = row < dest ? dest - 1 : dest;
-    sh.getRange(nr, 7).setValue(to);
+    sh.getRange(nr, 7).setValue(deptStaff_(dep, to));
     const f = followInfo_(), now = new Date();
     if (Number(fmt_(now, 'M')) === f.m) { const cell = sh.getRange(nr, dayCol_(sh, Number(fmt_(now, 'd')))); const old = String(cell.getDisplayValue() || '').trim(); const tag = 'نقل من ' + (from || '؟') + ' إلى ' + to;
       cell.setValue(old ? old + ' \\ ' + tag : tag); }
