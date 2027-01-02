@@ -2418,6 +2418,25 @@ document.addEventListener('DOMContentLoaded', () => {
     catch (e) { attSay('holMsg', 'err', attErr(e)); } finally { b.disabled = false; }
   });
 });
+// ---------- تغيير دوام موظف (المدير وايلاف) ----------
+function shiftOpen(p){
+  const h24 = (t) => { const m = String(t || '').match(/(\d+):(\d+)\s*([صم])?/); if (!m) return ''; let h = +m[1]; if (m[3] === 'م' && h < 12) h += 12; if (m[3] === 'ص' && h === 12) h = 0; return String(h).padStart(2, '0') + ':' + m[2]; };
+  const [a, z] = String(p.shift || '').split('–').map(x => h24(x.trim()));
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const bx = document.createElement('div'); bx.className = 'panel'; bx.style.cssText = 'max-width:360px;width:100%;gap:12px;background:var(--card,#fff)';
+  bx.innerHTML = '<h2 style="margin:0;font-size:20px"></h2><p style="margin:0;font-size:13px;color:var(--mute)">الدوام الجديد يمشي من اليوم وجاي. التأخير ينحسب من بداية الدوام (ويا السماح)، وبصمة الخروج تنفتح قبل نهايته بربع ساعة.</p>'
+    + '<div style="display:flex;gap:10px"><label class="f" style="flex:1">بداية الدوام<input class="in" type="time" data-k="s"></label><label class="f" style="flex:1">نهاية الدوام<input class="in" type="time" data-k="e"></label></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-a="save">حفظ</button><button class="btn ghost" type="button" data-a="reset">رجوع لدوام القسم</button><button class="btn ghost" type="button" data-a="x">إلغاء</button></div><p class="msg" role="status" style="margin:0"></p>';
+  bx.querySelector('h2').textContent = '🕘 دوام ' + p.name;
+  const si = bx.querySelector('[data-k=s]'), ei = bx.querySelector('[data-k=e]'), msg = bx.querySelector('.msg'); si.value = a || '10:00'; ei.value = z || '18:00';
+  const close = () => ov.remove(); ov.addEventListener('click', (e) => { if (e.target === ov) close(); }); bx.querySelector('[data-a=x]').addEventListener('click', close);
+  const go = async (reset) => { bx.querySelectorAll('button').forEach(b => b.disabled = true);
+    try { const b = (await api('attShift', {name: p.name, s: si.value, e: ei.value, reset: !!reset})).board; attRenderBoard(b); close(); }
+    catch (e) { msg.className = 'msg err'; msg.textContent = attErr(e); bx.querySelectorAll('button').forEach(b => b.disabled = false); } };
+  bx.querySelector('[data-a=save]').addEventListener('click', () => go(false));
+  bx.querySelector('[data-a=reset]').addEventListener('click', () => { if (confirm('يرجع دوام ' + p.name + ' مثل دوام قسمه؟')) go(true); });
+  ov.append(bx); document.body.append(ov); si.focus();
+}
 function attRenderBoard(b){
   holRender(b.hols);
   const d = (x) => x.slice(5).replace('-', '/');
@@ -2435,7 +2454,9 @@ function attRenderBoard(b){
   const h = tb.insertRow(); ['الموظف', 'القسم', 'دخول اليوم', 'خروج اليوم', 'تأخير اليوم', 'خصومات اليوم'].forEach(x => { const th = document.createElement('th'); th.textContent = x; h.append(th); });
   const cellT = (tr, t, c) => { const td = tr.insertCell(); td.textContent = t; if (c) td.className = c; return td; };
   b.people.forEach(p => {
-    const tr = tb.insertRow(); cellT(tr, p.name); cellT(tr, p.dept);
+    const tr = tb.insertRow(), nt = tr.insertCell(), nb = document.createElement('button'); nb.type = 'button'; nb.className = 'npx'; nb.style.cssText = 'opacity:1;font-weight:700;text-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px';
+    nb.append(Object.assign(document.createElement('span'), {textContent: p.name}), Object.assign(document.createElement('small'), {textContent: '🕘 ' + (p.shift || ''), style: 'font-weight:400;font-size:11px;color:' + (p.own ? '#8A6D00' : 'var(--mute)')}));
+    nb.title = 'تغيير دوام ' + p.name; nb.addEventListener('click', () => shiftOpen(p)); nt.append(nb); cellT(tr, p.dept);
     if (b.off) cellT(tr, 'عطلة 🏖️', 'ok'); else if (p.onLeave) cellT(tr, 'إجازة', 'ok'); else if (p.inn) cellT(tr, t12(p.inn), p.late ? 'bad' : 'ok'); else cellT(tr, 'ما بصم', 'bad');
     cellT(tr, p.out ? t12(p.out) : '—'); cellT(tr, p.late ? p.late + ' ألف' : '—', p.late ? 'bad' : '');
     const m = p.today || p.month, td = tr.insertCell();

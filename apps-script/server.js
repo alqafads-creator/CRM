@@ -104,6 +104,7 @@ function doPost(e) {
     if (a === 'attPunch') return out_({ ok: true, punch: attPunch_(p, who, role), att: attMe_(who, role) });
     if (a === 'leaveReq') return out_({ ok: true, att: leaveReq_(p, who, role) });
     if (a === 'attKey') return out_({ ok: true, key: attKey_(p, role) });
+    if (a === 'attShift') { if (role !== 'admin' && role !== 'manager') throw new Error('للمدير بس'); return out_({ ok: true, board: attShift_(p) }); }
     if (a === 'attHoliday') { need_(role, 'admin'); return out_({ ok: true, hol: attHoliday_(p) }); }
     if (a === 'attHolidayDel') { need_(role, 'admin'); return out_({ ok: true, hol: attHolidayDel_(p) }); }
     if (a === 'attBoard') { need_(role, 'admin'); return out_({ ok: true, board: attBoard_() }); }
@@ -1514,11 +1515,29 @@ function attKey_(p, role) {
   return { key: attDayKey_(day), day: day, now: Date.now(), branch: br };
 }
 // قواعد الموظف حسب قسمه
-function attRule_(u) {
+function attRule_(u, day) {
   const studio = u.dept === 'الاستوديو';
   const early = u.dept === 'الترويج' || u.dept === 'البرمجة والحسابات';
-  return { grace: studio ? ATT_RULE.graceStudio : ATT_RULE.grace, end: early ? ATT_RULE.endEarly : ATT_RULE.endLate,
-    absent: /^سبا/.test(u.name) ? ATT_RULE.absentSaba : ATT_RULE.absent };
+  const r = { start: ATT_RULE.start, grace: studio ? ATT_RULE.graceStudio : ATT_RULE.grace, end: early ? ATT_RULE.endEarly : ATT_RULE.endLate,
+    absent: /^سبا/.test(u.name) ? ATT_RULE.absentSaba : ATT_RULE.absent, own: false };
+  const sh = attShiftOf_(u.name, day || fmt_(new Date(), 'yyyy-MM-dd')); // دوام خاص للموظف (من تاريخ تغييره وجاي)
+  if (sh) { r.start = sh.s; r.grace = sh.s + (r.grace - ATT_RULE.start); r.end = sh.e; r.own = true; }
+  return r;
+}
+// دوام خاص: att:shift:<الاسم> = «2027-01-02=600-1080;2027-02-01=dept» (آخر سطر تاريخه ≤ اليوم هو اللي يمشي)
+function attShiftOf_(name, day) {
+  const v = String(cfg_()['att:shift:' + name] || ''); if (!v) return null; let hit = null;
+  v.split(';').forEach(x => { const m = x.match(/^(\d{4}-\d\d-\d\d)=(.*)$/); if (m && m[1] <= day) hit = m[2]; });
+  const m = String(hit || '').match(/^(\d+)-(\d+)$/); return m ? { s: Number(m[1]), e: Number(m[2]) } : null;
+}
+function attShift_(p) {
+  const name = String(p.name || '').trim(); if (!attPeople_().some(u => u.name === name)) throw new Error('الموظف مو موجود');
+  const day = fmt_(new Date(), 'yyyy-MM-dd'); let val = 'dept';
+  if (!p.reset) { const s = minOf_(p.s), e = minOf_(p.e); if (s < 0 || e < 0 || e <= s + 60) throw new Error('اكتب بداية ونهاية صحيحة'); if (s < 360 || s > 780) throw new Error('بداية الدوام لازم بين 6 الصبح و1 الظهر'); val = s + '-' + e; }
+  const old = String(cfg_()['att:shift:' + name] || '').split(';').filter(x => x && x.indexOf(day + '=') !== 0);
+  old.push(day + '=' + val); cfgSet_('att:shift:' + name, old.join(';'));
+  if (attLive_()) try { attSyncOne_(name); } catch (e) {}
+  return attBoard_();
 }
 function lateAmt_(min, r) { if (min <= r.grace) return 0; if (min <= r.grace + ATT_RULE.band) return ATT_RULE.lateSmall; return ATT_RULE.lateBig; }
 function attWho_(who, role) {
@@ -1582,7 +1601,7 @@ function attCalc_(u, from, to, data) {
   const onLeave = (d) => lv.some(x => d >= x.from && d <= (x.to || x.from));
   const days = []; const res = { late: [], absent: [], forgot: [], lateAmt: 0, absentAmt: 0, forgotAmt: 0, lateEach: [] };
   for (let d = new Date(from + 'T12:00:00'); fmt_(d, 'yyyy-MM-dd') <= to; d = new Date(d.getTime() + 864e5)) {
-    const day = fmt_(d, 'yyyy-MM-dd'); if (day > nowD) break; if (!live || day < live) continue;
+    const day = fmt_(d, 'yyyy-MM-dd'); if (day > nowD) break; if (!live || day < live) continue; const r = attRule_(u, day);
     if (fmt_(d, 'u') === '5' || onLeave(day) || offDays[day]) continue; // جمعة، إجازة، أو يوم ملغي للكل (عطل بالنت/عطلة)
     const ps = data.punches.filter(x => x.day === day && x.name === u.name);
     const inn = ps.find(x => x.kind === 'دخول'), out = ps.find(x => x.kind === 'خروج');
@@ -1705,7 +1724,7 @@ function attBoard_() {
     const ps = data.punches.filter(x => x.day === day && x.name === u.name); const r = attRule_(u);
     const inn = ps.find(x => x.kind === 'دخول'), out = ps.find(x => x.kind === 'خروج');
     const c = attCalc_(u, per.from, per.to, data), t = attCalc_(u, day, day, data);
-    return { name: u.name, dept: u.dept, inn: inn ? inn.time : '', out: out ? out.time : '', br: inn ? inn.br : '', late: inn ? t.lateAmt : 0,
+    return { name: u.name, dept: u.dept, shift: h12_(r.start) + ' – ' + h12_(r.end), own: r.own, inn: inn ? inn.time : '', out: out ? out.time : '', br: inn ? inn.br : '', late: inn ? t.lateAmt : 0,
       today: { late: t.late, absent: t.absent, forgot: t.forgot, total: t.lateAmt + t.absentAmt + t.forgotAmt },
       onLeave: data.leaves.some(x => x.name === u.name && fullLv_(x) && day >= x.from && day <= (x.to || x.from)),
       month: { late: c.late, absent: c.absent, forgot: c.forgot, total: c.lateAmt + c.absentAmt + c.forgotAmt } };
