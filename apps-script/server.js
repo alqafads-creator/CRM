@@ -2015,7 +2015,8 @@ function notifSent_() {
   return rows.slice(-50).reverse().map(r => { const id = String(r[0]); const rec = notifRecipients_(String(r[2])); const sr = seen.filter(x => String(x[0]).replace(/^'/, '') === id), by = sr.map(x => String(x[1]));
     const det = sr.filter(x => rec.indexOf(String(x[1])) >= 0).map(x => ({ name: String(x[1]), t: x[2] instanceof Date ? x[2].getTime() : 0, src: String(x[3] || '🔔 جرس البرنامج') }));
     return { id: id, t: r[1] instanceof Date ? r[1].getTime() : Number(id.slice(0, 13)), to: String(r[2]), text: String(r[3]).replace(/^📢 /, ''), pin: String(r[5]) === 'manual-pin',
-      seen: rec.filter(x => by.indexOf(x) >= 0), notSeen: rec.filter(x => by.indexOf(x) < 0), seenD: det }; });
+      seen: rec.filter(x => by.indexOf(x) >= 0), notSeen: rec.filter(x => by.indexOf(x) < 0), seenD: det }; })
+    .filter(x => x.pin || Date.now() - x.t < 2 * 864e5); // الجدول يعرض آخر يومين بس (والمثبّت يبقى)
 }
 function notifEdit_(p) {
   const sh = notifSheet_(); const n = sh.getLastRow() - 1; if (n < 1) throw new Error('ماكو إشعارات');

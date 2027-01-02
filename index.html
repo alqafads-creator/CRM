@@ -2564,7 +2564,7 @@ async function nsLoad(){
 }
 function nsRender(list){
   const L = $('nsL'); L.textContent = '';
-  if (!list.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'بعدك ما دزيت أي إشعار'}));
+  if (!list.length) L.append(Object.assign(document.createElement('div'), {className: 'empty', textContent: 'ماكو إشعارات دزيتها بآخر يومين'}));
   list.forEach(x => {
     const w = document.createElement('div'); w.className = 'nsI';
     w.append(Object.assign(document.createElement('b'), {textContent: (x.pin ? '📌 ' : '') + x.text}));
